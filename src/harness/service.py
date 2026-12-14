@@ -1,0 +1,209 @@
+"""What the four front-door tools do, independent of the MCP transport."""
+
+from __future__ import annotations
+
+import asyncio
+import json
+import logging
+from dataclasses import dataclass
+from typing import Any, Protocol
+
+from . import __version__
+from .config import Settings
+from .contracts import (
+    DeliverInput, DeliverOutput, DescribeOutput, OrderStatusInput, OrderStatusOutput, SubmitOrderInput,
+    SubmitOrderOutput,
+)
+from .redact import split_secrets
+from .store import CredentialStore, Store, StoreError, canonical, digest
+
+log = logging.getLogger(__name__)
+MAX_ATTEMPTS = 5
+
+
+class ContractError(Exception):
+    """A call that cannot be answered; reported to the caller as a tool error."""
+
+
+@dataclass(frozen=True)
+class Delivery:
+    """One request as the product's app receives it."""
+
+    request: DeliverInput
+    release: dict[str, Any]
+    duplicate_event: bool
+
+
+class Dispatcher(Protocol):
+    """Passes a delivery to one running version of a product. Real apps arrive with M2."""
+
+    async def dispatch(self, delivery: Delivery) -> DeliverOutput: ...
+
+
+class OrderProcessor(Protocol):
+    """Builds an order in the background. The build pipeline arrives with M2."""
+
+    async def process(self, order_id: str) -> None: ...
+
+
+class NoPipeline:
+    """Keeps orders queued and says so. It never pretends that something was built."""
+
+    def __init__(self, store: Store):
+        self.store = store
+
+    async def process(self, order_id: str) -> None:
+        self.store.set_order_state(order_id, "queued", "awaiting_pipeline", "No build pipeline is installed yet.")
+
+
+class FrontDoorService:
+    def __init__(self, settings: Settings, store: Store, credentials: CredentialStore,
+                 dispatcher: Dispatcher | None = None, processor: OrderProcessor | None = None,
+                 harnesses: list[str] | None = None, models: list[str] | None = None):
+        self.settings, self.store, self.credentials = settings, store, credentials
+        self.dispatcher = dispatcher
+        self.processor = processor or NoPipeline(store)
+        self.harnesses, self.models = harnesses or [], models or []
+        self._inflight: dict[tuple[str, str], asyncio.Task] = {}
+        self._orders: set[asyncio.Task] = set()
+        self._wake = asyncio.Event()
+
+    # --- tools -------------------------------------------------------------------------
+    def describe(self) -> DescribeOutput:
+        return DescribeOutput(name=self.settings.name, version=__version__, repo_url=self.settings.repo_url,
+                              harnesses=self.harnesses, models=self.models)
+
+    def submit_order(self, order: SubmitOrderInput) -> SubmitOrderOutput:
+        if order.kind == "change" and not order.product_id:
+            return SubmitOrderOutput(accepted=False, product_id=None, message="A change needs a product_id.")
+        public, secrets = split_secrets(order.model_dump())
+        known = self.store.order(order.order_id)
+        if known is None:
+            # Saved first: an accepted order must never be missing its tokens after a crash.
+            self.credentials.save(order.order_id, secrets)
+        try:
+            row, created = self.store.create_order(
+                order_id=order.order_id, run_id=order.run_id, kind=order.kind, product_id=order.product_id,
+                client_name=order.client_name, request_text=order.request_text, public=public,
+                virtual_now=order.virtual_now, input_hash=digest(public))
+        except StoreError as error:
+            return SubmitOrderOutput(accepted=False, product_id=order.product_id, message=str(error))
+        if created:
+            log.info("order %s accepted for product %s", order.order_id, row["product_id"])
+            if order.unknown_fields():
+                log.info("order %s has fields outside the published contract: %s", order.order_id, order.unknown_fields())
+            self._wake.set()
+        elif row["input_hash"] != digest(public):
+            log.warning("order %s was repeated with different content; the first one stands", order.order_id)
+        return SubmitOrderOutput(**json.loads(row["response_json"]))
+
+    def order_status(self, query: OrderStatusInput) -> OrderStatusOutput:
+        order = self.store.order(query.order_id)
+        if order is None:
+            raise ContractError(f"unknown order_id {query.order_id!r}")
+        row = self.store.release_for_order(query.order_id)
+        release = None
+        if row:
+            release = {k: row[k] for k in ("product_id", "version", "repo_url", "commit_sha", "image_digest", "notes")}
+        return OrderStatusOutput(state=order["state"], stage=order["stage"], note=order["note"], release=release)
+
+    async def deliver(self, request: DeliverInput) -> DeliverOutput:
+        budget = self.answer_budget_s(request.product_id)
+        key = (request.product_id, request.request_id)
+        row, _ = self.store.claim_delivery(
+            product_id=request.product_id, request_id=request.request_id, kind=request.kind,
+            virtual_now=request.virtual_now, request=request.model_dump(), retry_after_s=budget)
+        if row["input_hash"] != digest(request.model_dump()):
+            log.warning("request %s was repeated with different content; the first one stands", request.request_id)
+        if row["response_json"]:
+            return DeliverOutput(**json.loads(row["response_json"]))
+        # No await happens between the claim and this lookup, so one task at most serves a request.
+        task = self._start_delivery(key, DeliverInput(**json.loads(row["request_json"])))
+        await asyncio.wait({task}, timeout=budget)
+        stored = self.store.delivery(*key)
+        if stored["response_json"]:
+            return DeliverOutput(**json.loads(stored["response_json"]))
+        live = self.store.live_release(request.product_id)
+        return DeliverOutput(**self.store.answer_delivery(*key, DeliverOutput(
+            request_id=request.request_id, status="deferred", served_by_version=live["version"] if live else None,
+            summary="Accepted; the app will finish this later.").model_dump()))
+
+    def answer_budget_s(self, product_id: str) -> float:
+        """Answer before the deadline, leaving room for the network."""
+        row = self.store.one("SELECT deliver_deadline_s FROM products WHERE product_id=?", product_id)
+        deadline = (row or {}).get("deliver_deadline_s") or self.settings.deliver_deadline_s
+        return max(deadline * 0.8, deadline - 10)
+
+    # --- background work ---------------------------------------------------------------------
+    def _start_delivery(self, key: tuple[str, str], request: DeliverInput) -> asyncio.Task:
+        task = self._inflight.get(key)
+        if task is None:
+            task = asyncio.create_task(self._serve(key, request))
+            self._inflight[key] = task
+            task.add_done_callback(lambda _: self._inflight.pop(key, None))
+        return task
+
+    async def _serve(self, key: tuple[str, str], request: DeliverInput) -> None:
+        release = self.store.live_release(request.product_id)
+        if release is None or self.dispatcher is None:
+            self.store.finish_delivery(*key, DeliverOutput(
+                request_id=request.request_id, status="rejected", served_by_version=None,
+                summary="This product has no live release.").model_dump())
+            return
+        attempt = self.store.count_delivery_attempt(*key)
+        try:
+            event_id = request.payload.get("event_id")
+            first = self.store.record_event(request.product_id, event_id, request.request_id) \
+                if isinstance(event_id, str) and event_id else True
+            result = await self.dispatcher.dispatch(Delivery(request, release, duplicate_event=not first))
+            # The router, not the app, states which version served the request.
+            result = result.model_copy(update={"request_id": request.request_id, "served_by_version": release["version"]})
+            self.store.finish_delivery(*key, result.model_dump())
+        except Exception as error:
+            log.exception("delivery %s failed on attempt %d", request.request_id, attempt)
+            self.store.answer_delivery(*key, DeliverOutput(
+                request_id=request.request_id, status="deferred", served_by_version=release["version"],
+                summary="Accepted; a temporary problem delayed it.").model_dump())
+            if attempt >= MAX_ATTEMPTS:
+                self.store.fail_delivery(*key, repr(error))
+
+    async def _do_order(self, order_id: str, attempts: int) -> None:
+        try:
+            await self.processor.process(order_id)
+            self.store.settle_work("order", order_id, "done")
+        except asyncio.CancelledError:
+            raise
+        except Exception as error:
+            log.exception("order %s failed on attempt %d", order_id, attempts)
+            final = attempts >= MAX_ATTEMPTS
+            self.store.settle_work("order", order_id, "failed" if final else "waiting",
+                                   delay_s=min(2 ** attempts, 60), error=repr(error))
+            if final:
+                self.store.set_order_state(order_id, "failed", note="The build stopped after repeated errors.")
+
+    async def run_worker(self, poll_s: float = 1.0) -> None:
+        """Carry out pending work, including work left over from before a restart."""
+        log.info("recovered after start: %s", self.store.recover())
+        try:
+            while True:
+                while work := self.store.next_work():
+                    if work["kind"] == "order":
+                        task = asyncio.create_task(self._do_order(work["ref"], work["attempts"]))
+                        self._orders.add(task)
+                        task.add_done_callback(self._orders.discard)
+                    else:
+                        key = tuple(json.loads(work["ref"]))
+                        row = self.store.delivery(*key)
+                        if row["state"] == "processing":
+                            self._start_delivery(key, DeliverInput(**json.loads(row["request_json"])))
+                        # Looked at again later; finishing or failing the delivery closes it first.
+                        self.store.settle_work("delivery", canonical(list(key)), "waiting",
+                                               delay_s=min(2 ** work["attempts"], 60))
+                self._wake.clear()
+                try:
+                    await asyncio.wait_for(self._wake.wait(), poll_s)
+                except TimeoutError:
+                    pass
+        finally:
+            for task in [*self._orders, *self._inflight.values()]:
+                task.cancel()

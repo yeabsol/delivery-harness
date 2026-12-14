@@ -1,0 +1,48 @@
+# Recorded 2026-12-14T22:28:48Z on the owner's laptop
+
+$ docker version --format {{.Server.Version}}
+29.10.1
+
+$ docker info --format {{.OSType}}/{{.Architecture}}_cpus={{.NCPU}}_memory={{.MemTotal}}
+linux/x86_64_cpus=8_memory=8264515584
+
+$ docker image inspect trp2-harness:m1 --format {{.Id}}_{{.Os}}/{{.Architecture}}_bytes={{.Size}}_user={{.Config.User}}
+sha256:ff8c49fcaaedd17022b08145a7dcec77350f70cc14b295b5a3142ed8f46b31ab_linux/amd64_bytes=390584335_user=harness
+
+$ docker compose ps --format {{.Service}}_{{.Status}}_{{.Ports}}
+harness_Up 9 minutes_127.0.0.1:8080->8080/tcp
+
+$ docker compose exec -T harness id
+uid=10001(harness) gid=10001(harness) groups=10001(harness)
+
+$ docker compose exec -T harness python --version
+Python 3.12.16
+
+$ docker compose exec -T harness git --version
+git version 2.47.3
+
+$ docker compose exec -T harness ls -la /data/state
+total 188
+drwx------ 2 harness harness   4096 Dec 14 22:19 .
+drwxr-xr-x 3 harness harness   4096 Dec 14 22:04 ..
+-rw------- 1 harness harness  12288 Dec 14 22:19 credentials.sqlite3
+-rw------- 1 harness harness  32768 Dec 14 22:19 credentials.sqlite3-shm
+-rw------- 1 harness harness      0 Dec 14 22:19 credentials.sqlite3-wal
+-rw------- 1 harness harness 106496 Dec 14 22:19 harness.sqlite3
+-rw------- 1 harness harness  32768 Dec 14 22:19 harness.sqlite3-shm
+-rw------- 1 harness harness      0 Dec 14 22:19 harness.sqlite3-wal
+
+$ docker stats --no-stream --format {{.Name}}_{{.CPUPerc}}_{{.MemUsage}} trp2-week2-harness-1
+trp2-week2-harness-1_0.62%_48.52MiB / 1GiB
+
+$ curl -s http://127.0.0.1:8080/healthz
+{"status":"ok"}
+$ container started with PORT=9123 SIMHOURS_WORKDIR=/tmp/w
+{"status":"ok"}
+credentials.sqlite3
+credentials.sqlite3-shm
+credentials.sqlite3-wal
+harness.sqlite3
+harness.sqlite3-shm
+harness.sqlite3-wal
+2026-12-14 22:29:14,291 WARNING __main__ no registration secret yet: every MCP call is refused until one is set

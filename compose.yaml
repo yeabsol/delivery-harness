@@ -1,0 +1,39 @@
+# Runs the harness on the owner's laptop. Only the front door's port is ever tunnelled.
+name: trp2-week2
+services:
+  harness:
+    image: trp2-harness:m1
+    build: { context: ., target: runtime, platforms: [linux/amd64] }
+    platform: linux/amd64
+    restart: unless-stopped
+    env_file: [{ path: .env, required: false }]
+    environment:
+      PORT: "8080"
+      SIMHOURS_WORKDIR: /data
+      HARNESS_REGISTRATION_SECRET_FILE: /run/harness/registration_secret
+    volumes:
+      - harness-data:/data
+      - ./secrets:/run/harness:ro
+    ports: ["127.0.0.1:8080:8080"]
+    mem_limit: 1g
+    security_opt: ["no-new-privileges:true"]
+    cap_drop: [ALL]
+
+  # Temporary public address for testing: no account, and a new address at every start.
+  tunnel-quick:
+    image: cloudflare/cloudflared@sha256:cfe98613e211b393c5dd7dfd7adc4d302a16d87d7601b5f193edf343cc1e0254
+    profiles: [quick]
+    command: tunnel --no-autoupdate --url http://harness:8080
+    depends_on: [harness]
+
+  # Fixed address for Sim Hours. Needs NGROK_AUTHTOKEN and NGROK_URL in .env.
+  tunnel:
+    image: ngrok/ngrok:3
+    profiles: [fixed]
+    restart: unless-stopped
+    env_file: [{ path: .env, required: false }]
+    command: ["http", "--url=${NGROK_URL:-}", "http://harness:8080"]
+    depends_on: [harness]
+
+volumes:
+  harness-data:

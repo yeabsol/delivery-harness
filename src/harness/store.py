@@ -1,0 +1,384 @@
+"""Persistent state in SQLite.
+
+One process owns the database. Every change that must be atomic runs in one
+IMMEDIATE transaction, so duplicates are decided by the database, not by timing.
+Tokens live in a second file (CredentialStore), so this one can be shared as evidence.
+"""
+
+from __future__ import annotations
+
+import hashlib
+import json
+import sqlite3
+import threading
+import time
+import uuid
+from contextlib import contextmanager
+from pathlib import Path
+from typing import Any
+
+from .redact import redact_text, register_secret
+from .timeutil import utc_now_iso
+
+SCHEMA_VERSION = 1
+SCHEMA = """
+CREATE TABLE IF NOT EXISTS meta (key TEXT PRIMARY KEY, value TEXT NOT NULL);
+CREATE TABLE IF NOT EXISTS products (
+  product_id TEXT PRIMARY KEY, client_name TEXT NOT NULL, deliver_deadline_s REAL, created_at TEXT NOT NULL);
+CREATE TABLE IF NOT EXISTS orders (
+  order_id TEXT PRIMARY KEY, run_id TEXT NOT NULL, kind TEXT NOT NULL CHECK (kind IN ('new_product','change')),
+  product_id TEXT NOT NULL REFERENCES products(product_id), client_name TEXT NOT NULL, request_text TEXT NOT NULL,
+  public_json TEXT NOT NULL, input_hash TEXT NOT NULL, virtual_now TEXT,
+  state TEXT NOT NULL, stage TEXT NOT NULL, note TEXT NOT NULL, response_json TEXT NOT NULL,
+  created_at TEXT NOT NULL, updated_at TEXT NOT NULL);
+CREATE TABLE IF NOT EXISTS releases (
+  product_id TEXT NOT NULL REFERENCES products(product_id), version TEXT NOT NULL,
+  order_id TEXT NOT NULL REFERENCES orders(order_id), run_id TEXT NOT NULL,
+  state TEXT NOT NULL CHECK (state IN ('built','healthy','live','retired','failed')),
+  repo_url TEXT NOT NULL, commit_sha TEXT NOT NULL, image_digest TEXT, notes TEXT NOT NULL DEFAULT '',
+  created_at TEXT NOT NULL, live_at TEXT, PRIMARY KEY (product_id, version));
+CREATE UNIQUE INDEX IF NOT EXISTS one_live_release ON releases(product_id) WHERE state = 'live';
+CREATE TABLE IF NOT EXISTS webhook_ids (
+  webhook_id TEXT PRIMARY KEY, webhook_timestamp INTEGER NOT NULL, received_at TEXT NOT NULL);
+CREATE TABLE IF NOT EXISTS rejections (
+  reason TEXT PRIMARY KEY, count INTEGER NOT NULL, last_webhook_id TEXT NOT NULL, last_at TEXT NOT NULL);
+CREATE TABLE IF NOT EXISTS deliveries (
+  product_id TEXT NOT NULL, request_id TEXT NOT NULL, kind TEXT NOT NULL, virtual_now TEXT NOT NULL,
+  request_json TEXT NOT NULL, input_hash TEXT NOT NULL,
+  state TEXT NOT NULL CHECK (state IN ('processing','done','failed')),
+  response_json TEXT, outcome_json TEXT, served_by_version TEXT,
+  attempts INTEGER NOT NULL DEFAULT 0, received_at TEXT NOT NULL, answered_at TEXT, completed_at TEXT,
+  PRIMARY KEY (product_id, request_id));
+CREATE TABLE IF NOT EXISTS events (
+  product_id TEXT NOT NULL, event_id TEXT NOT NULL, first_request_id TEXT NOT NULL,
+  seen INTEGER NOT NULL, first_at TEXT NOT NULL, last_at TEXT NOT NULL, PRIMARY KEY (product_id, event_id));
+CREATE TABLE IF NOT EXISTS business_actions (
+  product_id TEXT NOT NULL, idempotency_key TEXT NOT NULL, action TEXT NOT NULL, input_hash TEXT NOT NULL,
+  state TEXT NOT NULL CHECK (state IN ('started','done')), result_json TEXT,
+  created_at TEXT NOT NULL, completed_at TEXT, PRIMARY KEY (product_id, idempotency_key));
+CREATE TABLE IF NOT EXISTS ledger (
+  entry_id TEXT PRIMARY KEY, product_id TEXT NOT NULL, order_id TEXT NOT NULL, run_id TEXT NOT NULL,
+  stage TEXT NOT NULL, harness TEXT NOT NULL, model TEXT NOT NULL,
+  input_tokens INTEGER, output_tokens INTEGER, cost_usd REAL,
+  started_at TEXT NOT NULL, finished_at TEXT, duration_ms INTEGER,
+  outcome TEXT NOT NULL CHECK (outcome IN ('running','ok','failed','interrupted')),
+  commit_sha TEXT, issue TEXT, note TEXT NOT NULL DEFAULT '');
+CREATE TABLE IF NOT EXISTS pending_work (
+  kind TEXT NOT NULL, ref TEXT NOT NULL, state TEXT NOT NULL CHECK (state IN ('waiting','running','done','failed')),
+  attempts INTEGER NOT NULL DEFAULT 0, not_before REAL NOT NULL, last_error TEXT,
+  created_at TEXT NOT NULL, updated_at TEXT NOT NULL, PRIMARY KEY (kind, ref));
+"""
+
+# Order states come from Factory contract v1.
+ORDER_TRANSITIONS = {
+    "queued": {"discovering", "failed"},
+    "discovering": {"building", "failed"},
+    "building": {"testing", "failed"},
+    "testing": {"building", "deploying", "failed"},
+    "deploying": {"live", "failed"},
+    "live": set(),
+    "failed": {"queued"},
+}
+
+
+class StoreError(Exception):
+    pass
+
+
+class KeyReuseError(StoreError):
+    """The same idempotency key was used for a different action."""
+
+
+def canonical(value: Any) -> str:
+    return json.dumps(value, sort_keys=True, separators=(",", ":"), ensure_ascii=False)
+
+
+def digest(value: Any) -> str:
+    return hashlib.sha256(canonical(value).encode()).hexdigest()
+
+
+class _Database:
+    def __init__(self, path: Path, schema: str):
+        # Owner-only from the first byte: SQLite gives its side files the mode of the main file.
+        path.parent.mkdir(parents=True, exist_ok=True, mode=0o700)
+        path.touch(mode=0o600)
+        self.path = path
+        self._lock = threading.RLock()
+        self._db = sqlite3.connect(path, check_same_thread=False, isolation_level=None, timeout=10)
+        self._db.row_factory = sqlite3.Row
+        self._db.execute("PRAGMA journal_mode=WAL")
+        self._db.execute("PRAGMA synchronous=FULL")
+        self._db.execute("PRAGMA foreign_keys=ON")
+        self._db.executescript(schema)
+
+    @contextmanager
+    def tx(self):
+        with self._lock:
+            self._db.execute("BEGIN IMMEDIATE")
+            try:
+                yield self._db
+            except BaseException:
+                self._db.execute("ROLLBACK")
+                raise
+            self._db.execute("COMMIT")
+
+    def all(self, sql: str, *args) -> list[dict[str, Any]]:
+        with self._lock:
+            return [dict(row) for row in self._db.execute(sql, args)]
+
+    def one(self, sql: str, *args) -> dict[str, Any] | None:
+        rows = self.all(sql, *args)
+        return rows[0] if rows else None
+
+    def close(self) -> None:
+        with self._lock:
+            self._db.close()
+
+
+class CredentialStore(_Database):
+    """Run tokens, kept apart from everything that is exported or shown to a model."""
+
+    def __init__(self, path: Path):
+        super().__init__(path, """CREATE TABLE IF NOT EXISTS credentials (
+            order_id TEXT NOT NULL, name TEXT NOT NULL, value TEXT NOT NULL, PRIMARY KEY (order_id, name));""")
+        for row in self.all("SELECT value FROM credentials"):
+            register_secret(row["value"])
+
+    def save(self, order_id: str, credentials: dict[str, str]) -> None:
+        with self.tx() as db:
+            for name, value in credentials.items():
+                register_secret(value)
+                db.execute("INSERT OR IGNORE INTO credentials VALUES (?,?,?)", (order_id, name, value))
+
+    def get(self, order_id: str, name: str) -> str | None:
+        row = self.one("SELECT value FROM credentials WHERE order_id=? AND name=?", order_id, name)
+        return row["value"] if row else None
+
+
+class Store(_Database):
+    def __init__(self, path: Path):
+        super().__init__(path, SCHEMA)
+        with self.tx() as db:
+            db.execute("INSERT OR IGNORE INTO meta VALUES ('schema_version', ?)", (str(SCHEMA_VERSION),))
+        found = self.one("SELECT value FROM meta WHERE key='schema_version'")["value"]
+        if found != str(SCHEMA_VERSION):
+            raise StoreError(f"database schema {found} is not supported (expected {SCHEMA_VERSION})")
+
+    # --- front door authentication -------------------------------------------------
+    def claim_webhook_id(self, webhook_id: str, timestamp: int) -> bool:
+        with self.tx() as db:
+            cursor = db.execute("INSERT OR IGNORE INTO webhook_ids VALUES (?,?,?)",
+                                (webhook_id, timestamp, utc_now_iso()))
+            return cursor.rowcount == 1
+
+    def record_rejection(self, webhook_id: str, reason: str) -> None:
+        """Counted by reason, so refused traffic cannot fill the disk."""
+        with self.tx() as db:
+            db.execute("""INSERT INTO rejections VALUES (?,1,?,?) ON CONFLICT(reason) DO UPDATE SET
+                          count=count+1, last_webhook_id=excluded.last_webhook_id, last_at=excluded.last_at""",
+                       (reason[:100], redact_text(webhook_id[:100]), utc_now_iso()))
+
+    # --- orders ----------------------------------------------------------------------
+    def create_order(self, *, order_id: str, run_id: str, kind: str, product_id: str | None, client_name: str,
+                     request_text: str, public: dict[str, Any], virtual_now: str | None,
+                     input_hash: str) -> tuple[dict[str, Any], bool]:
+        """Store an order and its pending work together. Returns (order, newly created)."""
+        now = utc_now_iso()
+        with self.tx() as db:
+            existing = db.execute("SELECT * FROM orders WHERE order_id=?", (order_id,)).fetchone()
+            if existing:
+                return dict(existing), False
+            if kind == "new_product":
+                product_id = f"prd-{uuid.uuid4().hex[:12]}"
+                db.execute("INSERT INTO products VALUES (?,?,NULL,?)", (product_id, client_name, now))
+            elif not db.execute("SELECT 1 FROM products WHERE product_id=?", (product_id,)).fetchone():
+                raise StoreError(f"unknown product_id {product_id!r}")
+            response = {"accepted": True, "product_id": product_id,
+                        "message": "Order accepted; work continues in the background."}
+            db.execute("INSERT INTO orders VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
+                       (order_id, run_id, kind, product_id, client_name, request_text, canonical(public), input_hash,
+                        virtual_now, "queued", "queued", "", canonical(response), now, now))
+            db.execute("INSERT INTO pending_work VALUES ('order',?,'waiting',0,?,NULL,?,?)",
+                       (order_id, time.time(), now, now))
+            return dict(db.execute("SELECT * FROM orders WHERE order_id=?", (order_id,)).fetchone()), True
+
+    def order(self, order_id: str) -> dict[str, Any] | None:
+        return self.one("SELECT * FROM orders WHERE order_id=?", order_id)
+
+    def set_order_state(self, order_id: str, state: str, stage: str | None = None, note: str = "") -> None:
+        with self.tx() as db:
+            row = db.execute("SELECT state FROM orders WHERE order_id=?", (order_id,)).fetchone()
+            if not row:
+                raise StoreError(f"unknown order {order_id!r}")
+            if state != row["state"] and state not in ORDER_TRANSITIONS[row["state"]]:
+                raise StoreError(f"order cannot go from {row['state']} to {state}")
+            if state == "live" and not db.execute(
+                    "SELECT 1 FROM releases WHERE order_id=? AND state='live'", (order_id,)).fetchone():
+                raise StoreError("an order is live only when its own release is live")
+            db.execute("UPDATE orders SET state=?, stage=?, note=?, updated_at=? WHERE order_id=?",
+                       (state, stage or state, redact_text(note), utc_now_iso(), order_id))
+
+    # --- releases ----------------------------------------------------------------------
+    def add_release(self, *, product_id: str, version: str, order_id: str, run_id: str, repo_url: str,
+                    commit_sha: str, image_digest: str | None = None, notes: str = "") -> None:
+        with self.tx() as db:
+            db.execute("""INSERT INTO releases (product_id,version,order_id,run_id,state,repo_url,commit_sha,
+                          image_digest,notes,created_at) VALUES (?,?,?,?,'built',?,?,?,?,?)""",
+                       (product_id, version, order_id, run_id, repo_url, commit_sha, image_digest, notes, utc_now_iso()))
+
+    def mark_release_healthy(self, product_id: str, version: str) -> None:
+        with self.tx() as db:
+            if db.execute("UPDATE releases SET state='healthy' WHERE product_id=? AND version=? AND state='built'",
+                          (product_id, version)).rowcount != 1:
+                raise StoreError("only a built release can become healthy")
+
+    def activate_release(self, product_id: str, version: str) -> None:
+        """Switch the live version in one step. Only a healthy or previously live version qualifies."""
+        with self.tx() as db:
+            row = db.execute("SELECT state FROM releases WHERE product_id=? AND version=?",
+                             (product_id, version)).fetchone()
+            if not row or row["state"] not in ("healthy", "retired"):
+                raise StoreError("only a healthy release can go live")
+            db.execute("UPDATE releases SET state='retired' WHERE product_id=? AND state='live'", (product_id,))
+            db.execute("UPDATE releases SET state='live', live_at=? WHERE product_id=? AND version=?",
+                       (utc_now_iso(), product_id, version))
+
+    def live_release(self, product_id: str) -> dict[str, Any] | None:
+        return self.one("SELECT * FROM releases WHERE product_id=? AND state='live'", product_id)
+
+    def release_for_order(self, order_id: str) -> dict[str, Any] | None:
+        return self.one("SELECT * FROM releases WHERE order_id=? ORDER BY created_at DESC LIMIT 1", order_id)
+
+    # --- deliveries ------------------------------------------------------------------------
+    def claim_delivery(self, *, product_id: str, request_id: str, kind: str, virtual_now: str,
+                       request: dict[str, Any], retry_after_s: float) -> tuple[dict[str, Any], bool]:
+        """Record a delivery once. The work item lets a restarted harness finish it."""
+        now = utc_now_iso()
+        with self.tx() as db:
+            created = db.execute(
+                """INSERT OR IGNORE INTO deliveries (product_id,request_id,kind,virtual_now,request_json,input_hash,
+                   state,received_at) VALUES (?,?,?,?,?,?,'processing',?)""",
+                (product_id, request_id, kind, virtual_now, canonical(request), digest(request), now)).rowcount == 1
+            if created:
+                db.execute("INSERT INTO pending_work VALUES ('delivery',?,'waiting',0,?,NULL,?,?)",
+                           (canonical([product_id, request_id]), time.time() + retry_after_s, now, now))
+            return dict(db.execute("SELECT * FROM deliveries WHERE product_id=? AND request_id=?",
+                                   (product_id, request_id)).fetchone()), created
+
+    def delivery(self, product_id: str, request_id: str) -> dict[str, Any] | None:
+        return self.one("SELECT * FROM deliveries WHERE product_id=? AND request_id=?", product_id, request_id)
+
+    def answer_delivery(self, product_id: str, request_id: str, response: dict[str, Any]) -> dict[str, Any]:
+        """Store the first answer; later answers never replace it. Returns the stored one."""
+        with self.tx() as db:
+            return self._first_answer(db, product_id, request_id, response)
+
+    @staticmethod
+    def _first_answer(db, product_id: str, request_id: str, response: dict[str, Any]) -> dict[str, Any]:
+        db.execute("""UPDATE deliveries SET response_json=?, served_by_version=?, answered_at=?
+                      WHERE product_id=? AND request_id=? AND response_json IS NULL""",
+                   (canonical(response), response.get("served_by_version"), utc_now_iso(), product_id, request_id))
+        row = db.execute("SELECT response_json FROM deliveries WHERE product_id=? AND request_id=?",
+                         (product_id, request_id)).fetchone()
+        return json.loads(row["response_json"])
+
+    def finish_delivery(self, product_id: str, request_id: str, outcome: dict[str, Any]) -> dict[str, Any]:
+        """Record the final outcome, and use it as the answer if none was given yet."""
+        with self.tx() as db:
+            now = utc_now_iso()
+            db.execute("""UPDATE deliveries SET outcome_json=?, state='done', completed_at=?
+                          WHERE product_id=? AND request_id=? AND state='processing'""",
+                       (canonical(outcome), now, product_id, request_id))
+            db.execute("UPDATE pending_work SET state='done', updated_at=? WHERE kind='delivery' AND ref=?",
+                       (now, canonical([product_id, request_id])))
+            return self._first_answer(db, product_id, request_id, outcome)
+
+    def count_delivery_attempt(self, product_id: str, request_id: str) -> int:
+        with self.tx() as db:
+            return db.execute("""UPDATE deliveries SET attempts=attempts+1 WHERE product_id=? AND request_id=?
+                                 RETURNING attempts""", (product_id, request_id)).fetchone()["attempts"]
+
+    def fail_delivery(self, product_id: str, request_id: str, error: str) -> None:
+        with self.tx() as db:
+            now = utc_now_iso()
+            db.execute("""UPDATE deliveries SET state='failed', completed_at=?
+                          WHERE product_id=? AND request_id=? AND state='processing'""", (now, product_id, request_id))
+            db.execute("UPDATE pending_work SET state='failed', last_error=?, updated_at=? WHERE kind='delivery' AND ref=?",
+                       (redact_text(error)[:500], now, canonical([product_id, request_id])))
+
+    # --- business events and effects ----------------------------------------------------------
+    def record_event(self, product_id: str, event_id: str, request_id: str) -> bool:
+        """True the first time an event is seen, or when the same request is replayed after a crash."""
+        now = utc_now_iso()
+        with self.tx() as db:
+            row = db.execute("""INSERT INTO events VALUES (?,?,?,1,?,?) ON CONFLICT(product_id,event_id)
+                                DO UPDATE SET seen=seen+1, last_at=excluded.last_at RETURNING first_request_id""",
+                             (product_id, event_id, request_id, now, now)).fetchone()
+            return row["first_request_id"] == request_id
+
+    def begin_action(self, product_id: str, key: str, action: str, params: dict[str, Any]) -> dict[str, Any]:
+        """Claim a side effect. The caller acts when `new`, and repeats with the same key when `started`."""
+        fingerprint = digest([action, params])
+        with self.tx() as db:
+            row = db.execute("SELECT * FROM business_actions WHERE product_id=? AND idempotency_key=?",
+                             (product_id, key)).fetchone()
+            if row is None:
+                db.execute("INSERT INTO business_actions VALUES (?,?,?,?,'started',NULL,?,NULL)",
+                           (product_id, key, action, fingerprint, utc_now_iso()))
+                return {"status": "new", "result": None}
+            if row["input_hash"] != fingerprint:
+                raise KeyReuseError(f"idempotency key {key!r} was already used for a different action")
+            return {"status": row["state"], "result": json.loads(row["result_json"]) if row["result_json"] else None}
+
+    def finish_action(self, product_id: str, key: str, result: Any) -> None:
+        with self.tx() as db:
+            if db.execute("""UPDATE business_actions SET state='done', result_json=?, completed_at=?
+                             WHERE product_id=? AND idempotency_key=? AND state='started'""",
+                          (canonical(result), utc_now_iso(), product_id, key)).rowcount != 1:
+                raise StoreError("no started action for this key")
+
+    # --- stage ledger ---------------------------------------------------------------------------
+    def start_stage(self, *, product_id: str, order_id: str, run_id: str, stage: str, harness: str,
+                    model: str, issue: str | None = None) -> str:
+        entry_id = f"stg-{uuid.uuid4().hex[:12]}"
+        with self.tx() as db:
+            db.execute("""INSERT INTO ledger (entry_id,product_id,order_id,run_id,stage,harness,model,started_at,
+                          outcome,issue) VALUES (?,?,?,?,?,?,?,?,'running',?)""",
+                       (entry_id, product_id, order_id, run_id, stage, harness, model, utc_now_iso(), issue))
+        return entry_id
+
+    def finish_stage(self, entry_id: str, *, outcome: str, duration_ms: int, input_tokens: int | None = None,
+                     output_tokens: int | None = None, cost_usd: float | None = None,
+                     commit_sha: str | None = None, note: str = "") -> None:
+        with self.tx() as db:
+            if db.execute("""UPDATE ledger SET outcome=?, duration_ms=?, input_tokens=?, output_tokens=?, cost_usd=?,
+                             commit_sha=?, note=?, finished_at=? WHERE entry_id=? AND outcome='running'""",
+                          (outcome, duration_ms, input_tokens, output_tokens, cost_usd, commit_sha,
+                           redact_text(note), utc_now_iso(), entry_id)).rowcount != 1:
+                raise StoreError("a ledger entry is finished once")
+
+    # --- pending work ---------------------------------------------------------------------------------
+    def recover(self) -> dict[str, int]:
+        """After a restart: requeue unfinished work and close ledger entries that were cut off."""
+        now = utc_now_iso()
+        with self.tx() as db:
+            work = db.execute("UPDATE pending_work SET state='waiting', not_before=0, updated_at=? "
+                              "WHERE state IN ('running','waiting')", (now,)).rowcount
+            stages = db.execute("UPDATE ledger SET outcome='interrupted', finished_at=? WHERE outcome='running'",
+                                (now,)).rowcount
+            return {"requeued_work": work, "interrupted_stages": stages}
+
+    def next_work(self) -> dict[str, Any] | None:
+        with self.tx() as db:
+            row = db.execute("""UPDATE pending_work SET state='running', attempts=attempts+1, updated_at=?
+                WHERE rowid = (SELECT rowid FROM pending_work WHERE state='waiting' AND not_before<=?
+                               ORDER BY not_before LIMIT 1) RETURNING *""", (utc_now_iso(), time.time())).fetchone()
+            return dict(row) if row else None
+
+    def settle_work(self, kind: str, ref: str, state: str, *, delay_s: float = 0, error: str | None = None) -> None:
+        """Finish, fail or postpone a claimed item. An item already closed elsewhere stays closed."""
+        with self.tx() as db:
+            db.execute("""UPDATE pending_work SET state=?, not_before=?, last_error=?, updated_at=?
+                          WHERE kind=? AND ref=? AND state='running'""",
+                       (state, time.time() + delay_s, redact_text(error)[:500] if error else None,
+                        utc_now_iso(), kind, ref))

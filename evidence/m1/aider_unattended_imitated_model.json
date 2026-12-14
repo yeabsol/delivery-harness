@@ -1,0 +1,16 @@
+{
+  "live_model": false,
+  "tool": "aider 0.86.2",
+  "exit_code": 0,
+  "file_edited": true,
+  "seconds": 9.7,
+  "model_calls": [
+    {
+      "path": "/v1/chat/completions",
+      "model": "imitated",
+      "messages": 8
+    }
+  ],
+  "result": "PASS",
+  "output_tail": "                \n  def greet():                                                                  \n -    return \"hello\"                                                            \n +    return \"hello, harness\"                                                   \n                                                                                \n\nTokens: 10 sent, 10 received.\nApplied edit to greeting.py\nWarning: Input is not a terminal (fd=0).\n"
+}

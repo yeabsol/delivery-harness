@@ -1,0 +1,22 @@
+# secrets: never commit
+.env
+.env.*
+!.env.example
+secrets/
+*.pem
+*.key
+# runtime state
+data/
+*.sqlite3
+*.sqlite3-*
+# python
+__pycache__/
+*.pyc
+.pytest_cache/
+.venv/
+*.egg-info/
+# editors, OS and agent tools
+.vscode/
+.idea/
+.claude/
+Thumbs.db

@@ -1,0 +1,23 @@
+{"bug": "signature is not checked", "file": "auth.py", "caught": true, "by": "tests/test_authentication.py::test_wrong_secret_is_refused"}
+{"bug": "repeated webhook ids are accepted", "file": "auth.py", "caught": true, "by": "tests/test_authentication.py::test_repeated_webhook_id_is_refused_and_survives_restart"}
+{"bug": "fractional timestamps are accepted", "file": "auth.py", "caught": true, "by": "tests/test_authentication.py::test_fractional_timestamp_is_refused_even_if_the_library_would_accept_it"}
+{"bug": "missing secret opens the door", "file": "auth.py", "caught": true, "by": "tests/test_authentication.py::test_no_secret_means_closed_and_a_later_secret_file_opens_it"}
+{"bug": "repeated orders start again", "file": "service.py", "caught": true, "by": "tests/test_front_door.py::test_submit_order_answers_while_the_build_runs"}
+{"bug": "each repeat runs the app", "file": "service.py", "caught": true, "by": "tests/test_front_door.py::test_simultaneous_repeats_run_the_app_once"}
+{"bug": "the stored answer is ignored", "file": "service.py", "caught": true, "by": "tests/test_front_door.py::test_repeated_request_returns_the_first_result_and_version"}
+{"bug": "a later answer replaces the first", "file": "store.py", "caught": true, "by": "tests/test_front_door.py::test_slow_app_gets_deferred_before_the_deadline_then_finishes"}
+{"bug": "the deadline is ignored", "file": "service.py", "caught": true, "by": "tests/test_front_door.py::test_slow_app_gets_deferred_before_the_deadline_then_finishes"}
+{"bug": "the app may claim any version", "file": "service.py", "caught": true, "by": "tests/test_front_door.py::test_repeated_request_returns_the_first_result_and_version"}
+{"bug": "live without a release", "file": "store.py", "caught": true, "by": "tests/test_store.py::test_live_needs_a_release_of_its_own"}
+{"bug": "unhealthy release goes live", "file": "store.py", "caught": true, "by": "tests/test_store.py::test_live_needs_a_release_of_its_own"}
+{"bug": "idempotency key reused for another action", "file": "store.py", "caught": true, "by": "tests/test_store.py::test_business_action_happens_once_and_keys_cannot_be_reused"}
+{"bug": "unfinished work is lost in a restart", "file": "service.py", "caught": true, "by": "tests/test_restart.py::test_an_interrupted_order_is_picked_up_again"}
+{"bug": "tokens are stored with the order", "file": "service.py", "caught": true, "by": "tests/test_front_door.py::test_unpublished_fields_are_kept_without_their_secrets"}
+{"bug": "logs are not redacted", "file": "redact.py", "caught": true, "by": "tests/test_models_and_secrets.py::test_logs_hide_known_and_recognisable_secrets"}
+{"bug": "app client gets the factory token", "file": "world.py", "caught": true, "by": "tests/test_world.py::test_clients_for_an_order_hold_one_token_each"}
+{"bug": "a change without a key is sent", "file": "world.py", "caught": true, "by": "tests/test_world.py::test_a_change_without_a_key_never_leaves_the_harness"}
+{"bug": "lost answers are always repeated", "file": "world.py", "caught": true, "by": "tests/test_world.py::test_a_lost_answer_is_repeated_only_with_a_key"}
+{"bug": "commits without identifiers", "file": "forge.py", "caught": true, "by": "tests/test_forge.py::test_a_commit_without_proper_identifiers_is_refused[ids0]"}
+{"bug": "any GitHub account is accepted", "file": "forge.py", "caught": true, "by": "tests/test_forge.py::test_a_token_from_another_account_is_refused"}
+{"bug": "builder and examiner may match", "file": "models.py", "caught": true, "by": "tests/test_models_and_secrets.py::test_builder_and_examiner_must_be_different_models"}
+{"planted": 22, "caught": 22}

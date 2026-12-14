@@ -7,7 +7,7 @@ This is the single source of truth for ChatGPT, Claude Code, Codex and the proje
 | Item | State |
 |---|---|
 | Planning agreement | ChatGPT approved; Codex approved (as reported by the owner); Claude Code AGREE |
-| Implementation | **Not authorized.** M1 starts only when the project owner says so explicitly. |
+| Implementation | **M1 only**, authorized by the owner on 15 Dec 2026. M2 needs a new approval. Status: [PROGRESS.md](PROGRESS.md) |
 
 **Rules for this file**
 
@@ -68,8 +68,8 @@ Labels used below: **[Brief]** means an official document says it. **[Proposal]*
 
 | Milestone | Target completion | Status |
 |---|---|---|
-| M0 Planning agreement | Tue 15 Dec, 09:00 | Agreed; accounts and authorization pending |
-| M1 Foundation | Tue 15 Dec, 14:00 | Not started |
+| M0 Planning agreement | Tue 15 Dec, 09:00 | Agreed and authorized; accounts pending |
+| M1 Foundation | Tue 15 Dec, 14:00 | Not complete: waiting for accounts and Codex review |
 | M2 Automated build pipeline | Wed 16 Dec, 01:00 | Not started |
 | M3 Integration and interim readiness | Wed 16 Dec, 15:00 at the latest | Not started |
 | M4 Interim submission | Wed 16 Dec, 19:00 | Not started |
@@ -181,7 +181,7 @@ Sim Hours --HTTPS--> Front door (MCP, 4 tools)
 
 | Choice | Reason |
 |---|---|
-| One Python 3.13 service with the MCP SDK, in one Linux/amd64 image | Least to build and explain. The same image serves Wednesday, Friday and the sandbox. |
+| One Python 3.12 service with the MCP SDK, in one Linux/amd64 image | Least to build and explain. The same image serves Wednesday, Friday and the sandbox. |
 | SQLite, no queue or separate database | One host and modest traffic; survives restarts if stored on a volume. |
 | App versions run as local processes on their own ports | The sandbox runs apps inside the same container, so Docker-in-Docker cannot be relied on. |
 | Products start from a small harness-owned skeleton | Retries, state and effect logging come tested. The builder writes only client-specific logic. Disclosed in the README. |
@@ -511,10 +511,11 @@ While waiting, M5 work moves forward so the time is not lost.
 | ChatGPT | Approved v1.0 as coordinator |
 | Codex | Approved v1.0 after independent review, as reported by the owner |
 | Claude Code | **AGREE** to v1.0 and timeline v0.3; no material objection |
-| Project owner | Implementation authorization **pending** |
+| Project owner | M1 authorized on 15 Dec 2026 |
 
 Agreement does not remove two risks: no Sim Hours run is possible until registration is released, and free tiers are workable only if Tuesday's go/no-go test passes.
 
 | Date | Change |
 |---|---|
 | 15 Dec 2026 | File created from Claude Code's revised plan, final agreement v1.0 and timeline v0.3. M3 reordered to meet amendments 3 and 4. |
+| 15 Dec 2026 | M1 authorized. Python 3.12 replaces 3.13 because Aider needs it (decision D1). |

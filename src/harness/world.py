@@ -1,0 +1,189 @@
+"""Client for the world's tools (MCP over Streamable HTTP).
+
+Two separate roles, each built with one token only:
+* factory: questions, the brief and the practice copy of the services
+* app: the live copy of the services
+"""
+
+from __future__ import annotations
+
+import asyncio
+import json
+import logging
+import random
+import re
+from dataclasses import dataclass
+from typing import Any, Literal
+
+import httpx2
+from mcp import Client
+from mcp.client.streamable_http import streamable_http_client
+
+from .store import CredentialStore, Store
+
+log = logging.getLogger(__name__)
+Role = Literal["factory", "app"]
+RETRY_STATUS = {429, 502, 503, 504}
+# How the world reports an outage inside a tool result is not published yet, so this is a setting.
+DEFAULT_TRANSIENT = re.compile(r"\b(429|502|503|504)\b|temporarily unavailable|service unavailable|timed? ?out", re.I)
+
+
+class WorldError(Exception):
+    """A call the world refused, or that cannot safely be repeated."""
+
+
+class WorldUnavailable(WorldError):
+    """Retries are used up. The caller should keep the work and try again later with the same key."""
+
+
+@dataclass(frozen=True)
+class RetryPolicy:
+    attempts: int = 4
+    base_delay_s: float = 0.5
+    max_delay_s: float = 8.0
+    call_timeout_s: float = 20.0
+
+    def delay(self, attempt: int) -> float:
+        return min(self.base_delay_s * 2 ** (attempt - 1), self.max_delay_s) * random.uniform(0.75, 1.25)
+
+
+class WorldClient:
+    """Opens one connection per call. Slower than a kept session, but nothing breaks when the world restarts."""
+
+    def __init__(self, url: str, token: str, role: Role, *, retry: RetryPolicy = RetryPolicy(),
+                 transient: re.Pattern[str] = DEFAULT_TRANSIENT, transport: httpx2.AsyncBaseTransport | None = None):
+        if not url or not token:
+            raise ValueError(f"the {role} client needs the world address and its own token")
+        self.url, self.role, self.retry, self.transient = url, role, retry, transient
+        self._token, self._transport = token, transport
+        self._schemas: dict[str, dict[str, Any]] | None = None
+
+    def __repr__(self) -> str:
+        return f"WorldClient(role={self.role!r}, url={self.url!r})"
+
+    @classmethod
+    def for_order(cls, store: Store, credentials: CredentialStore, order_id: str, role: Role, **options) -> WorldClient:
+        order = store.order(order_id)
+        if order is None:
+            raise ValueError(f"unknown order {order_id!r}")
+        world = json.loads(order["public_json"])["world"]
+        token = credentials.get(order_id, f"world.{role}_token")
+        return cls(world.get("mcp_url", ""), token or "", role, **options)
+
+    async def tools(self, refresh: bool = False) -> dict[str, dict[str, Any]]:
+        """The world's own description of its tools. Read at run time, never assumed."""
+        if self._schemas is None or refresh:
+            async def read(client: Client):
+                found, cursor = {}, None
+                while True:
+                    page = await client.list_tools(cursor=cursor)
+                    for tool in page.tools:
+                        found[tool.name] = {"description": tool.description or "", "input_schema": tool.input_schema}
+                    cursor = page.next_cursor
+                    if not cursor:
+                        return found
+            self._schemas = await self._with_retry("tools/list", read, repeatable=True)
+        return self._schemas
+
+    async def call(self, tool: str, arguments: dict[str, Any] | None = None, *,
+                   idempotency_key: str | None = None) -> Any:
+        """Call a tool. A call that changes something needs a key, and every retry sends the same key."""
+        schemas = await self.tools()
+        if tool not in schemas:
+            raise WorldError(f"the world offers no tool named {tool!r} to the {self.role} role")
+        takes_key = "idempotency_key" in (schemas[tool]["input_schema"].get("properties") or {})
+        arguments = dict(arguments or {})
+        if "idempotency_key" in arguments:
+            raise WorldError("pass idempotency_key as its own argument")
+        if takes_key:
+            if not idempotency_key:
+                raise WorldError(f"{tool} changes something and needs an idempotency key")
+            arguments["idempotency_key"] = idempotency_key
+        elif idempotency_key:
+            raise WorldError(f"{tool} does not accept an idempotency key")
+
+        async def send(client: Client):
+            result = await client.call_tool(tool, arguments)
+            data = result.structured_content
+            if data is None:
+                text = "".join(getattr(part, "text", "") for part in result.content)
+                try:
+                    data = json.loads(text)
+                except ValueError:
+                    data = text
+            if result.is_error:
+                text = data if isinstance(data, str) else json.dumps(data)
+                if self.transient.search(text):
+                    raise _Refused(text[:300])
+                raise _Rejected(text[:300])
+            return data
+
+        # Without a key, a call that may already have arrived (a lost answer) is not sent again.
+        return await self._with_retry(tool, send, repeatable=takes_key)
+
+    async def _with_retry(self, label: str, action, *, repeatable: bool) -> Any:
+        last = ""
+        for attempt in range(1, self.retry.attempts + 1):
+            statuses: list[int] = []
+
+            async def note_status(response: httpx2.Response) -> None:
+                # The SDK turns every failed answer into the same internal error, so keep the real status here.
+                statuses.append(response.status_code)
+
+            try:
+                async with asyncio.timeout(self.retry.call_timeout_s):
+                    async with httpx2.AsyncClient(
+                            headers={"Authorization": f"Bearer {self._token}"}, transport=self._transport,
+                            timeout=self.retry.call_timeout_s, event_hooks={"response": [note_status]}) as http:
+                        async with Client(streamable_http_client(self.url, http_client=http)) as client:
+                            return await action(client)
+            except (Exception, BaseExceptionGroup) as error:
+                failure = _classify(_leaves(error), statuses[-1] if statuses else None)
+                if not failure.transient:
+                    raise WorldError(f"{label}: {failure.text}") from None
+                last = failure.text
+                if not (repeatable or failure.nothing_done):
+                    raise WorldUnavailable(
+                        f"{label}: the answer was lost and the call cannot be repeated: {last}") from None
+            if attempt < self.retry.attempts:
+                log.warning("%s: attempt %d of %d failed (%s)", label, attempt, self.retry.attempts, last)
+                await asyncio.sleep(self.retry.delay(attempt))
+        raise WorldUnavailable(f"{label}: gave up after {self.retry.attempts} attempts: {last}")
+
+
+class _Refused(Exception):
+    """The service answered that it is temporarily unavailable and did not do the work."""
+
+
+class _Rejected(Exception):
+    """The service answered with a lasting error."""
+
+
+@dataclass(frozen=True)
+class _Failure:
+    text: str
+    transient: bool
+    nothing_done: bool = False
+
+
+def _leaves(error: BaseException) -> list[BaseException]:
+    """The SDK wraps errors in nested groups; look at what is inside."""
+    if isinstance(error, BaseExceptionGroup):
+        return [leaf for inner in error.exceptions for leaf in _leaves(inner)]
+    return [error]
+
+
+def _classify(errors: list[BaseException], status: int | None) -> _Failure:
+    for error in errors:
+        if isinstance(error, _Rejected):
+            return _Failure(str(error), transient=False)
+        if isinstance(error, _Refused):
+            return _Failure(str(error), transient=True, nothing_done=True)
+    if status is not None and status >= 400:
+        return _Failure(f"HTTP {status}", status in RETRY_STATUS, nothing_done=status in (429, 503))
+    for error in errors:
+        if isinstance(error, httpx2.ConnectError):
+            return _Failure("connection failed", transient=True, nothing_done=True)
+        if isinstance(error, (httpx2.TransportError, TimeoutError)):
+            return _Failure(type(error).__name__, transient=True)
+    return _Failure(f"{type(errors[0]).__name__}: {str(errors[0])[:200]}", transient=False)

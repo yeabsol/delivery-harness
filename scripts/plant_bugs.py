@@ -1,0 +1,64 @@
+"""Plant one bug at a time in a copy of the code and see whether the tests notice.
+
+    python scripts/plant_bugs.py            (inside the test image)
+"""
+
+import json
+import shutil
+import subprocess
+import sys
+import tempfile
+from pathlib import Path
+
+ROOT = Path(__file__).parent.parent
+BUGS = [
+    ("signature is not checked", "auth.py", "Webhook(secret).verify(body, headers, json_parse=False)", "pass"),
+    ("repeated webhook ids are accepted", "auth.py", "if not self.store.claim_webhook_id(", "if False and not self.store.claim_webhook_id("),
+    ("fractional timestamps are accepted", "auth.py", 'if headers.get("webhook-timestamp") and not', "if False and not"),
+    ("missing secret opens the door", "auth.py", "if not secret:", "if not secret and (await self.app(scope, receive, send)) is None and False:"),
+    ("repeated orders start again", "service.py", "        if created:\n            log.info", "        if True:\n            asyncio.create_task(self.processor.process(order.order_id))\n            log.info"),
+    ("each repeat runs the app", "service.py", "        if task is None:", "        if True:"),
+    ("the stored answer is ignored", "service.py", '        if row["response_json"]:\n', '        if False:\n'),
+    ("a later answer replaces the first", "store.py", "WHERE product_id=? AND request_id=? AND response_json IS NULL", "WHERE product_id=? AND request_id=?"),
+    ("the deadline is ignored", "service.py", "await asyncio.wait({task}, timeout=budget)", "await asyncio.wait({task})"),
+    ("the app may claim any version", "service.py", '"served_by_version": release["version"]})', "})"),
+    ("live without a release", "store.py", 'if state == "live" and not db.execute(', 'if False and not db.execute('),
+    ("unhealthy release goes live", "store.py", 'if not row or row["state"] not in ("healthy", "retired"):', "if not row:"),
+    ("idempotency key reused for another action", "store.py", 'if row["input_hash"] != fingerprint:', "if False:"),
+    ("unfinished work is lost in a restart", "service.py", "self.store.recover())", "{})"),
+    ("tokens are stored with the order", "service.py", "public, secrets = split_secrets(order.model_dump())", "public, secrets = order.model_dump(), split_secrets(order.model_dump())[1]"),
+    ("logs are not redacted", "redact.py", "return redact_text(super().format(record))", "return super().format(record)"),
+    ("app client gets the factory token", "world.py", 'f"world.{role}_token"', '"world.factory_token"'),
+    ("a change without a key is sent", "world.py", "            if not idempotency_key:", "            if False:"),
+    ("lost answers are always repeated", "world.py", "if not (repeatable or failure.nothing_done):", "if False:"),
+    ("commits without identifiers", "forge.py", 'if not value.strip() or "\\n" in value:', "if False:"),
+    ("any GitHub account is accepted", "forge.py", 'if user["login"].lower() != owner.lower():', "if False:"),
+    ("builder and examiner may match", "models.py", "if ids[0] == ids[1]:", "if False:"),
+]
+
+
+def main() -> int:
+    results = []
+    for name, file, old, new in BUGS:
+        with tempfile.TemporaryDirectory() as folder:
+            copy = Path(folder) / "repo"
+            shutil.copytree(ROOT, copy, ignore=shutil.ignore_patterns(".git", "data", "__pycache__", "evidence"))
+            target = copy / "src" / "harness" / file
+            text = target.read_text(encoding="utf-8")
+            if text.count(old) != 1:
+                sys.exit(f"cannot plant {name!r}: the code has changed")
+            target.write_text(text.replace(old, new), encoding="utf-8")
+            env = {"PATH": "/usr/local/bin:/usr/bin:/bin", "PYTHONDONTWRITEBYTECODE": "1", "PYTHONPATH": str(copy / "src")}
+            run = subprocess.run([sys.executable, "-m", "pytest", "-q", "-x", "-p", "no:cacheprovider"], cwd=copy,
+                                 env=env, capture_output=True, text=True, timeout=400)
+            failed = [line.split(" - ")[0] for line in run.stdout.splitlines() if line.startswith("FAILED")]
+            results.append({"bug": name, "file": file, "caught": run.returncode == 1 and bool(failed),
+                            "by": failed[0].removeprefix("FAILED ") if failed else None})
+            print(json.dumps(results[-1]), flush=True)
+    caught = sum(r["caught"] for r in results)
+    print(json.dumps({"planted": len(results), "caught": caught}))
+    return caught != len(results)
+
+
+if __name__ == "__main__":
+    sys.exit(main())

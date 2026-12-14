@@ -1,0 +1,87 @@
+"""Settings, read only from the environment. Nothing here is specific to a client."""
+
+from __future__ import annotations
+
+import os
+from collections.abc import Mapping
+from dataclasses import dataclass, field
+from pathlib import Path
+
+from .redact import register_secret
+
+
+def _optional(env: Mapping[str, str], name: str) -> str | None:
+    return env.get(name, "").strip() or None
+
+
+@dataclass(frozen=True)
+class Settings:
+    port: int = 8080
+    workdir: Path = Path("data")
+    name: str = "verified-delivery-harness"
+    repo_url: str = ""
+    log_level: str = "INFO"
+    deliver_deadline_s: float = 60.0
+    # The secret may come from a file, so it can be added after registration without a restart.
+    registration_secret: str | None = field(default=None, repr=False)
+    registration_secret_file: Path | None = None
+    git_remote: str | None = field(default=None, repr=False)
+    github_owner: str | None = None
+    github_token: str | None = field(default=None, repr=False)
+    model_openai_base_url: str | None = None
+    model_anthropic_base_url: str | None = None
+    model_api_key: str | None = field(default=None, repr=False)
+    budget_usd: float | None = None
+    gemini_api_key: str | None = field(default=None, repr=False)
+    groq_api_key: str | None = field(default=None, repr=False)
+    openrouter_api_key: str | None = field(default=None, repr=False)
+    builder_model: str | None = None
+    examiner_model: str | None = None
+
+    @classmethod
+    def from_env(cls, env: Mapping[str, str] | None = None) -> Settings:
+        env = os.environ if env is None else env
+        secret_file = _optional(env, "HARNESS_REGISTRATION_SECRET_FILE")
+        budget = _optional(env, "SIMHOURS_BUDGET_USD")
+        settings = cls(
+            port=int(env.get("PORT") or 8080),
+            workdir=Path(env.get("SIMHOURS_WORKDIR") or "data"),
+            name=env.get("HARNESS_NAME") or cls.name,
+            repo_url=env.get("HARNESS_REPO_URL") or "",
+            log_level=env.get("HARNESS_LOG_LEVEL") or "INFO",
+            deliver_deadline_s=float(env.get("HARNESS_DELIVER_DEADLINE_S") or 60),
+            registration_secret=_optional(env, "HARNESS_REGISTRATION_SECRET"),
+            registration_secret_file=Path(secret_file) if secret_file else None,
+            git_remote=_optional(env, "SIMHOURS_GIT_REMOTE"),
+            github_owner=_optional(env, "HARNESS_GITHUB_OWNER"),
+            github_token=_optional(env, "HARNESS_GITHUB_TOKEN"),
+            model_openai_base_url=_optional(env, "SIMHOURS_MODEL_OPENAI_BASE_URL"),
+            model_anthropic_base_url=_optional(env, "SIMHOURS_MODEL_ANTHROPIC_BASE_URL"),
+            model_api_key=_optional(env, "SIMHOURS_MODEL_API_KEY"),
+            budget_usd=float(budget) if budget else None,
+            gemini_api_key=_optional(env, "GEMINI_API_KEY"),
+            groq_api_key=_optional(env, "GROQ_API_KEY"),
+            openrouter_api_key=_optional(env, "OPENROUTER_API_KEY"),
+            builder_model=_optional(env, "HARNESS_BUILDER_MODEL"),
+            examiner_model=_optional(env, "HARNESS_EXAMINER_MODEL"),
+        )
+        if settings.deliver_deadline_s <= 0:
+            raise ValueError("HARNESS_DELIVER_DEADLINE_S must be positive")
+        for secret in (
+            settings.registration_secret, settings.github_token, settings.model_api_key,
+            settings.gemini_api_key, settings.groq_api_key, settings.openrouter_api_key,
+        ):
+            register_secret(secret)
+        return settings
+
+    def current_registration_secret(self) -> str | None:
+        if self.registration_secret:
+            return self.registration_secret
+        if self.registration_secret_file:
+            try:
+                value = self.registration_secret_file.read_text(encoding="utf-8").strip()
+            except OSError:
+                return None
+            register_secret(value)
+            return value or None
+        return None
