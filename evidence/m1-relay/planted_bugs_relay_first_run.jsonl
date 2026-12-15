@@ -1,0 +1,13 @@
+{"bug": "relay messages are not kept before they are acknowledged", "file": "relay.py", "caught": true, "by": "tests/test_relay.py::test_the_deadline_counts_from_the_sending_time[2.5-deferred-1.9]"}
+{"bug": "unfinished relay messages are forgotten in a restart", "file": "relay.py", "caught": true, "by": "tests/test_relay.py::test_a_crash_after_the_acknowledgement_loses_nothing"}
+{"bug": "a message offered again runs again", "file": "relay.py", "caught": true, "by": "tests/test_relay.py::test_a_message_offered_again_runs_once_and_gets_the_same_reply"}
+{"bug": "a lost reply is not sent again", "file": "relay.py", "caught": true, "by": "tests/test_relay.py::test_a_lost_reply_is_sent_again_without_repeating_the_work"}
+{"bug": "an unexpected error ends the message", "file": "relay.py", "caught": true, "by": "tests/test_relay.py::test_an_unexpected_error_is_tried_again"}
+{"bug": "the sending time is ignored", "file": "relay.py", "caught": true, "by": "tests/test_relay.py::test_the_deadline_counts_from_the_sending_time[2.5-deferred-1.9]"}
+{"bug": "a late message gets no time", "file": "service.py", "caught": true, "by": "tests/test_relay.py::test_the_deadline_counts_from_the_sending_time[60-deferred-4.4]"}
+{"bug": "one message holds up the others", "file": "relay.py", "caught": true, "by": "tests/test_relay.py::test_a_lost_acknowledgement_does_not_repeat_the_work"}
+{"bug": "unclear relay calls are guessed", "file": "relay.py", "caught": false, "by": null}
+{"bug": "run tokens stay in the relay file", "file": "relay.py", "caught": true, "by": "tests/test_relay.py::test_a_lost_reply_is_sent_again_without_repeating_the_work"}
+{"bug": "relay webhooks are called handled", "file": "relay.py", "caught": true, "by": "tests/test_relay.py::test_a_webhook_is_kept_and_not_called_handled"}
+{"bug": "the relay key may travel unencrypted", "file": "config.py", "caught": true, "by": "tests/test_relay.py::test_the_relay_address_must_be_encrypted"}
+{"planted": 12, "caught": 11}

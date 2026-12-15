@@ -1,5 +1,5 @@
 $ docker run --rm --network none trp2-harness:relaytest python -m pytest -v -p no:cacheprovider -rs
-started 2026-12-15T17:25:31Z
+started 2026-12-15T17:36:31Z
 ============================= test session starts ==============================
 platform linux -- Python 3.12.16, pytest-9.2.0, pluggy-1.7.0 -- /usr/local/bin/python
 rootdir: /app
@@ -160,7 +160,7 @@ tests/test_relay.py::test_run_tokens_and_the_key_stay_out_of_records_and_logs PA
 tests/test_relay.py::test_a_wrong_key_waits_and_a_new_key_file_works_without_a_restart PASSED [ 83%]
 tests/test_relay.py::test_the_relay_address_must_be_encrypted PASSED     [ 84%]
 tests/test_relay.py::test_each_credential_goes_to_its_own_file[swrelay.v1.synthetic-relay-key-0001-relay_key] PASSED [ 84%]
-tests/test_relay.py::test_each_credential_goes_to_its_own_file[whsec_FRPOyQBjJHU0aZD4zF8BlRzubPw3mKQOyH09H75lpZE=-registration_secret] PASSED [ 85%]
+tests/test_relay.py::test_each_credential_goes_to_its_own_file[whsec_gZit+WunI8wA9xnGPklgt32XomZpdPorF0AM9AKFNJ0=-registration_secret] PASSED [ 85%]
 tests/test_relay.py::test_each_credential_goes_to_its_own_file[swrelay.v1.short-None] PASSED [ 86%]
 tests/test_relay.py::test_each_credential_goes_to_its_own_file[swrelay.v1.has space in the key-None] PASSED [ 86%]
 tests/test_relay.py::test_each_credential_goes_to_its_own_file[whsec_abc-None] PASSED [ 87%]
@@ -188,4 +188,4 @@ tests/test_world.py::test_clients_for_an_order_hold_one_token_each PASSED [ 98%]
 tests/test_world.py::test_a_missing_token_is_never_replaced_by_the_other PASSED [ 99%]
 tests/test_world.py::test_virtual_time_counts_calendar_days PASSED       [100%]
 
-======================= 179 passed in 190.42s (0:03:10) ========================
+======================= 179 passed in 187.57s (0:03:07) ========================

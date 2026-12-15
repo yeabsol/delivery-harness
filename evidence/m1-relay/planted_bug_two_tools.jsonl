@@ -1,0 +1,2 @@
+{"bug": "unclear relay calls are guessed", "file": "relay.py", "caught": true, "by": "tests/test_relay.py::test_unclear_items_are_not_taken_for_a_call"}
+{"planted": 1, "caught": 1}

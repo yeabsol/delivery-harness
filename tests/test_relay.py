@@ -219,7 +219,8 @@ def test_a_call_that_cannot_be_answered_gets_a_code(tmp_path, caplog):
 def test_unclear_items_are_not_taken_for_a_call():
     delivery = new_delivery("p")
     assert read_call({"kind": "call", **layout_a("deliver", delivery)}) == ("deliver", delivery)
-    assert read_call({"kind": "call", "a": "deliver", "b": "describe"}) is None  # two tools
+    for first, second in (("describe", "deliver"), ("deliver", "describe")):  # two tools, whichever comes first
+        assert read_call({"kind": "call", "a": first, "b": second, "c": delivery}) is None
     assert read_call({"kind": "call", "a": "deliver", "b": delivery, "c": delivery}) is None  # two sets of inputs
     assert read_call({"kind": "call", "a": "deliver", "b": {"product_id": "p"}}) is None  # inputs incomplete
     assert read_call({"kind": "call", "a": "refund"}) is None
