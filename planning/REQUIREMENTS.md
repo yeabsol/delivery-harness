@@ -53,6 +53,7 @@ Status: **Foundation** means M1 built and tested a part of it. **Not started** m
 | S9 | `RELEASES.md`, `RESULTS.md`, `CLAIMS.md` | F | M9 | Not started |
 | S10 | Product repositories and checks repository | F | M2 to M9 | Not started |
 | S11 | Links and final commit on the submission page | F | M9 | Not started |
+| S12 | Calculation sheets and evidence attached as files, not only linked inside documents | Project manager, 15 Dec | M4, M7 to M9 | Checklist ready: [SUBMISSION_CHECKLIST.md](SUBMISSION_CHECKLIST.md) |
 
 ## Rules
 

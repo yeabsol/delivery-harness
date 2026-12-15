@@ -36,6 +36,19 @@ Read in full: the brief, the interim page, the final page, and seven Slack scree
 | Hosting | Public HTTPS address for Wednesday and Friday: a server, or a machine behind a tunnel such as Cloudflare Tunnel or ngrok. Sim Hours runs the image for the sandbox. | The owner chose this computer behind a tunnel (Q4). |
 | No-app run | The score is compared with it, so the app has to beat it. | Confirmed. |
 
+### Project manager clarifications, 15 Dec 2026
+
+| Topic | Confirmed | Effect on this plan |
+|---|---|---|
+| Attachments | Graders cannot open links inside documents. Attach calculation sheets and evidence files. | [SUBMISSION_CHECKLIST.md](SUBMISSION_CHECKLIST.md) |
+| News | Outages and deadline changes appear in #all-announcement | The owner checks it each morning, before each run and before submitting |
+| Transport | HTTPS and Relay are both allowed | Keep this computer with ngrok HTTPS. Relay only if necessary. |
+| Models | Sim Hours supplies none for the hosted Halden and Friday runs | Our own keys. The gateway is no longer a way out for these runs. |
+| Cost | Cost per delivery is not scored in the hosted runs | Still recorded: the sandbox and code submissions need it |
+| Direct model answers | Allowed for Wednesday's interim | Contingency only. The automated Halden build stays the main approach. |
+| Harness identity | A separate GitHub account with its own token is enough | Confirms Q6. Already in place. |
+| Runs | Up to three per scenario; the marked one is graded | No change |
+
 Labels used below: **[Brief]** means an official document says it. **[Proposal]** is a design choice. **[Unknown]** must be answered, not assumed.
 
 **This machine:**
@@ -198,7 +211,7 @@ Limits read from the providers' pages on 14 Dec 2026:
 | Google Gemini API | Gemini 3.8 Flash and 3.6 Flash are free of charge. Their request limits appear only inside the owner's AI Studio account. Ethiopia is supported. Free content is used to improve Google's products. | Builder and discovery |
 | Groq | `gpt-oss-120b`: 10 requests/min, 100/day, 8K tokens/min, 200K/day. The page is unclear whether these are the free or the paid base limits. | Examiner, so checks come from a different model |
 | OpenRouter | `:free` models: 20 requests/min, 50/day | Emergency backup |
-| Sim Hours gateway | Optional in an order, with its own budget; always supplied in the sandbox | Preferred when offered, if the tutors confirm it costs trainees nothing |
+| Sim Hours gateway | Not supplied for the hosted Halden and Friday runs; always supplied in the sandbox | Sandbox only |
 
 Not usable: GitHub Models (retired 30 July 2026), Mistral's free mode (API calls fail without credits) and Cerebras (needs a payment method).
 
@@ -213,7 +226,7 @@ Design consequences:
 7. **One account per provider.** We do not open extra accounts to get around limits.
 8. **Only fictional data** goes to free tiers, never secrets or tokens.
 
-**Go/no-go test, Tuesday evening:** build one small product and one change within the free limits. If the change takes more than 5 minutes, or a full run needs more than a day's quota, the owner chooses between the Sim Hours gateway, a small paid budget, or accepting a lower score for a late change.
+**Go/no-go test, Tuesday evening:** build one small product and one change within the free limits. If the change takes more than 5 minutes, or a full run needs more than a day's quota, the owner chooses between a small paid budget or accepting a lower score for a late change. Sim Hours supplies no models for these runs.
 
 ### GitHub identity without an App
 
@@ -397,9 +410,13 @@ Fixes must be general. Friday's facts must not be written into prompts, code or 
 | Codex full audit, including planted-error checks on figures | 1.0 |
 | Corrections | 1.0 |
 | Interview practice: commit, routing choice, check and rule, change-over code | 1.25 |
-| Submission page, links, access, final commit | 0.5 |
+| Submission page, links, access, attachments, final commit ([checklist](SUBMISSION_CHECKLIST.md)) | 0.5 |
 
 **Done when:** every release commit resolves in its repository, every figure can be recomputed, every known gap is disclosed, links work from a signed-out or reviewer account, and all submissions are in by 19:00.
+
+### Every milestone report
+
+Ends with a short interview preparation section: what was built, why it matters, how it works, and which official requirements it meets.
 
 ### How Codex reviews work
 
@@ -493,7 +510,7 @@ While waiting, M5 work moves forward so the time is not lost.
 | This computer fails | There is no second host. The image and code are pushed after every milestone, so another computer with Docker can take over, but a run in progress would be lost. |
 | Computer runs short of memory | Cap container memory, build one stage at a time, and close other programs. |
 | A run fails | Never start the next run without a diagnosis. Mark the safest good run explicitly. Keep run 3 in reserve. |
-| Pipeline is not ready Wed 15:00 | Last resort: run with direct model answers to protect the interim. This leaves the Halden code evidence weaker and must be disclosed in CLAIMS. Try a harness-built run before 23:00. |
+| Pipeline is not ready Wed 15:00 | Last resort: run with direct model answers to protect the interim, which the project manager allows. This leaves the Halden code evidence weaker and must be disclosed in CLAIMS. Try a harness-built run before 23:00. |
 | Examiner misreads a rule | Compare its checks with the conversation, use planted bugs, and route unclear rules back to the client. |
 | Sandbox has few attempts | Submit only an image that passed the restricted local test. |
 | Owner cannot explain the code | Short walkthrough at each milestone, not only on Saturday. |
@@ -520,3 +537,4 @@ Agreement does not remove two risks: no Sim Hours run is possible until registra
 | 15 Dec 2026 | File created from Claude Code's revised plan, final agreement v1.0 and timeline v0.3. M3 reordered to meet amendments 3 and 4. |
 | 15 Dec 2026 | M1 authorized. Python 3.12 replaces 3.13 because Aider needs it (decision D1). |
 | 15 Dec 2026 | Coordinator's correction 8: removed wording that suggested trying out deferral in graded Halden runs. Scope and milestones unchanged. |
+| 15 Dec 2026 | Project manager's clarifications added, with the coordinator's decisions on them. Submission checklist added. Every milestone report now has an interview preparation section. Scope and milestones unchanged. |

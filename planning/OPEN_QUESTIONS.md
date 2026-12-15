@@ -13,7 +13,8 @@ Numbers Q1 to Q12 match section 3 of [PLAN.md](PLAN.md). Nothing here may be tre
 | Q15 | What are the official JSON schemas, including `webhook_secret`, `inbound_url`, `inbound_secret` and the app's webhooks? | Keeps unknown fields, stores anything that looks like a secret separately, acts on none of them. | M2 design of live events |
 | Q16 | What should `deliver` answer for a product with no live release? | `rejected`, with `served_by_version` empty. | Before the contract check |
 | Q17 | How does the world report an outage: HTTP 503, or an error inside the tool result? | Handles both. | First practice call |
-| Q18 | Will orders include `model_gateway`, and is it free for trainees within its budget? | Stores its key safely; does not use it yet. | Tuesday's go/no-go test |
+| Q18 | Answered 15 Dec: Sim Hours supplies no models for the hosted Halden and Friday runs. | Uses our own keys. A `model_gateway` in an order is still accepted and its key stored safely. | - |
+| Q23 | Which submission pages accept attached files? The interim and Friday pages say there is nothing to upload. | Files are prepared for every submission. | Before the interim |
 | Q21 | Do `deliver` calls name their run? May one product appear in two runs, and from which moment does a delivery belong to the second? | Uses the run whose release was live on arrival. | First practice run |
 | Q22 | Does the world mark which services only read? Does every changing service really have an `idempotency_key` field? | Refuses a service that has no key field and is not known to be a read. | First practice call |
 | Q9 | Sandbox: opening time, attempts, limits, models, and whether several Linux users are allowed | Image runs as one unprivileged user. | Thursday 12:00 |
@@ -23,7 +24,7 @@ Numbers Q1 to Q12 match section 3 of [PLAN.md](PLAN.md). Nothing here may be tre
 
 | # | Question | Needed for |
 |---|---|---|
-| Q6 | Answered: machine account `yeabsol-harness`, token limited to `repo`, expires 14 Jan 2027 | - |
+| Q6 | Answered, and confirmed as sufficient on 15 Dec: machine account `yeabsol-harness`, token limited to `repo`, expires 14 Jan 2027 | - |
 | Q3 | Keys work. Still needed: confirm in Google AI Studio that the Gemini project is on the free tier with no billing | Staying free |
 | Q19 | Open the fixed address's `/healthz` from another network, such as a phone on mobile data | Finishing M1 |
 | Q7 | Must repositories be public? (also for the tutors) | M4 |

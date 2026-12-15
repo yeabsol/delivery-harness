@@ -62,3 +62,31 @@ Only models that are free on their provider's price page were called, as found o
 **What this means for M2:** Gemini's free tier was too slow today to rely on inside a 60 or 120 s deadline. Groq is fast, but its daily and per-minute limits are small. Aider's test was one tiny file, so it does not show that a whole product can be built within these limits.
 
 **Correction to an earlier report:** the HTTP 403 from Cloudflare was described as coming from another machine. That client also ran on this laptop.
+
+## Interview preparation
+
+For the owner. Read it aloud once and put it in your own words.
+
+**In one sentence:** M1 is the front desk and the filing cabinet. It takes signed calls, never loses or repeats work, and records everything. It does not build apps yet.
+
+| What was built | Why it matters | How it works | Requirement | Where |
+|---|---|---|---|---|
+| Front door with four tools | Sim Hours can only reach us through it | `describe`, `submit_order`, `order_status` and `deliver` over MCP. An order is saved and answered at once; the work continues in the background. | Brief, capability 1 | `server.py`, `service.py` |
+| Signature check | The address is public, so anyone could call it | The exact bytes are signed with a shared secret. A wrong signature, a timestamp more than 5 minutes off, or a used id is refused. | Tutor's Standard Webhooks rule | `auth.py` |
+| Same request, same answer | A repeat must not pay a customer twice | The first answer is stored under product and request id. A repeat reads it back. | Brief, capability 7 | `store.py` |
+| Survives a crash | A restart mid-shift must not lose work | Everything is saved on disk before it is answered. Unfinished work is picked up at start. | Exactly-once rule | `store.py`, `service.py` |
+| Version on every delivery | Graders check which version served each request | The version is saved when handling starts, so a later switch cannot change it | Brief, capability 7; code rubric, row 15 | `service.py` |
+| Safe calls to the world | A 503 does not prove that a refund failed | Retries reuse one key. A change without a key is not sent. A one-time operation is recorded before it is sent. | Scenario services rule | `world.py` |
+| Two separate tokens | Practice and live systems must not mix | Each client is made with one token only | Brief, the two tokens | `world.py` |
+| Harness's own GitHub identity | Product work must come from the harness, not a person | A separate account creates the repository, issue and commit. Each commit names its issue and run. | Brief, capability 3; confirmed by the project manager | `forge.py` |
+| Automatic records | Graders recompute our figures from files | The running harness writes one file per run and product, and a command compares them with the database | Ledger and deliveries | `evidence.py` |
+
+**Follow one delivery.** Sim Hours sends a signed call. The signature and id are checked. The request is saved with its run. The live version is looked up and noted. The app handles it. The answer is stored and returned. If time runs short, the answer is `deferred` and the work goes on. A repeat gets the stored answer. *Today the app is a stand-in; real ones come in M2.*
+
+**Questions you may get**
+
+- *How do you know it works?* 122 tests pass. We also planted 43 bugs on purpose and the tests caught them all, after the first try missed one and showed us a missing test.
+- *What went wrong?* Independent reviews found real defects after our own tests had passed. One example: a slow request handled by version 1 was recorded as version 2 after a switch.
+- *Why two different models?* If one model both builds and checks, it can repeat its own misunderstanding.
+- *What does not work yet?* No app is built, the official contract check has not run, and free Gemini was too slow today.
+- *Did you write the code?* Say it as it is: Claude Code wrote it, Codex reviewed it, ChatGPT coordinated, and you decided and can explain it.
