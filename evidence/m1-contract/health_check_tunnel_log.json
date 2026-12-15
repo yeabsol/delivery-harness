@@ -1,0 +1,1052 @@
+{
+ "note": "Every request ngrok passed to this laptop that its log still holds. Source addresses are replaced by names.",
+ "failed_check_at": "2026-12-15T17:09:28Z",
+ "requests_16:52_to_17:11": 0,
+ "by_user_agent": {
+  "curl/8.23.0": 22,
+  "python-httpx2/2.18.1": 56,
+  "TelegramBot (like TwitterBot)": 12,
+  "harness-external-check": 6,
+  "": 2,
+  "python-httpx/0.28.1": 2,
+  "node": 2,
+  "undici": 2,
+  "Go-http-client/1.1": 2,
+  "SimHours/1.0": 2,
+  "Mozilla/5.0 (compatible; SimHours/1.0)": 1,
+  "Mozilla/5.0 (Windows NT 10.0) Chrome/130": 1,
+  "diag": 12,
+  "Mozilla/5.0 (iPhone; CPU iPhone OS 18_7 ": 3,
+  "Telegram/37946 CFNetwork/3896.100.1.2.1 ": 3
+ },
+ "counters": {
+  "conns": 89,
+  "http": 128
+ },
+ "requests": [
+  {
+   "at": "2026-12-15T10:21:12Z",
+   "source": "source-1",
+   "request": "GET /healthz",
+   "status": 200,
+   "user_agent": "curl/8.23.0",
+   "signed": false
+  },
+  {
+   "at": "2026-12-15T10:53:13Z",
+   "source": "source-1",
+   "request": "GET /healthz",
+   "status": 200,
+   "user_agent": "curl/8.23.0",
+   "signed": false
+  },
+  {
+   "at": "2026-12-15T11:33:12Z",
+   "source": "source-1",
+   "request": "GET /healthz",
+   "status": 200,
+   "user_agent": "python-httpx2/2.18.1",
+   "signed": false
+  },
+  {
+   "at": "2026-12-15T11:34:21Z",
+   "source": "source-1",
+   "request": "GET /healthz",
+   "status": 200,
+   "user_agent": "python-httpx2/2.18.1",
+   "signed": false
+  },
+  {
+   "at": "2026-12-15T11:47:51Z",
+   "source": "source-2",
+   "request": "GET /favicon.ico",
+   "status": 401,
+   "user_agent": "TelegramBot (like TwitterBot)",
+   "signed": false
+  },
+  {
+   "at": "2026-12-15T11:47:51Z",
+   "source": "source-2",
+   "request": "GET /",
+   "status": 401,
+   "user_agent": "TelegramBot (like TwitterBot)",
+   "signed": false
+  },
+  {
+   "at": "2026-12-15T11:47:51Z",
+   "source": "source-3",
+   "request": "GET /healthz",
+   "status": 200,
+   "user_agent": "TelegramBot (like TwitterBot)",
+   "signed": false
+  },
+  {
+   "at": "2026-12-15T11:48:52Z",
+   "source": "source-2",
+   "request": "GET /",
+   "status": 401,
+   "user_agent": "TelegramBot (like TwitterBot)",
+   "signed": false
+  },
+  {
+   "at": "2026-12-15T11:48:52Z",
+   "source": "source-2",
+   "request": "GET /favicon.ico",
+   "status": 401,
+   "user_agent": "TelegramBot (like TwitterBot)",
+   "signed": false
+  },
+  {
+   "at": "2026-12-15T11:49:53Z",
+   "source": "source-4",
+   "request": "GET /",
+   "status": 401,
+   "user_agent": "TelegramBot (like TwitterBot)",
+   "signed": false
+  },
+  {
+   "at": "2026-12-15T11:49:53Z",
+   "source": "source-4",
+   "request": "GET /favicon.ico",
+   "status": 401,
+   "user_agent": "TelegramBot (like TwitterBot)",
+   "signed": false
+  },
+  {
+   "at": "2026-12-15T11:50:54Z",
+   "source": "source-5",
+   "request": "GET /favicon.ico",
+   "status": 401,
+   "user_agent": "TelegramBot (like TwitterBot)",
+   "signed": false
+  },
+  {
+   "at": "2026-12-15T11:50:54Z",
+   "source": "source-5",
+   "request": "GET /",
+   "status": 401,
+   "user_agent": "TelegramBot (like TwitterBot)",
+   "signed": false
+  },
+  {
+   "at": "2026-12-15T11:51:55Z",
+   "source": "source-6",
+   "request": "GET /favicon.ico",
+   "status": 401,
+   "user_agent": "TelegramBot (like TwitterBot)",
+   "signed": false
+  },
+  {
+   "at": "2026-12-15T11:51:55Z",
+   "source": "source-6",
+   "request": "GET /",
+   "status": 401,
+   "user_agent": "TelegramBot (like TwitterBot)",
+   "signed": false
+  },
+  {
+   "at": "2026-12-15T12:27:12Z",
+   "source": "source-1",
+   "request": "GET /healthz",
+   "status": 200,
+   "user_agent": "python-httpx2/2.18.1",
+   "signed": false
+  },
+  {
+   "at": "2026-12-15T12:27:45Z",
+   "source": "source-1",
+   "request": "GET /healthz",
+   "status": 200,
+   "user_agent": "python-httpx2/2.18.1",
+   "signed": false
+  },
+  {
+   "at": "2026-12-15T12:30:32Z",
+   "source": "source-1",
+   "request": "POST /mcp",
+   "status": 200,
+   "user_agent": "harness-external-check",
+   "signed": true
+  },
+  {
+   "at": "2026-12-15T12:30:33Z",
+   "source": "source-1",
+   "request": "POST /mcp",
+   "status": 200,
+   "user_agent": "harness-external-check",
+   "signed": true
+  },
+  {
+   "at": "2026-12-15T12:30:34Z",
+   "source": "source-1",
+   "request": "POST /mcp",
+   "status": 409,
+   "user_agent": "harness-external-check",
+   "signed": true
+  },
+  {
+   "at": "2026-12-15T12:30:34Z",
+   "source": "source-1",
+   "request": "POST /mcp",
+   "status": 200,
+   "user_agent": "harness-external-check",
+   "signed": true
+  },
+  {
+   "at": "2026-12-15T12:30:35Z",
+   "source": "source-1",
+   "request": "POST /mcp",
+   "status": 401,
+   "user_agent": "harness-external-check",
+   "signed": false
+  },
+  {
+   "at": "2026-12-15T12:30:35Z",
+   "source": "source-1",
+   "request": "POST /mcp",
+   "status": 401,
+   "user_agent": "harness-external-check",
+   "signed": true
+  },
+  {
+   "at": "2026-12-15T16:49:21Z",
+   "source": "source-7",
+   "request": "POST /mcp",
+   "status": 401,
+   "user_agent": "python-httpx2/2.18.1",
+   "signed": false
+  },
+  {
+   "at": "2026-12-15T16:49:21Z",
+   "source": "source-7",
+   "request": "GET /healthz",
+   "status": 200,
+   "user_agent": "python-httpx2/2.18.1",
+   "signed": false
+  },
+  {
+   "at": "2026-12-15T16:49:22Z",
+   "source": "source-7",
+   "request": "POST /mcp",
+   "status": 403,
+   "user_agent": "python-httpx2/2.18.1",
+   "signed": true
+  },
+  {
+   "at": "2026-12-15T16:49:22Z",
+   "source": "source-7",
+   "request": "POST /mcp",
+   "status": 200,
+   "user_agent": "python-httpx2/2.18.1",
+   "signed": true
+  },
+  {
+   "at": "2026-12-15T16:49:22Z",
+   "source": "source-7",
+   "request": "POST /mcp",
+   "status": 401,
+   "user_agent": "python-httpx2/2.18.1",
+   "signed": true
+  },
+  {
+   "at": "2026-12-15T16:49:23Z",
+   "source": "source-7",
+   "request": "POST /mcp",
+   "status": 401,
+   "user_agent": "python-httpx2/2.18.1",
+   "signed": true
+  },
+  {
+   "at": "2026-12-15T16:49:23Z",
+   "source": "source-7",
+   "request": "POST /mcp",
+   "status": 409,
+   "user_agent": "python-httpx2/2.18.1",
+   "signed": true
+  },
+  {
+   "at": "2026-12-15T16:49:23Z",
+   "source": "source-7",
+   "request": "POST /mcp",
+   "status": 401,
+   "user_agent": "python-httpx2/2.18.1",
+   "signed": true
+  },
+  {
+   "at": "2026-12-15T16:49:23Z",
+   "source": "source-7",
+   "request": "POST /mcp",
+   "status": 200,
+   "user_agent": "python-httpx2/2.18.1",
+   "signed": true
+  },
+  {
+   "at": "2026-12-15T16:49:24Z",
+   "source": "source-7",
+   "request": "POST /mcp",
+   "status": 200,
+   "user_agent": "python-httpx2/2.18.1",
+   "signed": true
+  },
+  {
+   "at": "2026-12-15T16:49:24Z",
+   "source": "source-7",
+   "request": "GET /data/state/harness.sqlite3",
+   "status": 401,
+   "user_agent": "python-httpx2/2.18.1",
+   "signed": false
+  },
+  {
+   "at": "2026-12-15T16:49:25Z",
+   "source": "source-7",
+   "request": "POST /mcp",
+   "status": 200,
+   "user_agent": "python-httpx2/2.18.1",
+   "signed": true
+  },
+  {
+   "at": "2026-12-15T16:49:25Z",
+   "source": "source-7",
+   "request": "POST /mcp",
+   "status": 200,
+   "user_agent": "python-httpx2/2.18.1",
+   "signed": true
+  },
+  {
+   "at": "2026-12-15T16:49:26Z",
+   "source": "source-7",
+   "request": "POST /mcp",
+   "status": 200,
+   "user_agent": "python-httpx2/2.18.1",
+   "signed": true
+  },
+  {
+   "at": "2026-12-15T16:49:26Z",
+   "source": "source-7",
+   "request": "POST /mcp",
+   "status": 200,
+   "user_agent": "python-httpx2/2.18.1",
+   "signed": true
+  },
+  {
+   "at": "2026-12-15T16:49:27Z",
+   "source": "source-7",
+   "request": "POST /mcp",
+   "status": 200,
+   "user_agent": "python-httpx2/2.18.1",
+   "signed": true
+  },
+  {
+   "at": "2026-12-15T16:49:28Z",
+   "source": "source-7",
+   "request": "POST /mcp",
+   "status": 200,
+   "user_agent": "python-httpx2/2.18.1",
+   "signed": true
+  },
+  {
+   "at": "2026-12-15T16:49:28Z",
+   "source": "source-7",
+   "request": "POST /mcp",
+   "status": 200,
+   "user_agent": "python-httpx2/2.18.1",
+   "signed": true
+  },
+  {
+   "at": "2026-12-15T16:49:29Z",
+   "source": "source-7",
+   "request": "POST /mcp",
+   "status": 200,
+   "user_agent": "python-httpx2/2.18.1",
+   "signed": true
+  },
+  {
+   "at": "2026-12-15T16:49:29Z",
+   "source": "source-7",
+   "request": "POST /mcp",
+   "status": 200,
+   "user_agent": "python-httpx2/2.18.1",
+   "signed": true
+  },
+  {
+   "at": "2026-12-15T16:49:30Z",
+   "source": "source-7",
+   "request": "POST /mcp",
+   "status": 200,
+   "user_agent": "python-httpx2/2.18.1",
+   "signed": true
+  },
+  {
+   "at": "2026-12-15T16:49:31Z",
+   "source": "source-7",
+   "request": "POST /mcp",
+   "status": 200,
+   "user_agent": "python-httpx2/2.18.1",
+   "signed": true
+  },
+  {
+   "at": "2026-12-15T16:49:31Z",
+   "source": "source-7",
+   "request": "POST /mcp",
+   "status": 200,
+   "user_agent": "python-httpx2/2.18.1",
+   "signed": true
+  },
+  {
+   "at": "2026-12-15T16:49:31Z",
+   "source": "source-7",
+   "request": "POST /mcp",
+   "status": 200,
+   "user_agent": "python-httpx2/2.18.1",
+   "signed": true
+  },
+  {
+   "at": "2026-12-15T16:49:32Z",
+   "source": "source-7",
+   "request": "POST /mcp",
+   "status": 200,
+   "user_agent": "python-httpx2/2.18.1",
+   "signed": true
+  },
+  {
+   "at": "2026-12-15T16:49:32Z",
+   "source": "source-7",
+   "request": "POST /mcp",
+   "status": 200,
+   "user_agent": "python-httpx2/2.18.1",
+   "signed": true
+  },
+  {
+   "at": "2026-12-15T16:49:33Z",
+   "source": "source-7",
+   "request": "POST /mcp",
+   "status": 200,
+   "user_agent": "python-httpx2/2.18.1",
+   "signed": true
+  },
+  {
+   "at": "2026-12-15T16:49:33Z",
+   "source": "source-7",
+   "request": "POST /mcp",
+   "status": 200,
+   "user_agent": "python-httpx2/2.18.1",
+   "signed": true
+  },
+  {
+   "at": "2026-12-15T16:49:33Z",
+   "source": "source-7",
+   "request": "POST /mcp",
+   "status": 200,
+   "user_agent": "python-httpx2/2.18.1",
+   "signed": true
+  },
+  {
+   "at": "2026-12-15T16:49:34Z",
+   "source": "source-7",
+   "request": "POST /mcp",
+   "status": 200,
+   "user_agent": "python-httpx2/2.18.1",
+   "signed": true
+  },
+  {
+   "at": "2026-12-15T16:49:35Z",
+   "source": "source-7",
+   "request": "POST /mcp",
+   "status": 200,
+   "user_agent": "python-httpx2/2.18.1",
+   "signed": true
+  },
+  {
+   "at": "2026-12-15T16:49:35Z",
+   "source": "source-7",
+   "request": "POST /mcp",
+   "status": 200,
+   "user_agent": "python-httpx2/2.18.1",
+   "signed": true
+  },
+  {
+   "at": "2026-12-15T16:49:35Z",
+   "source": "source-7",
+   "request": "POST /mcp",
+   "status": 200,
+   "user_agent": "python-httpx2/2.18.1",
+   "signed": true
+  },
+  {
+   "at": "2026-12-15T16:49:36Z",
+   "source": "source-7",
+   "request": "POST /mcp",
+   "status": 200,
+   "user_agent": "python-httpx2/2.18.1",
+   "signed": true
+  },
+  {
+   "at": "2026-12-15T16:49:37Z",
+   "source": "source-7",
+   "request": "POST /mcp",
+   "status": 200,
+   "user_agent": "python-httpx2/2.18.1",
+   "signed": true
+  },
+  {
+   "at": "2026-12-15T16:49:38Z",
+   "source": "source-7",
+   "request": "POST /mcp",
+   "status": 200,
+   "user_agent": "python-httpx2/2.18.1",
+   "signed": true
+  },
+  {
+   "at": "2026-12-15T16:49:38Z",
+   "source": "source-7",
+   "request": "POST /mcp",
+   "status": 200,
+   "user_agent": "python-httpx2/2.18.1",
+   "signed": true
+  },
+  {
+   "at": "2026-12-15T16:49:38Z",
+   "source": "source-7",
+   "request": "POST /mcp",
+   "status": 200,
+   "user_agent": "python-httpx2/2.18.1",
+   "signed": true
+  },
+  {
+   "at": "2026-12-15T16:49:39Z",
+   "source": "source-7",
+   "request": "POST /mcp",
+   "status": 200,
+   "user_agent": "python-httpx2/2.18.1",
+   "signed": true
+  },
+  {
+   "at": "2026-12-15T16:49:39Z",
+   "source": "source-7",
+   "request": "POST /mcp",
+   "status": 200,
+   "user_agent": "python-httpx2/2.18.1",
+   "signed": true
+  },
+  {
+   "at": "2026-12-15T16:49:40Z",
+   "source": "source-7",
+   "request": "POST /mcp",
+   "status": 200,
+   "user_agent": "python-httpx2/2.18.1",
+   "signed": true
+  },
+  {
+   "at": "2026-12-15T16:49:40Z",
+   "source": "source-7",
+   "request": "POST /mcp",
+   "status": 200,
+   "user_agent": "python-httpx2/2.18.1",
+   "signed": true
+  },
+  {
+   "at": "2026-12-15T16:49:41Z",
+   "source": "source-7",
+   "request": "POST /mcp",
+   "status": 200,
+   "user_agent": "python-httpx2/2.18.1",
+   "signed": true
+  },
+  {
+   "at": "2026-12-15T16:49:41Z",
+   "source": "source-7",
+   "request": "POST /mcp",
+   "status": 200,
+   "user_agent": "python-httpx2/2.18.1",
+   "signed": true
+  },
+  {
+   "at": "2026-12-15T16:49:56Z",
+   "source": "source-7",
+   "request": "POST /mcp",
+   "status": 200,
+   "user_agent": "python-httpx2/2.18.1",
+   "signed": true
+  },
+  {
+   "at": "2026-12-15T16:49:56Z",
+   "source": "source-7",
+   "request": "POST /mcp",
+   "status": 200,
+   "user_agent": "python-httpx2/2.18.1",
+   "signed": true
+  },
+  {
+   "at": "2026-12-15T16:49:56Z",
+   "source": "source-7",
+   "request": "POST /mcp",
+   "status": 200,
+   "user_agent": "python-httpx2/2.18.1",
+   "signed": true
+  },
+  {
+   "at": "2026-12-15T16:49:57Z",
+   "source": "source-7",
+   "request": "POST /mcp",
+   "status": 200,
+   "user_agent": "python-httpx2/2.18.1",
+   "signed": true
+  },
+  {
+   "at": "2026-12-15T16:49:57Z",
+   "source": "source-7",
+   "request": "POST /mcp",
+   "status": 200,
+   "user_agent": "python-httpx2/2.18.1",
+   "signed": true
+  },
+  {
+   "at": "2026-12-15T16:49:57Z",
+   "source": "source-7",
+   "request": "POST /mcp",
+   "status": 200,
+   "user_agent": "python-httpx2/2.18.1",
+   "signed": true
+  },
+  {
+   "at": "2026-12-15T16:49:58Z",
+   "source": "source-7",
+   "request": "POST /mcp",
+   "status": 409,
+   "user_agent": "python-httpx2/2.18.1",
+   "signed": true
+  },
+  {
+   "at": "2026-12-15T16:49:58Z",
+   "source": "source-7",
+   "request": "POST /mcp",
+   "status": 200,
+   "user_agent": "python-httpx2/2.18.1",
+   "signed": true
+  },
+  {
+   "at": "2026-12-15T16:51:57Z",
+   "source": "source-7",
+   "request": "GET /healthz",
+   "status": 200,
+   "user_agent": "curl/8.23.0",
+   "signed": false
+  },
+  {
+   "at": "2026-12-15T17:11:36Z",
+   "source": "source-7",
+   "request": "POST /mcp",
+   "status": 401,
+   "user_agent": "",
+   "signed": false
+  },
+  {
+   "at": "2026-12-15T17:11:37Z",
+   "source": "source-7",
+   "request": "GET /mcp",
+   "status": 401,
+   "user_agent": "",
+   "signed": false
+  },
+  {
+   "at": "2026-12-15T17:11:39Z",
+   "source": "source-7",
+   "request": "POST /mcp",
+   "status": 401,
+   "user_agent": "python-httpx/0.28.1",
+   "signed": false
+  },
+  {
+   "at": "2026-12-15T17:11:40Z",
+   "source": "source-7",
+   "request": "GET /mcp",
+   "status": 401,
+   "user_agent": "python-httpx/0.28.1",
+   "signed": false
+  },
+  {
+   "at": "2026-12-15T17:11:41Z",
+   "source": "source-7",
+   "request": "POST /mcp",
+   "status": 401,
+   "user_agent": "node",
+   "signed": false
+  },
+  {
+   "at": "2026-12-15T17:11:43Z",
+   "source": "source-7",
+   "request": "GET /mcp",
+   "status": 401,
+   "user_agent": "node",
+   "signed": false
+  },
+  {
+   "at": "2026-12-15T17:11:44Z",
+   "source": "source-7",
+   "request": "POST /mcp",
+   "status": 401,
+   "user_agent": "undici",
+   "signed": false
+  },
+  {
+   "at": "2026-12-15T17:11:45Z",
+   "source": "source-7",
+   "request": "GET /mcp",
+   "status": 401,
+   "user_agent": "undici",
+   "signed": false
+  },
+  {
+   "at": "2026-12-15T17:11:47Z",
+   "source": "source-7",
+   "request": "POST /mcp",
+   "status": 401,
+   "user_agent": "Go-http-client/1.1",
+   "signed": false
+  },
+  {
+   "at": "2026-12-15T17:11:48Z",
+   "source": "source-7",
+   "request": "GET /mcp",
+   "status": 401,
+   "user_agent": "Go-http-client/1.1",
+   "signed": false
+  },
+  {
+   "at": "2026-12-15T17:11:49Z",
+   "source": "source-7",
+   "request": "POST /mcp",
+   "status": 401,
+   "user_agent": "SimHours/1.0",
+   "signed": false
+  },
+  {
+   "at": "2026-12-15T17:11:50Z",
+   "source": "source-7",
+   "request": "GET /mcp",
+   "status": 401,
+   "user_agent": "SimHours/1.0",
+   "signed": false
+  },
+  {
+   "at": "2026-12-15T17:11:51Z",
+   "source": "source-7",
+   "request": "POST /mcp",
+   "status": 401,
+   "user_agent": "Mozilla/5.0 (compatible; SimHours/1.0)",
+   "signed": false
+  },
+  {
+   "at": "2026-12-15T17:11:54Z",
+   "source": "source-7",
+   "request": "POST /mcp",
+   "status": 401,
+   "user_agent": "Mozilla/5.0 (Windows NT 10.0) Chrome/130",
+   "signed": false
+  },
+  {
+   "at": "2026-12-15T17:12:00Z",
+   "source": "source-7",
+   "request": "POST /mcp",
+   "status": 200,
+   "user_agent": "diag",
+   "signed": true
+  },
+  {
+   "at": "2026-12-15T17:12:01Z",
+   "source": "source-7",
+   "request": "POST /mcp",
+   "status": 202,
+   "user_agent": "diag",
+   "signed": true
+  },
+  {
+   "at": "2026-12-15T17:12:02Z",
+   "source": "source-7",
+   "request": "POST /mcp",
+   "status": 200,
+   "user_agent": "diag",
+   "signed": true
+  },
+  {
+   "at": "2026-12-15T17:12:02Z",
+   "source": "source-7",
+   "request": "POST /mcp",
+   "status": 200,
+   "user_agent": "diag",
+   "signed": true
+  },
+  {
+   "at": "2026-12-15T17:12:03Z",
+   "source": "source-7",
+   "request": "POST /mcp",
+   "status": 200,
+   "user_agent": "diag",
+   "signed": true
+  },
+  {
+   "at": "2026-12-15T17:12:03Z",
+   "source": "source-7",
+   "request": "POST /mcp",
+   "status": 202,
+   "user_agent": "diag",
+   "signed": true
+  },
+  {
+   "at": "2026-12-15T17:12:04Z",
+   "source": "source-7",
+   "request": "POST /mcp",
+   "status": 200,
+   "user_agent": "diag",
+   "signed": true
+  },
+  {
+   "at": "2026-12-15T17:12:05Z",
+   "source": "source-7",
+   "request": "POST /mcp",
+   "status": 200,
+   "user_agent": "diag",
+   "signed": true
+  },
+  {
+   "at": "2026-12-15T17:12:05Z",
+   "source": "source-7",
+   "request": "POST /mcp",
+   "status": 200,
+   "user_agent": "diag",
+   "signed": true
+  },
+  {
+   "at": "2026-12-15T17:12:06Z",
+   "source": "source-7",
+   "request": "POST /mcp",
+   "status": 202,
+   "user_agent": "diag",
+   "signed": true
+  },
+  {
+   "at": "2026-12-15T17:12:07Z",
+   "source": "source-7",
+   "request": "POST /mcp",
+   "status": 200,
+   "user_agent": "diag",
+   "signed": true
+  },
+  {
+   "at": "2026-12-15T17:12:08Z",
+   "source": "source-7",
+   "request": "POST /mcp",
+   "status": 200,
+   "user_agent": "diag",
+   "signed": true
+  },
+  {
+   "at": "2026-12-15T17:12:08Z",
+   "source": "source-8",
+   "request": "GET /healthz",
+   "status": 200,
+   "user_agent": "Mozilla/5.0 (iPhone; CPU iPhone OS 18_7 ",
+   "signed": false
+  },
+  {
+   "at": "2026-12-15T17:12:08Z",
+   "source": "source-8",
+   "request": "GET /favicon.ico",
+   "status": 401,
+   "user_agent": "Telegram/37946 CFNetwork/3896.100.1.2.1 ",
+   "signed": false
+  },
+  {
+   "at": "2026-12-15T17:12:12Z",
+   "source": "source-8",
+   "request": "GET /healthz",
+   "status": 200,
+   "user_agent": "Mozilla/5.0 (iPhone; CPU iPhone OS 18_7 ",
+   "signed": false
+  },
+  {
+   "at": "2026-12-15T17:12:12Z",
+   "source": "source-8",
+   "request": "GET /favicon.ico",
+   "status": 401,
+   "user_agent": "Telegram/37946 CFNetwork/3896.100.1.2.1 ",
+   "signed": false
+  },
+  {
+   "at": "2026-12-15T17:12:31Z",
+   "source": "source-7",
+   "request": "GET /healthz",
+   "status": 200,
+   "user_agent": "curl/8.23.0",
+   "signed": false
+  },
+  {
+   "at": "2026-12-15T17:12:34Z",
+   "source": "source-7",
+   "request": "GET /healthz",
+   "status": 200,
+   "user_agent": "curl/8.23.0",
+   "signed": false
+  },
+  {
+   "at": "2026-12-15T17:12:37Z",
+   "source": "source-7",
+   "request": "GET /healthz",
+   "status": 200,
+   "user_agent": "curl/8.23.0",
+   "signed": false
+  },
+  {
+   "at": "2026-12-15T17:12:47Z",
+   "source": "source-7",
+   "request": "GET /healthz",
+   "status": 200,
+   "user_agent": "curl/8.23.0",
+   "signed": false
+  },
+  {
+   "at": "2026-12-15T17:12:48Z",
+   "source": "source-9",
+   "request": "GET /mcp",
+   "status": 401,
+   "user_agent": "TelegramBot (like TwitterBot)",
+   "signed": false
+  },
+  {
+   "at": "2026-12-15T17:12:51Z",
+   "source": "source-7",
+   "request": "GET /healthz",
+   "status": 200,
+   "user_agent": "curl/8.23.0",
+   "signed": false
+  },
+  {
+   "at": "2026-12-15T17:12:54Z",
+   "source": "source-7",
+   "request": "GET /healthz",
+   "status": 200,
+   "user_agent": "curl/8.23.0",
+   "signed": false
+  },
+  {
+   "at": "2026-12-15T17:12:55Z",
+   "source": "source-8",
+   "request": "GET /mcp",
+   "status": 401,
+   "user_agent": "Mozilla/5.0 (iPhone; CPU iPhone OS 18_7 ",
+   "signed": false
+  },
+  {
+   "at": "2026-12-15T17:12:55Z",
+   "source": "source-8",
+   "request": "GET /favicon.ico",
+   "status": 401,
+   "user_agent": "Telegram/37946 CFNetwork/3896.100.1.2.1 ",
+   "signed": false
+  },
+  {
+   "at": "2026-12-15T17:12:57Z",
+   "source": "source-7",
+   "request": "GET /healthz",
+   "status": 200,
+   "user_agent": "curl/8.23.0",
+   "signed": false
+  },
+  {
+   "at": "2026-12-15T17:13:00Z",
+   "source": "source-7",
+   "request": "GET /healthz",
+   "status": 200,
+   "user_agent": "curl/8.23.0",
+   "signed": false
+  },
+  {
+   "at": "2026-12-15T17:13:43Z",
+   "source": "source-7",
+   "request": "GET /healthz",
+   "status": 200,
+   "user_agent": "curl/8.23.0",
+   "signed": false
+  },
+  {
+   "at": "2026-12-15T17:13:45Z",
+   "source": "source-7",
+   "request": "GET /healthz",
+   "status": 200,
+   "user_agent": "curl/8.23.0",
+   "signed": false
+  },
+  {
+   "at": "2026-12-15T17:13:48Z",
+   "source": "source-7",
+   "request": "GET /healthz",
+   "status": 200,
+   "user_agent": "curl/8.23.0",
+   "signed": false
+  },
+  {
+   "at": "2026-12-15T17:13:50Z",
+   "source": "source-7",
+   "request": "GET /healthz",
+   "status": 200,
+   "user_agent": "curl/8.23.0",
+   "signed": false
+  },
+  {
+   "at": "2026-12-15T17:13:52Z",
+   "source": "source-7",
+   "request": "GET /healthz",
+   "status": 200,
+   "user_agent": "curl/8.23.0",
+   "signed": false
+  },
+  {
+   "at": "2026-12-15T17:13:59Z",
+   "source": "source-7",
+   "request": "GET /healthz",
+   "status": 200,
+   "user_agent": "curl/8.23.0",
+   "signed": false
+  },
+  {
+   "at": "2026-12-15T17:14:00Z",
+   "source": "source-7",
+   "request": "GET /healthz",
+   "status": 200,
+   "user_agent": "curl/8.23.0",
+   "signed": false
+  },
+  {
+   "at": "2026-12-15T17:14:01Z",
+   "source": "source-7",
+   "request": "GET /healthz",
+   "status": 200,
+   "user_agent": "curl/8.23.0",
+   "signed": false
+  },
+  {
+   "at": "2026-12-15T17:14:03Z",
+   "source": "source-7",
+   "request": "GET /healthz",
+   "status": 200,
+   "user_agent": "curl/8.23.0",
+   "signed": false
+  },
+  {
+   "at": "2026-12-15T17:14:04Z",
+   "source": "source-7",
+   "request": "GET /healthz",
+   "status": 200,
+   "user_agent": "curl/8.23.0",
+   "signed": false
+  },
+  {
+   "at": "2026-12-15T17:14:05Z",
+   "source": "source-7",
+   "request": "GET /healthz",
+   "status": 200,
+   "user_agent": "curl/8.23.0",
+   "signed": false
+  }
+ ]
+}
