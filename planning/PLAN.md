@@ -208,10 +208,20 @@ Limits read from the providers' pages on 14 Dec 2026:
 
 | Candidate | Published free access | Intended role, once tested |
 |---|---|---|
-| Google Gemini API | Gemini 3.8 Flash and 3.6 Flash are free of charge. Their request limits appear only inside the owner's AI Studio account. Ethiopia is supported. Free content is used to improve Google's products. | Builder and discovery |
+| Google Gemini API | Gemini 3.8 Flash and 3.6 Flash are free of charge. Their limits for this account are below. Ethiopia is supported. Free content is used to improve Google's products. | Builder and discovery |
 | Groq | `gpt-oss-120b`: 10 requests/min, 100/day, 8K tokens/min, 200K/day. The page is unclear whether these are the free or the paid base limits. | Examiner, so checks come from a different model |
 | OpenRouter | `:free` models: 20 requests/min, 50/day | Emergency backup |
 | Sim Hours gateway | Not supplied for the hosted Halden and Friday runs; always supplied in the sandbox | Sandbox only |
+
+**Gemini limits for this account**, read by the owner in AI Studio on 15 Dec 2026 (`evidence/m1-final/gemini_account_limits.json`). The project has no billing account.
+
+| Model | Requests/min | Tokens/min | Requests/day | Candidate use in M2, after a compatibility test |
+|---|---:|---:|---:|---|
+| Gemini 3.6 Flash, 3.8 Flash, 4 Hydrogen | 5 each | 250K each | 20 each | Few, large build calls |
+| Gemini 3.5 and 3.1 Flash Lite | 15 each | 250K each | 500 each | Simpler tasks: reading unclear customer messages, drafting questions |
+| Gemma 4 26B and 31B | 30 each | 16K each | 14,400 each | Many small tasks with short input |
+
+Only Gemini 3.6 Flash, 3.8 Flash and 3.5 Flash Lite have answered us so far. With 20 requests a day, one model cannot carry repeated builds, so M2 must spread stages over models and count requests before a run starts.
 
 Not usable: GitHub Models (retired 30 July 2026), Mistral's free mode (API calls fail without credits) and Cerebras (needs a payment method).
 

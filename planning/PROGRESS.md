@@ -7,7 +7,7 @@ Evidence decides status. Times are real; UTC unless marked EAT.
 Started 15 Dec 00:27 EAT. Local work finished 15 Dec about 01:40 EAT. Target 14:00 EAT.
 The first Codex review of `71d307d` found defects. The corrections the coordinator approved were made on 15 Dec, 07:41 to about 08:10 EAT: [M1_CORRECTIONS.md](M1_CORRECTIONS.md).
 The last two corrections and the live checks were done the same day, 12:52 to about 14:00 EAT: [M1_FINAL.md](M1_FINAL.md).
-Still open: reaching the fixed address from another network, and a review of this version.
+Codex independently verified the local corrections in `731f495`. The fixed address still needs a signed check from a separate network. GitHub, model and coding-adapter results below are recorded live probes.
 
 | # | Acceptance criterion | Status | Evidence |
 |---|---|---|---|
@@ -27,10 +27,10 @@ Still open: reaching the fixed address from another network, and a review of thi
 | 14 | Two different live models answer, with tokens, time and quota recorded | PASS | `evidence/m1-final/models_attempt_4.json`, `models_groq_pair.json`. Gemini was slow and often timed out. Gemini reports no quota. |
 | 15 | Coding harness runs unattended | PASS (one small file) | Aider 0.86.2 with real Groq and Gemini models: `evidence/m1-final/aider_live_*.json` |
 | 16 | Fixed public address | PASS | `evidence/m1-final/ngrok_before_kill.json`, `ngrok_after_kill.json` |
-| 17 | Public address reached from another network | NOT TESTED | See known gap 3 |
+| 17 | Public address reached from another network | PARTIAL | Health check: PASS, `evidence/m1-final/external_owner_check.json`. Signed MCP call: NOT TESTED, see known gap 3. |
 | 18 | Serving version, token consistency, private storage, safe retries, Origin, separate service credentials, automatic evidence | PASS | [M1_CORRECTIONS.md](M1_CORRECTIONS.md), `evidence/m1-corrections/` |
 | 19 | Scenario changes without a key are refused; uncertain operations are not repeated; deliveries keep their run | PASS | [M1_FINAL.md](M1_FINAL.md), `tests/test_final_corrections.py` |
-| 20 | Independent Codex review | PARTIAL | `71d307d` and `4ff6bb2` reviewed. This version is not reviewed. |
+| 20 | Independent Codex review | PASS (local) | `731f495`: 122 tests passed offline, all 43 reported mutations were caught by their named tests, and five independent regression checks passed. See [M1_FINAL.md](M1_FINAL.md). |
 
 Tests: 122 passed, 0 failed, 0 skipped, with the network off (`evidence/m1-final/tests.txt`). Planted bugs: 43 of 43 caught (`evidence/m1-final/planted_bugs.jsonl`). Earlier versions also passed all their own tests, and the reviews still found defects, so treat these figures as a check of the tests and not as proof of quality.
 
@@ -47,14 +47,14 @@ Tests: 122 passed, 0 failed, 0 skipped, with the network off (`evidence/m1-final
 
 1. **The official contract check has not run.** It is not released. The simulator is ours, so it shares our reading of the contract.
 2. **A reused `webhook-id` on a valid retry would be refused** (Q11).
-3. **The fixed address has only been reached from the laptop's own network.** An earlier note here said a client on another machine got HTTP 403 from Cloudflare. That was wrong: the client ran on this laptop.
+3. **No signed call has come from another network yet.** An outside health check passed. `scripts/verify_external_signed.py` makes the signed check once a phone shares its connection by USB. An earlier note said a client on another machine got HTTP 403 from Cloudflare. That was wrong: the client ran on this laptop.
 4. **No app has been served.** Delivery tests use a stand-in app and release rows written by the tests.
 5. **Aider is not in the image.** It takes 663 MB installed, against 391 MB for the whole harness image. To be decided in M2.
 6. **Every world call opens a new connection.** Simple and safe across restarts, but slower. Measure it in M2 or M3.
 7. **Halden's 120 s limit** can be set for the whole harness. How an order announces its limit is not published.
 8. **`SIMHOURS_GIT_REMOTE` is read but not connected.** Its layout is unknown (Q10).
 9. **Free memory on the laptop** was about 2 GB before Docker started. The target before a run is 6 GB.
-10. **Free models are a risk.** Gemini often needed over a minute today. Groq allows 100 requests a day for GPT-OSS 120B. See [M1_FINAL.md](M1_FINAL.md).
+10. **Free models are a risk.** Gemini often needed over a minute today, and its stronger models allow 20 requests a day each. Groq allows 100 a day for GPT-OSS 120B. Limits: [PLAN.md](PLAN.md), "Models on free tiers".
 11. **Uncertain operations wait for a person.** There is no workflow to settle them yet.
 
 ## Later milestones

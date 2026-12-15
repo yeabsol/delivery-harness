@@ -53,28 +53,35 @@ Before the fixes, 10 of the 13 new tests failed on `4ff6bb2` (`reproduction_on_4
 | Distinct builder and examiner | **PASS** | `gemini-3.6-flash` and `gpt-oss-120b` on the fourth attempt (`models_attempt_4.json`); `qwen3.8-27b` and `gpt-oss-120b` on the first (`models_groq_pair.json`) |
 | Aider unattended with a real model | **PASS** | Wrote a small function that passed checks it was not shown: 26 s with Qwen on Groq, 285 s with Gemini. `aider_live_*.json` |
 | Fixed HTTPS address | **PASS** | Same address after the harness was killed and the tunnel restarted. `ngrok_*.json` |
-| Reached from another network | **NOT TESTED** | Every request so far came from the laptop's own network, seen in ngrok's log. `external_reachability.json` |
+| Reached from another network, health check | **PASS** | Owner's phone on mobile data. The log shows an outside request answered 200, but cannot prove it was the phone. `external_owner_check.json` |
+| Reached from another network, signed MCP call | **NOT TESTED** | The script is ready and rehearsed; it needs a second connection: `scripts/verify_external_signed.py` |
 | Each container holds only its own credentials | **PASS** | `compose_isolation.json`, and real containers in `secret_scan.json` |
 | No real credential in Git, logs, image, database or exports | **PASS** | `secret_scan.json` |
 
-Only models that are free on their provider's price page were called, as found on 15 Dec 2026. Whether billing is switched on for the Gemini project cannot be seen from its key.
+Only models that are free on their provider's price page were called, as found on 15 Dec 2026. The owner confirmed in AI Studio that the Gemini project has no billing account. Its limits are in `gemini_account_limits.json`.
 
 **What this means for M2:** Gemini's free tier was too slow today to rely on inside a 60 or 120 s deadline. Groq is fast, but its daily and per-minute limits are small. Aider's test was one tiny file, so it does not show that a whole product can be built within these limits.
 
 **Correction to an earlier report:** the HTTP 403 from Cloudflare was described as coming from another machine. That client also ran on this laptop.
 
+## Independent verification
+
+Codex tested the archived `731f495` implementation in offline Linux/amd64 Docker. All 122 tests passed. Each of the 43 reported mutations was applied in isolation and caught by its named test. Five independent checks also passed, covering the scenario-mutation refusal, the retired per-call read-only override, approval attribution while a change is queued, and preservation of the original run and answer through a switch and restart.
+
+Local corrections pass. The signed fixed-HTTPS check from a separate network is still open. The GitHub, provider and coding-adapter results above are recorded live probes.
+
 ## Interview preparation
 
 For the owner. Read it aloud once and put it in your own words.
 
-**In one sentence:** M1 is the front desk and the filing cabinet. It takes signed calls, never loses or repeats work, and records everything. It does not build apps yet.
+**In one sentence:** M1 authenticates and records Sim Hours calls, preserves the first delivery answer on retries, and provides the interfaces the automated build will use in M2.
 
 | What was built | Why it matters | How it works | Requirement | Where |
 |---|---|---|---|---|
 | Front door with four tools | Sim Hours can only reach us through it | `describe`, `submit_order`, `order_status` and `deliver` over MCP. An order is saved and answered at once; the work continues in the background. | Brief, capability 1 | `server.py`, `service.py` |
 | Signature check | The address is public, so anyone could call it | The exact bytes are signed with a shared secret. A wrong signature, a timestamp more than 5 minutes off, or a used id is refused. | Tutor's Standard Webhooks rule | `auth.py` |
 | Same request, same answer | A repeat must not pay a customer twice | The first answer is stored under product and request id. A repeat reads it back. | Brief, capability 7 | `store.py` |
-| Survives a crash | A restart mid-shift must not lose work | Everything is saved on disk before it is answered. Unfinished work is picked up at start. | Exactly-once rule | `store.py`, `service.py` |
+| Restart recovery | A restart mid-shift must preserve requests and their first answers | The harness stores accepted work and the first delivery answer in SQLite. It resumes eligible unfinished work and preserves uncertain outcomes for review. | Exactly-once rule | `store.py`, `service.py` |
 | Version on every delivery | Graders check which version served each request | The version is saved when handling starts, so a later switch cannot change it | Brief, capability 7; code rubric, row 15 | `service.py` |
 | Safe calls to the world | A 503 does not prove that a refund failed | Retries reuse one key. A change without a key is not sent. A one-time operation is recorded before it is sent. | Scenario services rule | `world.py` |
 | Two separate tokens | Practice and live systems must not mix | Each client is made with one token only | Brief, the two tokens | `world.py` |
@@ -88,5 +95,5 @@ For the owner. Read it aloud once and put it in your own words.
 - *How do you know it works?* 122 tests pass. We also planted 43 bugs on purpose and the tests caught them all, after the first try missed one and showed us a missing test.
 - *What went wrong?* Independent reviews found real defects after our own tests had passed. One example: a slow request handled by version 1 was recorded as version 2 after a switch.
 - *Why two different models?* If one model both builds and checks, it can repeat its own misunderstanding.
-- *What does not work yet?* No app is built, the official contract check has not run, and free Gemini was too slow today.
+- *What remains to be verified?* Product generation and examiner isolation are later milestones. The official contract check and signed access from a separate network have yet to be demonstrated. The live model probes establish access, and M2 will measure whether the selected models can build a complete product within quota.
 - *Did you write the code?* Say it as it is: Claude Code wrote it, Codex reviewed it, ChatGPT coordinated, and you decided and can explain it.

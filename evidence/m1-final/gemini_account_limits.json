@@ -1,0 +1,16 @@
+{
+  "source": "Read by the project owner in the Google AI Studio dashboard and reported on 2026-12-15. Not measured by the harness.",
+  "project": "delivery-harness",
+  "tier": "free",
+  "billing_account": "none configured",
+  "limits": {
+    "gemini-3.6-flash":       {"requests_per_minute": 5,  "tokens_per_minute": 250000, "requests_per_day": 20},
+    "gemini-3.8-flash":       {"requests_per_minute": 5,  "tokens_per_minute": 250000, "requests_per_day": 20},
+    "gemini-4-hydrogen":      {"requests_per_minute": 5,  "tokens_per_minute": 250000, "requests_per_day": 20},
+    "gemini-3.5-flash-lite":  {"requests_per_minute": 15, "tokens_per_minute": 250000, "requests_per_day": 500},
+    "gemini-3.1-flash-lite":  {"requests_per_minute": 15, "tokens_per_minute": 250000, "requests_per_day": 500},
+    "gemma-4-26b":            {"requests_per_minute": 30, "tokens_per_minute": 16000,  "requests_per_day": 14400},
+    "gemma-4-31b":            {"requests_per_minute": 30, "tokens_per_minute": 16000,  "requests_per_day": 14400}
+  },
+  "usage_shown": {"requests": 13, "input_tokens": 2998, "output_tokens": 2627, "http_503_errors": 3}
+}

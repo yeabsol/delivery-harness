@@ -1,5 +1,7 @@
 # M1 corrective actions
 
+> **Later change:** [M1_FINAL.md](M1_FINAL.md) replaced the `read_only` option described in item 4 with a stricter rule. The test `test_only_a_call_declared_read_only_is_repeated_without_a_key` is now `test_only_a_known_read_is_repeated_without_a_key`. The text below describes commit `4ff6bb2`.
+
 Answers the coordinator's nine approved corrections. Original candidate: `71d307d`. Its evidence in `evidence/m1/` is unchanged.
 
 Every code finding was reproduced on the untouched code of `71d307d` before anything was fixed: 15 of the 18 new tests failed there (`evidence/m1-corrections/reproduction_on_71d307d.txt`). Four of those 15 failed only because the option or function they use did not exist yet: `test_allowed_origins_are_a_setting`, `test_only_a_call_declared_read_only_is_repeated_without_a_key` and the two that use `reconcile`. The missing export (item 7) was therefore confirmed by reading the code: nothing called it. The three that passed cover behaviour that was already right.

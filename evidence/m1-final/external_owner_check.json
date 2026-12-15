@@ -1,0 +1,6 @@
+{
+  "owner_report": "The owner opened /healthz on a phone using mobile data with Wi-Fi off, and it passed. Reported 2026-12-15.",
+  "tunnel_log": "One GET /healthz from outside the laptop's network at 2026-12-15T11:47:51Z, answered 200. Unsigned requests for / and /favicon.ico from outside were answered 401.",
+  "caveat": "Those requests came from addresses in Telegram's published ranges and identify as TelegramBot, so the log proves access from another network but not that the client was the phone.",
+  "signed": false
+}
