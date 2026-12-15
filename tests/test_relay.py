@@ -23,8 +23,9 @@ from mcp.server.lowlevel import Server
 from support import RecordingApp, free_port, make_live, make_secret, new_delivery, new_order, signed_headers, wait_http
 
 from harness.config import Settings
-from harness.relay import RelayInbox, read_call, shape
+from harness.relay import RECOVERY_TIMEOUT_S, Relay, RelayInbox, RelayRefused, read_call, shape
 from harness.server import Harness
+from harness.service import NoPipeline
 from harness.store import Store
 from harness.world import WorldClient
 
@@ -568,6 +569,130 @@ def test_a_silent_relay_call_leaves_time_for_a_second_try(tmp_path):
             await relay.answer("m1")
             return time.monotonic() - started
     assert asyncio.run(go()) < 5
+
+
+class Clocked:
+    """A relay worker whose calls are noted, with the time that was left. `answers` says what each call meets."""
+
+    def __init__(self, tmp_path, left_s, answers=()):
+        self.due, self.calls, self.answers = time.time() + left_s, [], list(answers)
+        self.inbox = RelayInbox(tmp_path / "inbox.sqlite3")
+        self.relay = Relay("http://127.0.0.1:1", lambda: KEY, None, self.inbox, base_pause_s=0.02)
+        self.relay._send = self.send
+        self.inbox.keep("m1", "health", {"message_id": "m1", "kind": "health", "deadline": when(self.due)} | call("describe", {}))
+        self.inbox.keep_reply("m1", {"output": {"stored": "first answer"}})
+
+    async def send(self, tool, arguments, timeout_s, *, fresh):
+        self.calls.append((tool, self.due - time.time(), timeout_s, fresh, arguments))
+        answer = self.answers.pop(0) if self.answers and tool == "endpoint_reply" else None
+        if answer == "silent":
+            await asyncio.sleep(timeout_s)
+            raise TimeoutError
+        if answer == "refused":
+            raise RelayRefused("synthetic")
+        return {"acked": True} if tool == "endpoint_inbox_ack" else {"status": answer or "accepted"}
+
+    def run(self):
+        asyncio.run(self.relay._handle("m1"))
+        return [c for c in self.calls if c[0] == "endpoint_inbox_ack"], [c for c in self.calls if c[0] == "endpoint_reply"]
+
+
+@pytest.mark.parametrize("left_s", [0.12, 0.5, 1.4, 3.0])
+def test_no_relay_call_may_take_longer_than_the_time_left(tmp_path, left_s):
+    """Codex on c0f4376: with 120 ms left, the reply got 10 s."""
+    acks, replies = Clocked(tmp_path, left_s).run()
+    assert len(acks) == len(replies) == 1
+    for _, left, timeout, _, _ in acks + replies:
+        assert 0 < timeout <= left + 0.02  # the clock runs on between the two readings
+
+
+def test_after_the_deadline_only_the_stored_reply_is_sent_by_the_recovery(tmp_path):
+    """Codex on c0f4376: after the deadline, the acknowledgement and the reply got 10 s."""
+    worker = Clocked(tmp_path, -1, ["expired"])
+    worker.relay._answer = None  # would fail if a tool were run
+    acks, replies = worker.run()
+    assert acks == [] and [(c[2], c[3]) for c in replies] == [(RECOVERY_TIMEOUT_S, True)]
+    assert replies[0][4] == {"message_id": "m1", "output": {"stored": "first answer"}}
+    assert worker.inbox.message("m1")["settled_as"] == "expired"
+
+
+@pytest.mark.parametrize("answers", [["silent"], ["refused", "refused", "silent"]])
+def test_repeats_stay_inside_the_deadline_and_the_recovery_starts_after_it(tmp_path, answers):
+    worker = Clocked(tmp_path, 0.4, [*answers, "expired"])
+    _, replies = worker.run()
+    on_time, late = [c for c in replies if c[1] > 0], [c for c in replies if c[1] <= 0]
+    assert len(on_time) == len(answers) and len(late) == 1
+    assert all(timeout <= left + 0.02 for _, left, timeout, _, _ in on_time) and late[0][2] == RECOVERY_TIMEOUT_S
+    assert all(c[4] == replies[0][4] for c in replies)
+
+
+@pytest.mark.parametrize("fresh", [False, True])
+def test_a_relay_that_stays_silent_cannot_hold_a_call_beyond_its_time(tmp_path, fresh):
+    """The real client against a relay that never answers, on the open connection and on a new one."""
+    async def go():
+        relay = FakeRelay()
+        async with relay.running(), harness_on(relay, tmp_path) as harness:
+            await until(lambda: harness.relay._client is not None and relay.polls)
+            relay.latency_s = 5
+            started = time.monotonic()
+            with pytest.raises((TimeoutError, BaseExceptionGroup)):
+                await harness.relay._send("endpoint_reply", {"message_id": "x", "output": {}}, 0.12, fresh=fresh)
+            return time.monotonic() - started
+    assert asyncio.run(go()) < 0.5
+
+
+def test_a_delivery_answered_late_acts_once_and_keeps_its_first_answer(tmp_path):
+    app = RecordingApp(delay=0.3)
+
+    async def go():
+        relay = FakeRelay()
+        async with relay.running(), harness_on(relay, tmp_path, dispatcher=app) as harness:
+            request = new_delivery(await live_product(relay, harness))
+            relay.offer("m1", age_s=61, **call("deliver", request))
+            first = await relay.answer("m1")
+            await until(lambda: harness.store.delivery(request["product_id"], request["request_id"])["state"] == "done")
+            relay.offer("m2", **call("deliver", request))  # the retry of Sim Hours
+            return first, await relay.answer("m2")
+    first, retry = asyncio.run(go())
+    assert first == retry and first["output"]["status"] == "deferred" and len(app.seen) == 1
+
+
+# --- Check contract -----------------------------------------------------------------------------------------------
+def test_a_contract_check_cannot_start_a_model_a_repository_or_a_world_call(tmp_path, monkeypatch):
+    """The harness as it is deployed, with every key present and an order, its repeat, a change and deliveries."""
+    code = "import sys, harness.__main__; print([m for m in ('harness.forge', 'harness.models') if m in sys.modules])"
+    env = os.environ | {"PYTHONPATH": str(Path(__file__).parent.parent / "src")}
+    assert subprocess.run([sys.executable, "-c", code], env=env, capture_output=True, text=True).stdout.strip() == "[]"
+
+    def forbidden(*args, **options):
+        raise AssertionError("a world call")
+    monkeypatch.setattr(WorldClient, "__init__", forbidden)
+
+    async def go():
+        relay, order = FakeRelay(), new_order()
+        order["world"]["mcp_url"] = "https://contract-check.invalid/mcp"
+        async with relay.running(), harness_on(relay, tmp_path) as harness:
+            assert harness.service.dispatcher is None and isinstance(harness.service.processor, NoPipeline)
+            answers = {}
+            async def ask(name, tool, arguments):
+                relay.offer(name, **call(tool, arguments))
+                answers[name] = (await relay.answer(name))["output"]
+            await ask("describe", "describe", {})
+            await ask("order", "submit_order", order)
+            await ask("repeat", "submit_order", order)
+            product = answers["order"]["product_id"]
+            request = new_delivery(product)
+            await ask("deliver", "deliver", request)
+            await ask("deliver again", "deliver", request)
+            await ask("change", "submit_order", new_order() | {"kind": "change", "product_id": product})
+            await ask("status", "order_status", {"order_id": order["order_id"]})
+            await until(lambda: harness.store.next_work() is None)
+            return answers, harness.store.all("SELECT * FROM releases"), harness.store.all("SELECT * FROM orders")
+    answers, releases, orders = asyncio.run(go())
+    assert answers["order"] == answers["repeat"] and answers["deliver"] == answers["deliver again"]
+    assert answers["order"]["accepted"] and answers["change"]["accepted"] and answers["status"]["state"] == "queued"
+    assert answers["deliver"]["status"] == "rejected"  # nothing is live, and it says so
+    assert releases == [] and len(orders) == 2
 
 
 def test_a_clock_that_runs_ahead_gives_no_extra_time(tmp_path):

@@ -9,8 +9,8 @@ A message is written to disk before it is acknowledged, because Sim Hours does n
 after that. It stays there until Sim Hours has settled the reply, so a crash at any point leaves
 either an unacknowledged message or a stored one.
 
-`deadline` is the moment a reply is due. Every wait before the reply is cut to what is left. When nothing is left,
-the stored work and the reply still go on, but nobody is kept waiting for them.
+`deadline` is the moment a reply is due. Every relay call and pause before it is cut to what is left, and none
+starts after it. A reply that missed it is sent by a separate recovery step, which never runs a tool.
 """
 
 from __future__ import annotations
@@ -43,6 +43,7 @@ CALL_TIMEOUT_S = 10.0
 MAX_OUTPUT_BYTES = 64 * 1024
 MAX_REFUSALS = 5
 REPLY_RESERVE_S = 1.5  # kept free for sending the reply
+RECOVERY_TIMEOUT_S = 5.0  # for each late reply; never used while a reply can still be on time
 LIMITS_S = {"describe": 5.0, "submit_order": 10.0, "order_status": 5.0}  # published; `deliver` depends on the product
 SETTLED = frozenset({"accepted", "duplicate", "expired", "unknown"})
 
@@ -102,9 +103,8 @@ class Deadline:
         return max(0.0, self.limit_s - self.left())
 
     def share(self, normal_s: float, part: float) -> float:
-        """A part of the time left. Once the deadline has passed, only the durable work goes on, at normal pace."""
-        left = self.left()
-        return normal_s if left <= 0 else min(normal_s, left * part)
+        """A part of the time left, and nothing once the deadline has passed."""
+        return max(0.0, min(normal_s, self.left() * part))
 
 
 class Relay:
@@ -179,25 +179,32 @@ class Relay:
         busy = ("handle", message_id) in self._tasks
         key = ("acknowledge" if busy else "handle", message_id)
         if key not in self._tasks:
-            work = self._acknowledge(message_id, Deadline(time.time() + CALL_TIMEOUT_S, CALL_TIMEOUT_S)) if busy else self._handle(message_id)
+            work = self._acknowledge(message_id, self._read(message_id)[-1]) if busy else self._handle(message_id)
             task = asyncio.create_task(work)
             self._tasks[key] = task
             task.add_done_callback(lambda _: self._tasks.pop(key, None))
 
+    def _read(self, message_id: str):
+        row = self.inbox.message(message_id)
+        kind, item = row["kind"], json.loads(row["item_json"] or "{}")
+        call = ("describe", {}) if kind == "health" else read_call(item) if kind == "call" else None
+        return row, kind, item, call, self._deadline(item, row["received_at"], call)
+
     async def _handle(self, message_id: str) -> None:
         try:
-            row = self.inbox.message(message_id)
-            kind, item = row["kind"], json.loads(row["item_json"] or "{}")
-            call = ("describe", {}) if kind == "health" else read_call(item) if kind == "call" else None
-            deadline = self._deadline(item, row["received_at"], call)
+            row, kind, item, call, deadline = self._read(message_id)
             acknowledged = asyncio.create_task(self._acknowledge(message_id, deadline))
             try:
                 if row["reply_json"] is None:
                     self.inbox.keep_reply(message_id, await self._answer_safely(kind, item, call, deadline))
                 # The acknowledgement was sent first. It is waited for only as long as the reply can spare.
                 await asyncio.wait({acknowledged}, timeout=max(0.0, deadline.left() - REPLY_RESERVE_S))
-                await self._reply(message_id, kind, json.loads(self.inbox.message(message_id)["reply_json"]), deadline)
+                reply = json.loads(self.inbox.message(message_id)["reply_json"])
+                settled = await self._reply(message_id, kind, reply, deadline)
                 await acknowledged
+                if not settled:
+                    log.warning("relay %s %s: the deadline passed before a reply was settled", kind, message_id)
+                    await self._reply(message_id, kind, reply, deadline, late=True)
             finally:
                 acknowledged.cancel()
         except Exception:  # still unsettled, so a new offer or a restart takes it up again
@@ -215,8 +222,11 @@ class Relay:
         return Deadline(min(due, received + limit_s), limit_s)
 
     async def _acknowledge(self, message_id: str, deadline: Deadline) -> None:
-        """Without an acknowledgement Sim Hours offers the message again after 30 s, which is harmless."""
+        """Without an acknowledgement Sim Hours offers the message again after 30 s, which is harmless.
+        After the deadline there is none: the late reply settles the message."""
         for attempt in range(3):
+            if deadline.left() <= 0:
+                return
             try:
                 await self._send("endpoint_inbox_ack", {"message_id": message_id},
                                  deadline.share(CALL_TIMEOUT_S, 0.5), fresh=attempt > 0)
@@ -227,23 +237,26 @@ class Relay:
                 log.warning("relay message %s was not acknowledged (%s)", message_id, _reason(error))
                 await asyncio.sleep(deadline.share(self._pause(attempt + 1), 0.25))
 
-    async def _reply(self, message_id: str, kind: str, reply: dict[str, Any], deadline: Deadline) -> None:
-        """Send until the relay settles it. A lost answer is harmless: the relay calls the repeat a duplicate."""
+    async def _reply(self, message_id: str, kind: str, reply: dict[str, Any], deadline: Deadline, *,
+                     late: bool = False) -> bool:
+        """Send the stored reply until the relay settles it, or until the deadline if it can still be on time.
+        A lost answer is harmless: the relay calls the repeat a duplicate. Says whether it is settled."""
         attempt = refusals = 0
-        while True:
+        while late or deadline.left() > 0:
             attempt += 1
             try:
-                # The first try may use all the time left. Cutting it short could only make a reply late.
-                timeout = deadline.share(CALL_TIMEOUT_S, 0.5) if deadline.left() > REPLY_RESERVE_S else CALL_TIMEOUT_S
+                # Near the end one try gets all that is left, because there is no time for a second one.
+                timeout = (RECOVERY_TIMEOUT_S if late else
+                           deadline.share(CALL_TIMEOUT_S, 0.5 if deadline.left() > REPLY_RESERVE_S else 1.0))
                 status = (await self._send("endpoint_reply", {"message_id": message_id} | reply, timeout,
-                                           fresh=attempt > 1)).get("status")
+                                           fresh=late or attempt > 1)).get("status")
                 if status not in SETTLED:
                     raise RelayRefused(f"unexpected status {status!r}")
                 self.inbox.settle(message_id, status)
                 log.log(logging.INFO if status in ("accepted", "duplicate") else logging.WARNING,
                         "relay %s %s: reply %s %.1f s before its deadline%s", kind, message_id, status, deadline.left(),
                         f", with error {reply['error']['code']}" if "error" in reply else "")
-                return
+                return True
             except (Exception, BaseExceptionGroup) as error:
                 if asyncio.current_task().cancelling():
                     raise
@@ -252,8 +265,9 @@ class Relay:
                 if refusals >= MAX_REFUSALS:
                     self.inbox.settle(message_id, "refused")
                     log.error("the relay refused the reply to %s %d times; giving up", message_id, refusals)
-                    return
-            await asyncio.sleep(deadline.share(self._pause(attempt), 0.25))
+                    return True
+            await asyncio.sleep(self._pause(attempt) if late else deadline.share(self._pause(attempt), 0.25))
+        return False
 
     async def _answer_safely(self, kind: str, item: dict[str, Any], call, deadline: Deadline) -> dict[str, Any]:
         """Once acknowledged, a message is not offered again, so an unexpected error is tried again here.
@@ -263,7 +277,8 @@ class Relay:
                 return await self._answer(kind, item, call, deadline)
             except Exception:
                 log.exception("relay %s %s failed on attempt %d", kind, item["message_id"], attempt)
-                await asyncio.sleep(deadline.share(self._pause(attempt) / 4, 0.25))
+                pause = self._pause(attempt) / 4  # this is our own work, so it also goes on after the deadline
+                await asyncio.sleep(deadline.share(pause, 0.25) if deadline.left() > 0 else pause)
         return _error("internal_error")
 
     async def _answer(self, kind: str, item: dict[str, Any], call, deadline: Deadline) -> dict[str, Any]:

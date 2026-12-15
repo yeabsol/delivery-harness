@@ -1,0 +1,9 @@
+{"bug": "an unexpected error ends the message", "file": "relay.py", "caught": true, "by": "tests/test_relay.py::test_an_unexpected_error_is_tried_again"}
+{"bug": "a reply waits for its acknowledgement", "file": "relay.py", "caught": true, "by": "tests/test_relay.py::test_a_reply_at_the_last_moment_is_still_in_time[health-4.6-5]"}
+{"bug": "a lost reply uses up the deadline", "file": "relay.py", "caught": true, "by": "tests/test_relay.py::test_a_silent_relay_call_leaves_time_for_a_second_try"}
+{"bug": "near the deadline a call gets its normal time", "file": "relay.py", "caught": true, "by": "tests/test_relay.py::test_no_relay_call_may_take_longer_than_the_time_left[0.12]"}
+{"bug": "on-time replies go on after the deadline", "file": "relay.py", "caught": true, "by": "tests/test_relay.py::test_the_deadline_counts_from_the_sending_time[60-1]"}
+{"bug": "an expired message is acknowledged", "file": "relay.py", "caught": true, "by": "tests/test_relay.py::test_after_the_deadline_only_the_stored_reply_is_sent_by_the_recovery"}
+{"bug": "a missed reply is dropped", "file": "relay.py", "caught": true, "by": "tests/test_relay.py::test_the_deadline_counts_from_the_sending_time[60-1]"}
+{"bug": "the recovery runs the tool again", "file": "relay.py", "caught": true, "by": "tests/test_relay.py::test_after_the_deadline_only_the_stored_reply_is_sent_by_the_recovery"}
+{"planted": 8, "caught": 8}

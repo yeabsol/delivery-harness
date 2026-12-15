@@ -1,0 +1,21 @@
+{
+ "120 ms left": [
+  {
+   "call": "endpoint_inbox_ack",
+   "seconds left": 0.11,
+   "timeout": 0.06
+  },
+  {
+   "call": "endpoint_reply",
+   "seconds left": 0.11,
+   "timeout": 0.11
+  }
+ ],
+ "expired 1 s ago": [
+  {
+   "call": "endpoint_reply",
+   "seconds left": -1.01,
+   "timeout": 5.0
+  }
+ ]
+}
