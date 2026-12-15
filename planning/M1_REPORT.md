@@ -4,7 +4,7 @@ For the coordinator and the owner. 15 December 2026.
 
 **Code to approve:** `731f495` on branch `m1-foundation`. Later commits add documents, evidence and one check script; nothing under `src/` or `tests/` has changed since. Nothing is pushed.
 
-**Status: one check is open, so M1 is not declared complete.** The open check is a signed MCP call from another network. Everything else in M1's acceptance criteria has passed.
+**Status: corrections are needed, so this version should not be approved yet.** The official contract was published after `731f495` was reviewed. Five differences must be corrected first: [CONTRACT_V1_GAPS.md](CONTRACT_V1_GAPS.md). The signed call from another network is also open.
 
 ## Acceptance criteria
 
@@ -12,7 +12,9 @@ Evidence paths start from `evidence/`.
 
 | Area | Status | Evidence |
 |---|---|---|
-| Signatures, timestamps, repeated webhook ids, Origin | PASS | `m1-final/tests.txt` |
+| Signatures, timestamps, Origin | PASS | `m1-final/tests.txt` |
+| Repeated `webhook-id` returns the first result | **FAIL** against the official contract: we answer 409 | `m1-final/contract_v1_check.txt` |
+| Output fields follow the official contract | **FAIL**: `release` is an object, `summary` has no limit | `m1-final/contract_v1_check.txt` |
 | Duplicate and simultaneous orders and requests | PASS, with a stand-in app | `m1-final/tests.txt` |
 | Data kept after a killed process | PASS | `m1-final/ngrok_after_kill.json` |
 | Four tools within 5, 10 and 5 s | PASS, under 2 s each through ngrok | `m1-final/ngrok_before_kill.json` |
@@ -32,7 +34,7 @@ Evidence paths start from `evidence/`.
 
 ## What approval does not cover
 
-- The official contract check. It has not been released, and our simulator shares our own reading of the contract.
+- The official contract check. It has not been run.
 - Building, testing or deploying a product. That is M2.
 - The sandbox.
 
@@ -43,7 +45,7 @@ Evidence paths start from `evidence/`.
 3. **Reads must be known.** If the world does not mark read-only services, M2 must list them for each scenario.
 4. **Aider's size.** It takes 663 MB and is not in the image yet.
 5. **Uncertain operations** stop and wait for a person.
-6. **Open questions** for the tutors: above all Q11 (retries that reuse a `webhook-id`), Q21 (runs) and Q22 (keys): [OPEN_QUESTIONS.md](OPEN_QUESTIONS.md).
+6. **Open questions** for the tutors: Q12 (Wednesday's deadline), Q21 (runs) and Q22 (reads): [OPEN_QUESTIONS.md](OPEN_QUESTIONS.md).
 
 ## Costs
 

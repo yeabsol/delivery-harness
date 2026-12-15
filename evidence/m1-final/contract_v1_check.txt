@@ -1,0 +1,36 @@
+request refused: repeated webhook-id msg_retry
+{
+  "retry: same webhook-id, new timestamp and signature": {
+    "contract": "first result returned again",
+    "now": [
+      200,
+      409
+    ]
+  },
+  "order_status.release": {
+    "contract": "string such as 1.0.0",
+    "now": {
+      "product_id": "prd-1184e0669a8d",
+      "version": "1.0.0",
+      "repo_url": "https://example.invalid/r",
+      "commit_sha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "image_digest": null,
+      "notes": ""
+    }
+  },
+  "optional outputs with no value (contract does not say whether null is allowed)": {
+    "order_status.release": null,
+    "deliver.served_by_version": null
+  },
+  "same ticket.created under a new request_id": {
+    "contract": "re-deliveries carry a new request_id",
+    "now: marked as duplicate": [
+      false,
+      false
+    ]
+  },
+  "deliver.summary length": {
+    "contract": "at most 2000",
+    "now": 5000
+  }
+}

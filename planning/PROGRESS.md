@@ -8,12 +8,13 @@ Started 15 Dec 00:27 EAT. Local work finished 15 Dec about 01:40 EAT. Target 14:
 The first Codex review of `71d307d` found defects. The corrections the coordinator approved were made on 15 Dec, 07:41 to about 08:10 EAT: [M1_CORRECTIONS.md](M1_CORRECTIONS.md).
 The last two corrections and the live checks were done the same day, 12:52 to about 14:00 EAT: [M1_FINAL.md](M1_FINAL.md).
 Codex independently verified the local corrections in `731f495`. The fixed address still needs a signed check from a separate network. GitHub, model and coding-adapter results below are recorded live probes.
+The official contract was published later the same day. Five differences must be corrected: [CONTRACT_V1_GAPS.md](CONTRACT_V1_GAPS.md).
 
 | # | Acceptance criterion | Status | Evidence |
 |---|---|---|---|
 | 1 | Local simulator passes against a public HTTPS address | PASS (temporary address) | `evidence/m1/public_https_before_restart.json` |
 | 2 | Bad signatures, changed bodies, missing headers and stale or future timestamps are refused | PASS | `evidence/m1/tests.txt`, `tests/test_authentication.py` |
-| 3 | Repeated `webhook-id` is refused, also when simultaneous and after a restart | PASS | Same, and `evidence/m1/public_https_after_kill.json` |
+| 3 | Repeated `webhook-id` returns the first result (official rule since 15 Dec) | FAIL | We answer 409, which was the earlier rule: `evidence/m1-final/contract_v1_check.txt` |
 | 4 | Repeated and simultaneous orders are one order | PASS | `test_repeated_orders_are_one_order`, `test_several_connections_agree_on_one_order_and_one_webhook` |
 | 5 | Repeated and simultaneous requests give the first answer and version, and run the app once | PASS (stand-in app) | `test_repeated_request_returns_the_first_result_and_version`, `test_simultaneous_repeats_run_the_app_once` |
 | 6 | State survives a killed process | PASS | `test_orders_and_answers_survive_a_killed_process`, `public_https_after_kill.json` |
@@ -46,7 +47,7 @@ Tests: 122 passed, 0 failed, 0 skipped, with the network off (`evidence/m1-final
 ### Known gaps
 
 1. **The official contract check has not run.** It is not released. The simulator is ours, so it shares our reading of the contract.
-2. **A reused `webhook-id` on a valid retry would be refused** (Q11).
+2. **A valid retry is refused,** because Sim Hours reuses its `webhook-id`. Confirmed; correction pending: [CONTRACT_V1_GAPS.md](CONTRACT_V1_GAPS.md).
 3. **No signed call has come from another network yet.** An outside health check passed. `scripts/verify_external_signed.py` makes the signed check once a phone shares its connection by USB. An earlier note said a client on another machine got HTTP 403 from Cloudflare. That was wrong: the client ran on this laptop.
 4. **No app has been served.** Delivery tests use a stand-in app and release rows written by the tests.
 5. **Aider is not in the image.** It takes 663 MB installed, against 391 MB for the whole harness image. To be decided in M2.
