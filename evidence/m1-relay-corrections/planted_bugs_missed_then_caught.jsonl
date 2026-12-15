@@ -1,0 +1,4 @@
+{"bug": "relay messages are acknowledged before they are kept", "file": "relay.py", "caught": true, "by": "tests/test_relay.py::test_a_message_is_on_disk_before_it_is_acknowledged"}
+{"bug": "a message offered again runs again", "file": "relay.py", "caught": true, "by": "tests/test_relay.py::test_a_reply_that_was_stored_is_sent_after_a_restart"}
+{"bug": "a clock that runs ahead gives extra time", "file": "relay.py", "caught": true, "by": "tests/test_relay.py::test_a_clock_that_runs_ahead_gives_no_extra_time"}
+{"planted": 3, "caught": 3}

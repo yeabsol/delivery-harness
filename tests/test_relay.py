@@ -13,6 +13,7 @@ import stat
 import subprocess
 import sys
 import time
+from datetime import datetime, timezone
 from pathlib import Path
 
 import mcp_types as types
@@ -572,17 +573,17 @@ def test_a_silent_relay_call_leaves_time_for_a_second_try(tmp_path):
 
 
 def test_a_clock_that_runs_ahead_gives_no_extra_time(tmp_path):
-    app = RecordingApp(delay=10)
-
+    """A sending time in our future is replaced by the time of receipt, so the deadline starts running at once."""
     async def go():
         relay = FakeRelay()
-        async with relay.running(), harness_on(relay, tmp_path, dispatcher=app, deadline=5.0) as harness:
-            product = await live_product(relay, harness)
-            started = time.monotonic()
-            relay.offer("m1", age_s=-30, **layout_a("deliver", new_delivery(product)))
-            await relay.answer("m1")
-            return time.monotonic() - started
-    assert asyncio.run(go()) < 5
+        async with relay.running(), harness_on(relay, tmp_path) as harness:
+            received = time.time() - 3
+            text = datetime.fromtimestamp(received, timezone.utc).isoformat()
+            ahead = harness.relay._deadline({"sent_wall_ms": (received + 30) * 1000}, text, ("describe", {}))
+            behind = harness.relay._deadline({"sent_wall_ms": (received - 1) * 1000}, text, ("describe", {}))
+            return ahead.left(), behind.left()
+    ahead, behind = asyncio.run(go())
+    assert 1 < ahead <= 2.01 and 0 < behind <= 1.01
 
 
 def test_the_confirmed_world_address_is_accepted_and_its_tokens_outlive_the_inbox(tmp_path):

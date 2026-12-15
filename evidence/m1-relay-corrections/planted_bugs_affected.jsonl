@@ -1,0 +1,13 @@
+{"bug": "relay messages are acknowledged before they are kept", "file": "relay.py", "caught": true, "by": "tests/test_relay.py::test_health_is_answered_with_describe[health]"}
+{"bug": "a message offered again runs again", "file": "relay.py", "caught": false, "by": null}
+{"bug": "a lost reply is not sent again", "file": "relay.py", "caught": true, "by": "tests/test_relay.py::test_a_lost_reply_is_sent_again_without_repeating_the_work"}
+{"bug": "an unexpected error ends the message", "file": "relay.py", "caught": true, "by": "tests/test_relay.py::test_an_unexpected_error_is_tried_again"}
+{"bug": "the sending time is ignored", "file": "relay.py", "caught": true, "by": "tests/test_relay.py::test_the_deadline_counts_from_the_sending_time[2.5-2.5]"}
+{"bug": "a late delivery gets the full time again", "file": "service.py", "caught": true, "by": "tests/test_relay.py::test_the_deadline_counts_from_the_sending_time[4.5-0.5]"}
+{"bug": "a reply waits for its acknowledgement", "file": "relay.py", "caught": true, "by": "tests/test_relay.py::test_a_reply_at_the_last_moment_is_still_in_time[health-4.6-5]"}
+{"bug": "a lost reply uses up the deadline", "file": "relay.py", "caught": true, "by": "tests/test_relay.py::test_a_silent_relay_call_leaves_time_for_a_second_try"}
+{"bug": "a clock that runs ahead gives extra time", "file": "relay.py", "caught": false, "by": null}
+{"bug": "two layouts at once are accepted", "file": "relay.py", "caught": true, "by": "tests/test_relay.py::test_nothing_else_starts_a_tool[content13]"}
+{"bug": "an unproven layout is accepted", "file": "relay.py", "caught": true, "by": "tests/test_relay.py::test_no_layout_is_verified_yet_so_every_call_is_refused"}
+{"bug": "fields are found wherever they are", "file": "relay.py", "caught": true, "by": "tests/test_relay.py::test_the_four_tools_work_over_the_relay[layout_a]"}
+{"planted": 12, "caught": 10}
