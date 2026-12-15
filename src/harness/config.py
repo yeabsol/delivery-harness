@@ -36,6 +36,10 @@ class Settings:
     registration_secret: str | None = field(default=None, repr=False)
     registration_secret_file: Path | None = None
     allowed_origins: frozenset[str] = frozenset()  # empty: no browser page may call the front door
+    # Relay: the harness connects out to Sim Hours. Like the secret above, the key may be added later.
+    relay_url: str = "https://simhours.10academy.org/api/mcp/relay"
+    relay_key: str | None = field(default=None, repr=False)
+    relay_key_file: Path | None = None
     git_remote: str | None = field(default=None, repr=False)
     github_owner: str | None = None
     github_token: str | None = field(default=None, repr=False)
@@ -54,6 +58,7 @@ class Settings:
         env = os.environ if env is None else env
         secret_file = _optional(env, "HARNESS_REGISTRATION_SECRET_FILE")
         budget = _optional(env, "SIMHOURS_BUDGET_USD")
+        relay_key_file = _optional(env, "HARNESS_RELAY_KEY_FILE")
         settings = cls(
             port=int(env.get("PORT") or 8080),
             workdir=Path(env.get("SIMHOURS_WORKDIR") or "data"),
@@ -64,6 +69,9 @@ class Settings:
             registration_secret=_optional(env, "HARNESS_REGISTRATION_SECRET"),
             registration_secret_file=Path(secret_file) if secret_file else None,
             allowed_origins=_origins(env.get("HARNESS_ALLOWED_ORIGINS") or ""),
+            relay_url=env.get("HARNESS_RELAY_URL") or cls.relay_url,
+            relay_key=_optional(env, "SIMHOURS_RELAY_KEY"),
+            relay_key_file=Path(relay_key_file) if relay_key_file else None,
             git_remote=_optional(env, "SIMHOURS_GIT_REMOTE"),
             github_owner=_optional(env, "HARNESS_GITHUB_OWNER"),
             github_token=_optional(env, "HARNESS_GITHUB_TOKEN"),
@@ -79,21 +87,29 @@ class Settings:
         )
         if settings.deliver_deadline_s <= 0:
             raise ValueError("HARNESS_DELIVER_DEADLINE_S must be positive")
+        if not re.match(r"https://|http://127\.0\.0\.1:", settings.relay_url):
+            raise ValueError("HARNESS_RELAY_URL must use https, because the key travels with every call")
         for secret in (
-            settings.registration_secret, settings.github_token, settings.model_api_key,
+            settings.registration_secret, settings.relay_key, settings.github_token, settings.model_api_key,
             settings.gemini_api_key, settings.groq_api_key, settings.openrouter_api_key,
         ):
             register_secret(secret)
         return settings
 
     def current_registration_secret(self) -> str | None:
-        if self.registration_secret:
-            return self.registration_secret
-        if self.registration_secret_file:
-            try:
-                value = self.registration_secret_file.read_text(encoding="utf-8").strip()
-            except OSError:
-                return None
-            register_secret(value)
-            return value or None
+        return _current(self.registration_secret, self.registration_secret_file)
+
+    def current_relay_key(self) -> str | None:
+        return _current(self.relay_key, self.relay_key_file)
+
+
+def _current(value: str | None, file: Path | None) -> str | None:
+    """Read at each use, so a credential can be added or replaced while the harness runs."""
+    if value or not file:
+        return value
+    try:
+        value = file.read_text(encoding="utf-8").strip()
+    except OSError:
         return None
+    register_secret(value)
+    return value or None

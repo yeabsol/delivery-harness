@@ -9,7 +9,7 @@ from typing import Any
 MASK = "[redacted]"
 _SECRET_KEY = re.compile(r"(token|secret|password|passwd|api_?key|authorization|credential|^key$)", re.I)
 _SECRET_VALUE = re.compile(
-    r"whsec_[A-Za-z0-9+/=_-]+"
+    r"whsec_[A-Za-z0-9+/=_-]+|swrelay\.[A-Za-z0-9._~+/=-]+|swanpat_[A-Za-z0-9._-]+"
     r"|gh[pousr]_[A-Za-z0-9]{16,}|github_pat_[A-Za-z0-9_]{20,}"
     r"|gsk_[A-Za-z0-9]{16,}|AIza[A-Za-z0-9_-]{20,}|sk-[A-Za-z0-9_-]{16,}"
     r"|(?<=Bearer )[^\s\"']+"

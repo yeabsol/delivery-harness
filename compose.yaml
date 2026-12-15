@@ -11,6 +11,7 @@ services:
       PORT: "8080"
       SIMHOURS_WORKDIR: /data
       HARNESS_REGISTRATION_SECRET_FILE: /run/harness/registration_secret
+      HARNESS_RELAY_KEY_FILE: /run/harness/relay_key
       HARNESS_REPO_URL: ${HARNESS_REPO_URL:-}
       HARNESS_LOG_LEVEL: ${HARNESS_LOG_LEVEL:-INFO}
       HARNESS_DELIVER_DEADLINE_S: ${HARNESS_DELIVER_DEADLINE_S:-60}

@@ -1,0 +1,184 @@
+{
+  "phase": "before",
+  "base": "https://barcode-bleep-staging.ngrok-free.dev",
+  "at": "2026-12-15T17:29:29+00:00",
+  "checks": {
+    "health is 200": true,
+    "unsigned is 401": true,
+    "stale is 401": true,
+    "foreign origin is 403": true,
+    "signed is 200": true,
+    "retried webhook-id, signed again, is 200": true,
+    "retried webhook-id with a bad signature is 401": true,
+    "retried webhook-id with a stale timestamp is 401": true,
+    "webhook-id reused for another request is 409": true,
+    "other paths are closed": true,
+    "rehearsal passes": true
+  },
+  "rehearsal": {
+    "note": "Local simulator with synthetic data; not the official contract check.",
+    "url": "https://barcode-bleep-staging.ngrok-free.dev/mcp",
+    "at": "2026-12-15T17:29:45+00:00",
+    "result": "PASS",
+    "steps": [
+      {
+        "step": "tools/list",
+        "seconds": 0.872,
+        "limit_s": 5,
+        "result": "PASS",
+        "answer": [
+          "deliver",
+          "describe",
+          "order_status",
+          "submit_order"
+        ]
+      },
+      {
+        "step": "describe",
+        "seconds": 1.102,
+        "limit_s": 5,
+        "result": "PASS",
+        "answer": {
+          "contract_version": "1",
+          "name": "verified-delivery-harness",
+          "version": "0.1.0",
+          "repo_url": "https://github.com/yeabsol/delivery-harness",
+          "harnesses": [],
+          "models": []
+        }
+      },
+      {
+        "step": "submit_order",
+        "seconds": 1.124,
+        "limit_s": 10,
+        "result": "PASS",
+        "answer": {
+          "accepted": true,
+          "product_id": "prd-f0da5ba1f252",
+          "message": "Order accepted; work continues in the background."
+        }
+      },
+      {
+        "step": "submit_order repeated",
+        "seconds": 1.156,
+        "limit_s": 10,
+        "result": "PASS",
+        "answer": {
+          "accepted": true,
+          "product_id": "prd-f0da5ba1f252",
+          "message": "Order accepted; work continues in the background."
+        }
+      },
+      {
+        "step": "order_status",
+        "seconds": 1.188,
+        "limit_s": 5,
+        "result": "PASS",
+        "answer": {
+          "state": "queued",
+          "stage": "awaiting_pipeline",
+          "note": "No build pipeline is installed yet."
+        }
+      },
+      {
+        "step": "deliver",
+        "seconds": 1.214,
+        "limit_s": 60,
+        "result": "PASS",
+        "answer": {
+          "request_id": "req-7c72e1e6",
+          "status": "rejected",
+          "summary": "This product has no live release."
+        }
+      },
+      {
+        "step": "deliver repeated",
+        "seconds": 1.21,
+        "limit_s": 60,
+        "result": "PASS",
+        "answer": {
+          "request_id": "req-7c72e1e6",
+          "status": "rejected",
+          "summary": "This product has no live release."
+        }
+      },
+      {
+        "step": "event repeated under a new request_id",
+        "seconds": 1.205,
+        "limit_s": 60,
+        "result": "PASS",
+        "answer": {
+          "request_id": "req-3600a10d",
+          "status": "rejected",
+          "summary": "This product has no live release."
+        }
+      },
+      {
+        "step": "deliver with a webhook-id",
+        "seconds": 0.605,
+        "limit_s": 60,
+        "result": "PASS",
+        "answer": {
+          "status": 200,
+          "answer": {
+            "jsonrpc": "2.0",
+            "id": 1,
+            "result": {
+              "content": [
+                {
+                  "text": "{\"request_id\": \"req-2fcee831\", \"status\": \"rejected\", \"summary\": \"This product has no live release.\"}",
+                  "type": "text"
+                }
+              ],
+              "isError": false,
+              "structuredContent": {
+                "request_id": "req-2fcee831",
+                "status": "rejected",
+                "summary": "This product has no live release."
+              }
+            }
+          }
+        }
+      },
+      {
+        "step": "the same webhook-id, signed again",
+        "seconds": 0.613,
+        "limit_s": 60,
+        "result": "PASS",
+        "answer": {
+          "status": 200,
+          "answer": {
+            "jsonrpc": "2.0",
+            "id": 1,
+            "result": {
+              "content": [
+                {
+                  "text": "{\"request_id\": \"req-2fcee831\", \"status\": \"rejected\", \"summary\": \"This product has no live release.\"}",
+                  "type": "text"
+                }
+              ],
+              "isError": false,
+              "structuredContent": {
+                "request_id": "req-2fcee831",
+                "status": "rejected",
+                "summary": "This product has no live release."
+              }
+            }
+          }
+        }
+      },
+      {
+        "step": "change order accepted",
+        "seconds": 1.505,
+        "limit_s": 10,
+        "result": "PASS",
+        "answer": {
+          "accepted": true,
+          "product_id": "prd-f0da5ba1f252",
+          "message": "Order accepted; work continues in the background."
+        }
+      }
+    ]
+  },
+  "result": "PASS"
+}

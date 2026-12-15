@@ -1,4 +1,4 @@
-"""MCP over Streamable HTTP, wrapped in signature checks."""
+"""The harness process: the signed HTTPS door, the Relay connection and the background worker."""
 
 from __future__ import annotations
 
@@ -10,25 +10,18 @@ from typing import Any
 import mcp_types as types
 import uvicorn
 from mcp.server.lowlevel import Server
-from pydantic import BaseModel, ValidationError
 from starlette.responses import JSONResponse
 from starlette.routing import Route
 
 from . import __version__
 from .auth import SignatureMiddleware
 from .config import Settings
-from .contracts import DeliverInput, DescribeInput, OrderStatusInput, SubmitOrderInput
+from .relay import Relay, RelayInbox
 from .service import ContractError, FrontDoorService
 from .store import CredentialStore, Store
+from .tools import TOOLS, run_tool
 
 log = logging.getLogger(__name__)
-
-TOOLS: dict[str, tuple[type[BaseModel], str]] = {
-    "describe": (DescribeInput, "What this harness is and which contract version it speaks."),
-    "submit_order": (SubmitOrderInput, "Accept an order for a new product or a change; work runs in the background."),
-    "order_status": (OrderStatusInput, "Where an order stands."),
-    "deliver": (DeliverInput, "Pass one live request to the product's live version."),
-}
 
 
 def build_mcp(service: FrontDoorService) -> Server:
@@ -39,22 +32,7 @@ def build_mcp(service: FrontDoorService) -> Server:
 
     async def call_tool(ctx, params) -> types.CallToolResult:
         try:
-            if params.name not in TOOLS:
-                raise ContractError(f"unknown tool {params.name!r}")
-            arguments = TOOLS[params.name][0].model_validate(params.arguments or {})
-            if params.name == "describe":
-                output = service.describe()
-            elif params.name == "submit_order":
-                output = service.submit_order(arguments)
-            elif params.name == "order_status":
-                output = service.order_status(arguments)
-            else:
-                output = await service.deliver(arguments)
-            return _result(output.model_dump(exclude_none=True))  # an optional field without a value is left out
-        except ValidationError as error:
-            # Field names and reasons only: input values may hold tokens.
-            problems = [f"{'.'.join(map(str, e['loc']))}: {e['msg']}" for e in error.errors()]
-            return _error("invalid arguments: " + "; ".join(problems))
+            return _result(await run_tool(service, params.name, params.arguments))
         except ContractError as error:
             return _error(str(error))
 
@@ -83,6 +61,9 @@ class Harness:
         self.store = Store(state / "harness.sqlite3")
         self.credentials = CredentialStore(state / "credentials.sqlite3")
         self.service = FrontDoorService(settings, self.store, self.credentials, **service_options)
+        # Waits quietly until there is a key. Messages over the relay carry no signature: the key is the proof.
+        self.inbox = RelayInbox(state / "relay_inbox.sqlite3")
+        self.relay = Relay(settings.relay_url, settings.current_relay_key, self.service, self.inbox)
         # Stateless and JSON-only: no session is lost in a restart, and tunnels need no event streams.
         # Host checks are off because the public host name is the tunnel's; the signature protects the door.
         inner = build_mcp(self.service).streamable_http_app(
@@ -96,6 +77,7 @@ class Harness:
     async def serve(self) -> None:
         worker = asyncio.create_task(self.service.run_worker())
         web = asyncio.create_task(self.server.serve())
+        relay = asyncio.create_task(self.relay.run())
         try:
             # If the worker dies, stop: a front door that accepts work nobody does is worse than a restart.
             await asyncio.wait({worker, web}, return_when=asyncio.FIRST_COMPLETED)
@@ -105,9 +87,13 @@ class Harness:
                 worker.result()
             web.result()
         finally:
+            # The relay first: its unanswered messages stay on disk and get a proper answer after the restart.
+            relay.cancel()
+            await asyncio.gather(relay, return_exceptions=True)
             worker.cancel()
             await asyncio.gather(worker, return_exceptions=True)
             await self.app.close()
             self.service.exporter.export_if_changed(now=True)
             self.store.close()
             self.credentials.close()
+            self.inbox.close()

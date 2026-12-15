@@ -126,8 +126,11 @@ class FrontDoorService:
         return OrderStatusOutput(state=order["state"], stage=order["stage"], note=order["note"],
                                  release=row["version"] if row else None)
 
-    async def deliver(self, request: DeliverInput) -> DeliverOutput:
+    async def deliver(self, request: DeliverInput, spent_s: float = 0) -> DeliverOutput:
         budget = self.answer_budget_s(request.product_id)
+        if spent_s < budget - 1:
+            budget -= spent_s
+        # Otherwise it is too late to answer this attempt in time. Do the work properly for the retry.
         key = (request.product_id, request.request_id)
         row, _ = self.store.claim_delivery(
             product_id=request.product_id, request_id=request.request_id, kind=request.kind,

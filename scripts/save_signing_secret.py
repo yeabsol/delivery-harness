@@ -1,38 +1,45 @@
-"""Store the signing secret that Sim Hours shows once when an endpoint is registered.
+"""Store the credential that Sim Hours shows once when an endpoint is registered.
 
     python scripts/save_signing_secret.py
 
-Paste it when asked. Nothing appears on the screen, and it is not kept in the command history.
-The running harness reads the file at its next request, so no restart is needed.
+Takes the signing secret of an HTTPS endpoint (whsec_...) or the key of a Relay endpoint (swrelay.v1....),
+and stores each in its own file. Paste it when asked. Nothing appears on the screen, and it is not kept in
+the command history. The running harness picks it up by itself, so no restart is needed.
 """
 
 import base64
 import binascii
 import getpass
+import re
 import sys
 from pathlib import Path
 
-TARGET = Path(__file__).parent.parent / "secrets" / "registration_secret"
+FOLDER = Path(__file__).parent.parent / "secrets"
 
 
-def problem(secret: str) -> str | None:
+def check(secret: str) -> tuple[str | None, str]:
+    """The file it belongs in, or None and the reason."""
+    if secret.startswith("swrelay.v1."):
+        rest = secret.removeprefix("swrelay.v1.")
+        return ("relay_key", "") if re.fullmatch(r"[A-Za-z0-9._~+/=-]{16,}", rest) else (None, "the key is incomplete or has extra characters")
     if not secret.startswith("whsec_"):
-        return "it does not start with whsec_ (a relay key starts with swrelay and belongs to the other transport)"
+        return None, "it starts with neither swrelay.v1. nor whsec_"
     try:
         key = base64.b64decode(secret.removeprefix("whsec_"), validate=True)
     except (binascii.Error, ValueError):
-        return "it is incomplete or has extra characters"
-    return None if len(key) >= 16 else "it is too short"
+        return None, "the secret is incomplete or has extra characters"
+    return ("registration_secret", "") if len(key) >= 16 else (None, "the secret is too short")
 
 
 def main() -> int:
-    secret = getpass.getpass("Paste the whsec_ secret and press Enter (nothing will be shown): ").strip()
-    if why := problem(secret):
+    secret = getpass.getpass("Paste the key or secret and press Enter (nothing will be shown): ").strip()
+    name, why = check(secret)
+    if name is None:
         print(f"Not saved: {why}.")
         return 1
-    TARGET.parent.mkdir(exist_ok=True)
-    TARGET.write_text(secret + "\n", encoding="utf-8", newline="\n")
-    print("Saved. Next: press Check health in Sim Hours.")
+    FOLDER.mkdir(exist_ok=True)
+    (FOLDER / name).write_text(secret + "\n", encoding="utf-8", newline="\n")
+    print(f"Saved the {'Relay key' if name == 'relay_key' else 'HTTPS signing secret'}.")
     return 0
 
 
