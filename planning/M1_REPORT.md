@@ -2,9 +2,9 @@
 
 For the coordinator and the owner. 15 December 2026.
 
-**Code to approve:** `731f495` on branch `m1-foundation`. Later commits add documents, evidence and one check script; nothing under `src/` or `tests/` has changed since. Nothing is pushed.
+**Code to review:** `a2b0d55` on branch `m1-foundation`. It contains `01e2426` (contract corrections) and adds the Relay transport. Nothing is pushed.
 
-**Status: corrections are needed, so this version should not be approved yet.** The official contract was published after `731f495` was reviewed. Five differences must be corrected first: [CONTRACT_V1_GAPS.md](CONTRACT_V1_GAPS.md). The signed call from another network is also open.
+**Status: not complete.** The contract differences are corrected ([CONTRACT_V1_GAPS.md](CONTRACT_V1_GAPS.md)) and Relay is added ([RELAY.md](RELAY.md)). Still open: the official **Check health** over Relay, which needs the owner's registration, and Codex's review.
 
 ## Acceptance criteria
 
@@ -13,11 +13,11 @@ Evidence paths start from `evidence/`.
 | Area | Status | Evidence |
 |---|---|---|
 | Signatures, timestamps, Origin | PASS | `m1-final/tests.txt` |
-| Repeated `webhook-id` returns the first result | **FAIL** against the official contract: we answer 409 | `m1-final/contract_v1_check.txt` |
-| Output fields follow the official contract | **FAIL**: `release` is an object, `summary` has no limit | `m1-final/contract_v1_check.txt` |
+| Repeated `webhook-id` returns the first result, also when simultaneous, after a lost connection and after a restart | PASS | `m1-contract/tests.txt`, `m1-contract/public_after_kill.json` |
+| Output fields follow the official contract | PASS | `m1-contract/tests.txt` |
 | Duplicate and simultaneous orders and requests | PASS, with a stand-in app | `m1-final/tests.txt` |
-| Data kept after a killed process | PASS | `m1-final/ngrok_after_kill.json` |
-| Four tools within 5, 10 and 5 s | PASS, under 2 s each through ngrok | `m1-final/ngrok_before_kill.json` |
+| Data kept after a killed process | PASS | `m1-contract/public_after_kill.json` |
+| Four tools within 5, 10 and 5 s | PASS, under 2 s each through ngrok | `m1-contract/public_before_kill.json` |
 | Serving version and run recorded on each delivery | PASS | `m1-final/tests.txt` |
 | Safe calls to the world, separate tokens | PASS, with an imitated world | `m1-final/tests.txt` |
 | Container on linux/amd64 | PASS | `m1/container.txt` |
@@ -26,15 +26,16 @@ Evidence paths start from `evidence/`.
 | Aider unattended with a real model | PASS, one small file | `m1-final/aider_live_groq_qwen.json`, `m1-final/aider_live_gemini.json` |
 | Fixed HTTPS address | PASS | `m1-final/ngrok_before_kill.json` |
 | Health check from another network | PASS, owner's phone | `m1-final/external_owner_check.json` |
-| **Signed MCP call from another network** | **NOT TESTED** | Ready: `scripts/verify_external_signed.py` |
+| **Official Check health** (replaces the manual test from another network) | HTTPS: **FAIL**, `endpoint_unreachable`. Relay: **NOT TESTED** | [HEALTH_CHECK_DIAGNOSIS.md](HEALTH_CHECK_DIAGNOSIS.md), [RELAY.md](RELAY.md) |
+| Relay: repeats, crashes, lost replies, deadlines, key storage | PASS, with an imitated relay | `m1-relay/tests.txt` |
 | Credentials separate, and absent from Git, logs, image and exports | PASS | `m1-final/secret_scan.json`, `m1-final/compose_isolation.json` |
-| Independent Codex review of `731f495` | PASS for local behaviour, as reported by Codex | [M1_FINAL.md](M1_FINAL.md) |
+| **Independent Codex review** | `731f495`: PASS for local behaviour. `a2b0d55`: **NOT TESTED** | [M1_FINAL.md](M1_FINAL.md) |
 
-**Tests:** 122 passed, 0 failed. **Planted bugs:** 43 of 43 caught. Two review rounds found defects that our own tests had missed. All were reproduced, fixed and covered by tests: [M1_CORRECTIONS.md](M1_CORRECTIONS.md), [M1_FINAL.md](M1_FINAL.md).
+**Tests:** 179 passed, 0 failed. **Planted bugs:** 56 of 56 caught for the contract corrections (`m1-contract/planted_bugs.jsonl`). For Relay, the first run caught 11 of 12; the weak test was strengthened and now catches the last one (`m1-relay/`). Two review rounds found defects that our own tests had missed. All were reproduced, fixed and covered by tests: [M1_CORRECTIONS.md](M1_CORRECTIONS.md), [M1_FINAL.md](M1_FINAL.md).
 
 ## What approval does not cover
 
-- The official contract check. It has not been run.
+- Check contract and the `factory-contract-check` scenario. They follow once the pipeline is complete (M3).
 - Building, testing or deploying a product. That is M2.
 - The sandbox.
 
@@ -45,7 +46,7 @@ Evidence paths start from `evidence/`.
 3. **Reads must be known.** If the world does not mark read-only services, M2 must list them for each scenario.
 4. **Aider's size.** It takes 663 MB and is not in the image yet.
 5. **Uncertain operations** stop and wait for a person.
-6. **Open questions** for the tutors: Q12 (Wednesday's deadline), Q21 (runs) and Q22 (reads): [OPEN_QUESTIONS.md](OPEN_QUESTIONS.md).
+6. **Open questions** for the tutors: Q12 (Wednesday's deadline), Q21 (runs), Q22 (reads) and Q24 (fields of a relay call): [OPEN_QUESTIONS.md](OPEN_QUESTIONS.md).
 
 ## Costs
 
@@ -54,3 +55,35 @@ None. Only free models were called. The Gemini project has no billing account, a
 ## Interview preparation
 
 In [M1_FINAL.md](M1_FINAL.md), last section: what was built, why it matters, how it works, which requirement it meets, one delivery followed from end to end, and likely questions.
+
+### New: retries with the same `webhook-id`
+
+*What changed?* When Sim Hours gets no answer, it sends the same call again under the same id, with a new timestamp and signature. We used to refuse it as a copy. Now we check it like any other call and return the first result.
+
+*Why does it matter?* The connection can fail after we have done the work. If we refuse the retry, Sim Hours never learns the result. If we run it again, a customer could be refunded twice.
+
+*How does it work?* The first result is stored under the id, on disk. If the first call is still running, the retry waits for it. The same id with different content is refused.
+
+*Where?* `auth.py` and `store.py`. It meets "never act twice on a repeated `webhook-id`; return the first result".
+
+*Why did you get it wrong at first?* An earlier instruction said to reject repeated ids. We had listed it as an open risk (Q11), and corrected it when the official contract settled it.
+
+### New: the Relay transport
+
+*What is it?* With HTTPS, Sim Hours calls us. With Relay, we call Sim Hours and ask "is there anything for me?", like collecting letters from a post box instead of waiting for the postman.
+
+*Why did we need it?* Sim Hours could not reach our address. We found that its request never arrived, while a phone on another network got through. We do not know the exact cause, and we say so.
+
+*What was difficult?* Once we confirm a message, Sim Hours does not send it again. So we write it to disk first and confirm it second. If the laptop crashes in between, the message is still there.
+
+*How was it tested?* One test kills the program at exactly that moment, starts it again, and checks that the order is answered once.
+
+*Where?* `relay.py` moves the messages. The tools and the storage are the same as for HTTPS.
+
+### Three checks that sound alike
+
+| Check | What Sim Hours does | What it proves | When |
+|---|---|---|---|
+| **Check health** | One signed `describe`, within 5 s | They can reach us, and the secret is right | Now, to finish M1 |
+| **Check contract** | Tests 11 rules: all four tools, repeats, a change order, signatures. The world is not real. | Our front door follows the contract | When the pipeline is complete |
+| **`factory-contract-check`** | A short practice run of about 5 minutes with a real simulated world | The whole path works: ask, build, deliver, change | After Check contract, before Halden Trail |

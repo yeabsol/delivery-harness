@@ -1,0 +1,57 @@
+{"bug": "signature is not checked", "file": "auth.py", "caught": true, "by": "tests/test_authentication.py::test_wrong_secret_is_refused"}
+{"bug": "fractional timestamps are accepted", "file": "auth.py", "caught": true, "by": "tests/test_authentication.py::test_fractional_timestamp_is_refused_even_if_the_library_would_accept_it"}
+{"bug": "missing secret opens the door", "file": "auth.py", "caught": true, "by": "tests/test_authentication.py::test_no_secret_means_closed_and_a_later_secret_file_opens_it"}
+{"bug": "repeated orders start again", "file": "service.py", "caught": true, "by": "tests/test_final_corrections.py::test_a_repeated_build_step_reuses_the_answer_it_already_has"}
+{"bug": "each repeat runs the app", "file": "service.py", "caught": true, "by": "tests/test_corrections.py::test_a_switch_during_a_request_does_not_change_who_served_it"}
+{"bug": "the stored answer is ignored", "file": "service.py", "caught": true, "by": "tests/test_contract_v1.py::test_a_call_cut_off_by_a_restart_is_finished_once_by_its_retry"}
+{"bug": "a later answer replaces the first", "file": "store.py", "caught": true, "by": "tests/test_corrections.py::test_a_switch_during_a_request_does_not_change_who_served_it"}
+{"bug": "the deadline is ignored", "file": "service.py", "caught": true, "by": "tests/test_corrections.py::test_a_switch_during_a_request_does_not_change_who_served_it"}
+{"bug": "the app may claim any version", "file": "service.py", "caught": true, "by": "tests/test_contract_v1.py::test_a_retried_delivery_gets_the_first_result_and_version"}
+{"bug": "live without a release", "file": "store.py", "caught": true, "by": "tests/test_store.py::test_live_needs_a_release_of_its_own"}
+{"bug": "unhealthy release goes live", "file": "store.py", "caught": true, "by": "tests/test_store.py::test_live_needs_a_release_of_its_own"}
+{"bug": "idempotency key reused for another action", "file": "store.py", "caught": true, "by": "tests/test_store.py::test_business_action_happens_once_and_keys_cannot_be_reused"}
+{"bug": "unfinished work is lost in a restart", "file": "service.py", "caught": true, "by": "tests/test_final_corrections.py::test_a_control_operation_cut_off_by_a_stop_is_not_repeated"}
+{"bug": "tokens are stored with the order", "file": "service.py", "caught": true, "by": "tests/test_contract_v1.py::test_the_published_world_object_is_kept_without_its_secrets"}
+{"bug": "logs are not redacted", "file": "redact.py", "caught": true, "by": "tests/test_models_and_secrets.py::test_logs_hide_known_and_recognisable_secrets"}
+{"bug": "app client gets the factory token", "file": "world.py", "caught": true, "by": "tests/test_world.py::test_clients_for_an_order_hold_one_token_each"}
+{"bug": "a change without a key is sent", "file": "world.py", "caught": true, "by": "tests/test_corrections.py::test_only_a_known_read_is_repeated_without_a_key"}
+{"bug": "lost answers are always repeated", "file": "world.py", "caught": true, "by": "tests/test_contract_v1.py::test_report_change_live_is_still_sent_once"}
+{"bug": "commits without identifiers", "file": "forge.py", "caught": true, "by": "tests/test_forge.py::test_a_commit_without_proper_identifiers_is_refused[ids0]"}
+{"bug": "any GitHub account is accepted", "file": "forge.py", "caught": true, "by": "tests/test_forge.py::test_a_token_from_another_account_is_refused"}
+{"bug": "builder and examiner may match", "file": "models.py", "caught": true, "by": "tests/test_models_and_secrets.py::test_builder_and_examiner_must_be_different_models"}
+{"bug": "a switch changes who served a request", "file": "service.py", "caught": true, "by": "tests/test_corrections.py::test_a_switch_during_a_request_does_not_change_who_served_it"}
+{"bug": "a later attempt rewrites who answered", "file": "store.py", "caught": true, "by": "tests/test_corrections.py::test_a_retry_on_the_new_version_is_recorded_without_rewriting_the_answer"}
+{"bug": "rejected orders leave tokens", "file": "service.py", "caught": true, "by": "tests/test_corrections.py::test_a_rejected_order_leaves_no_tokens_behind"}
+{"bug": "old tokens win over the accepted order's", "file": "store.py", "caught": true, "by": "tests/test_corrections.py::test_tokens_stay_consistent_when_storing_the_order_fails_or_the_process_dies"}
+{"bug": "orphan tokens survive a restart", "file": "service.py", "caught": true, "by": "tests/test_corrections.py::test_tokens_stay_consistent_when_storing_the_order_fails_or_the_process_dies"}
+{"bug": "existing state stays readable", "file": "store.py", "caught": true, "by": "tests/test_corrections.py::test_existing_state_is_made_private_before_it_is_opened"}
+{"bug": "links are followed", "file": "store.py", "caught": true, "by": "tests/test_corrections.py::test_state_that_is_a_link_is_refused[c.sqlite3]"}
+{"bug": "an outage is taken as proof of no action", "file": "world.py", "caught": true, "by": "tests/test_contract_v1.py::test_report_change_live_is_still_sent_once"}
+{"bug": "any origin is accepted", "file": "auth.py", "caught": true, "by": "tests/test_corrections.py::test_a_supplied_origin_must_be_allowed_and_a_missing_one_is_fine"}
+{"bug": "a missing origin is refused", "file": "auth.py", "caught": true, "by": "tests/test_authentication.py::test_signature_matches_the_tutors_formula"}
+{"bug": "evidence is never exported", "file": "service.py", "caught": true, "by": "tests/test_corrections.py::test_records_are_exported_automatically_and_kept_apart_by_run"}
+{"bug": "the last records are not exported", "file": "server.py", "caught": true, "by": "tests/test_corrections.py::test_records_are_exported_automatically_and_kept_apart_by_run"}
+{"bug": "a change without a key field is sent", "file": "world.py", "caught": true, "by": "tests/test_final_corrections.py::test_a_change_that_cannot_carry_a_key_is_never_sent[refund_unmarked]"}
+{"bug": "our list overrules the world's marking", "file": "world.py", "caught": true, "by": "tests/test_final_corrections.py::test_calling_a_change_a_read_does_not_help"}
+{"bug": "an uncertain operation is sent again", "file": "world.py", "caught": true, "by": "tests/test_contract_v1.py::test_report_change_live_is_still_sent_once"}
+{"bug": "uncertain operations are forgotten", "file": "world.py", "caught": true, "by": "tests/test_contract_v1.py::test_report_change_live_is_still_sent_once"}
+{"bug": "the worker repeats an uncertain order", "file": "service.py", "caught": true, "by": "tests/test_final_corrections.py::test_an_uncertain_control_operation_is_not_repeated_by_the_worker_or_a_restart"}
+{"bug": "the worker repeats an uncertain delivery", "file": "service.py", "caught": true, "by": "tests/test_final_corrections.py::test_a_delivery_with_an_uncertain_outcome_is_kept_but_not_run_again"}
+{"bug": "a queued order moves deliveries to its run", "file": "store.py", "caught": true, "by": "tests/test_final_corrections.py::test_a_change_queued_before_the_first_release_does_not_move_deliveries_either"}
+{"bug": "the live release does not decide the run", "file": "store.py", "caught": true, "by": "tests/test_corrections.py::test_records_are_exported_automatically_and_kept_apart_by_run"}
+{"bug": "runs share a file", "file": "evidence.py", "caught": true, "by": "tests/test_corrections.py::test_records_are_exported_automatically_and_kept_apart_by_run"}
+{"bug": "a retry runs again instead of getting the first result", "file": "auth.py", "caught": true, "by": "tests/test_contract_v1.py::test_a_retried_order_gets_the_first_result_and_runs_once"}
+{"bug": "a webhook id can be reused for another request", "file": "auth.py", "caught": true, "by": "tests/test_contract_v1.py::test_a_webhook_id_cannot_be_reused_for_another_request"}
+{"bug": "simultaneous retries all run", "file": "auth.py", "caught": true, "by": "tests/test_contract_v1.py::test_simultaneous_retries_wait_for_the_one_that_runs"}
+{"bug": "errors are kept as results", "file": "auth.py", "caught": true, "by": "tests/test_contract_v1.py::test_an_error_is_not_kept_as_the_result"}
+{"bug": "a later clock makes a retry a conflict", "file": "auth.py", "caught": true, "by": "tests/test_contract_v1.py::test_a_retry_may_carry_a_later_clock_and_fresh_tokens"}
+{"bug": "the retry keeps the old message id", "file": "auth.py", "caught": true, "by": "tests/test_contract_v1.py::test_a_retry_may_carry_a_later_clock_and_fresh_tokens"}
+{"bug": "release is an object", "file": "service.py", "caught": true, "by": "tests/test_contract_v1.py::test_release_is_the_version_and_empty_fields_are_left_out"}
+{"bug": "summary has no limit", "file": "contracts.py", "caught": true, "by": "tests/test_contract_v1.py::test_a_long_summary_is_shortened_and_the_work_still_counts"}
+{"bug": "empty optional fields are sent as null", "file": "server.py", "caught": true, "by": "tests/test_contract_v1.py::test_release_is_the_version_and_empty_fields_are_left_out"}
+{"bug": "a repeated ticket looks new", "file": "service.py", "caught": true, "by": "tests/test_contract_v1.py::test_a_repeat_under_a_new_request_id_is_recognised[ticket.created-first0-second0-True]"}
+{"bug": "every scheduled job is one event", "file": "service.py", "caught": true, "by": "tests/test_contract_v1.py::test_a_repeat_under_a_new_request_id_is_recognised[schedule.daily_summary-first4-second4-False]"}
+{"bug": "mark_build_complete is sent only once", "file": "world.py", "caught": true, "by": "tests/test_contract_v1.py::test_mark_build_complete_is_repeated_after_a_lost_answer"}
+{"bug": "report_change_live is repeated", "file": "world.py", "caught": true, "by": "tests/test_contract_v1.py::test_report_change_live_is_still_sent_once"}
+{"bug": "older databases lose the webhook migration", "file": "store.py", "caught": true, "by": "tests/test_contract_v1.py::test_a_version_2_database_gains_webhook_results"}
+{"planted": 56, "caught": 56}

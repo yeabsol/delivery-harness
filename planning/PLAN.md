@@ -27,7 +27,7 @@ Read in full: the brief, the interim page, the final page, and seven Slack scree
 |---|---|---|
 | Signature | Standard Webhooks: headers `webhook-id`, `webhook-timestamp` (Unix seconds) and `webhook-signature: v1,<base64 HMAC-SHA256>`, over `{webhook-id}.{webhook-timestamp}.{raw request body}`. The key is the base64-decoded part of the secret after `whsec_`. | **Replaces** the brief's `X-SimHours-Signature`. Use a Standard Webhooks library on the raw body. |
 | Bearer token | None on calls to the harness. Factory and app tokens are bearer tokens for calls to the world. | **Replaces** the brief's bearer header. Requiring one would reject every call. |
-| Freshness | Reject timestamps more than 300 s off, and repeated `webhook-id`s. | Store seen ids so the rule survives a restart. |
+| Freshness | Reject timestamps more than 300 s off. A repeated `webhook-id` gets the first result (corrected 15 Dec by the official contract). | Store ids and results so the rule survives a restart. |
 | Transport | MCP over Streamable HTTP. | Confirmed. |
 | Extra world fields | `webhook_secret`, `inbound_url`, `inbound_secret`, plus the app's webhooks and health checks, will be in the full contract. | May change how live events reach the app. Not designed until the schema arrives. |
 | Contract check | Calls every tool, repeats one delivery and one event, and sends a change order. **Not live yet**; it will be announced with Harness registration. | Cannot be a condition for finishing M1. |
@@ -140,7 +140,7 @@ Reported to the owner and coordinator when agreeing; neither changes the wording
 |---|---|---|
 | Q9 | **Sandbox:** When does it accept images? How many attempts, how long is each, and do they use the 3-run limit? What are the CPU, memory, disk and time limits? Which models are offered? May the container use several Linux users? | Sets the M8 schedule and how checks are hidden from builders. |
 | Q10 | **Sandbox records:** Does `SIMHOURS_GIT_REMOTE` accept several repositories? How should issues be represented on a plain Git remote? Can we retrieve the remote, container log and delivery records afterwards? | The code submission asks for delivery records for every submitted Sim Hours run. |
-| Q11 | **Retries:** When a missed delivery is retried, does it get a new `webhook-id`? | Retries commonly reuse the same id under Standard Webhooks. If Sim Hours does too, rejecting repeated ids would also reject the valid retry. |
+| Q11 | **Retries:** does a retry get a new `webhook-id`? | Answered 15 Dec: no. It gets the first result. |
 | Q12 | **Release date:** When will registration, the contract and the contract check be live, and will Wednesday's deadline move if they are late? | Decides whether Wednesday's plan is possible. |
 
 ### Rule questions raised in Slack
@@ -309,9 +309,11 @@ Both submission days keep four hours of buffer before the 23:00 deadline.
 | Local Sim Hours fake that signs calls and imitates the described contract check | 0.5 |
 | Codex review and fixes | 0.5 |
 
-**Done when:** the local fake passes against the public address; bad signatures, stale timestamps and repeated `webhook-id`s are refused; a repeated `request_id` or order changes nothing, even after a restart; the machine account has created a test repository, issue and commit; the candidate coding harness and both model keys have answered a real test call.
+**Done when:** the local fake passes against the public address; bad signatures and stale timestamps are refused; a repeated `webhook-id` gets the first result; the official Check health passes; a repeated `request_id` or order changes nothing, even after a restart; the machine account has created a test repository, issue and commit; the candidate coding harness and both model keys have answered a real test call.
 
 ### M2: Build pipeline (11 h)
+
+Contract requirements that belong here and in M3: [CONTRACT_V1_GAPS.md](CONTRACT_V1_GAPS.md), "Later milestones".
 
 | Task | Hours |
 |---|---:|

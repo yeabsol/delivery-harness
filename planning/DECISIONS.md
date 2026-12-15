@@ -8,7 +8,7 @@ Newest last. A decision that changes section 2 of [PLAN.md](PLAN.md) needs the o
 | D2 | MCP Python SDK 2.3.0, low-level server | The contract's schemas are unpublished. The low-level server keeps unknown fields instead of dropping or refusing them. | The official schemas arrive |
 | D3 | Stateless MCP with JSON answers, no event streams | A restart loses no session, and tunnels that cannot carry event streams still work. | Sim Hours needs streaming |
 | D4 | The signature is required on every path and method except `/healthz` | One rule, nothing to forget. Unpublished: whether Sim Hours signs MCP handshake calls too. If not, its calls will be refused and the log will say so. | The contract check runs |
-| D5 | A repeated `webhook-id` is refused with 409, after the signature is checked | The tutor's instruction. Checking the signature first stops a stranger from using up ids. **Overruled on 15 Dec by the official contract; correction pending:** [CONTRACT_V1_GAPS.md](CONTRACT_V1_GAPS.md). | Q11 is answered |
+| D5 | A repeated `webhook-id` is refused with 409, after the signature is checked | The tutor's instruction. Checking the signature first stops a stranger from using up ids. **Replaced by D31.** | Q11 is answered |
 | D6 | Timestamps must be whole Unix seconds | The library accepts `123.9` but signs `123`, so one signature would fit several headers. | - |
 | D7 | The registration secret can come from a file that is read on each request | Sim Hours shows the secret once and then checks `describe`. A restart in between could fail that check. | - |
 | D8 | The first stored answer to a request never changes | The contract says a repeat returns the first result. A late result is stored separately as the outcome. | - |
@@ -34,3 +34,6 @@ Newest last. A decision that changes section 2 of [PLAN.md](PLAN.md) needs the o
 | D28 | Candidates that passed a live check: builder `gemini-3.6-flash` or `qwen3.8-27b`, examiner `gpt-oss-120b`, backup Nemotron 3 Ultra on OpenRouter, coding harness Aider | Free, and different models. Gemini 3.8 Flash was too slow today. The choice for M2 is the coordinator's. | M2 |
 | D29 | Stay with this computer and ngrok; use Relay only if necessary | Both are allowed, and ngrok already works. Coordinator's decision. | ngrok fails, or the address cannot be reached from outside |
 | D30 | Keep recording tokens, time and cost for every model call, although the hosted runs do not score cost | The sandbox and code submissions do. Coordinator's decision. | - |
+| D31 | A repeated `webhook-id` gets the first result; the same id with another request is refused with 409 | Official contract and the tutors' message of 15 Dec. Details: [CONTRACT_V1_GAPS.md](CONTRACT_V1_GAPS.md). | The contract changes |
+| D32 | Official Check health replaces the manual test from another network | It tests the same thing with Sim Hours' own signature. Coordinator's decision. | - |
+| D33 | Use Relay as the active transport; keep the HTTPS door | Sim Hours could not reach the HTTPS address, and Relay needs no incoming connection. Coordinator, 15 Dec. [RELAY.md](RELAY.md) | Relay fails |
