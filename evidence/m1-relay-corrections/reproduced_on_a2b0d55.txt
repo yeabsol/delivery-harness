@@ -1,0 +1,24 @@
+{
+  "parser": {
+    "an unrelated field hides the real call": null,
+    "unrelated content starts a tool": {
+      "would run": "deliver"
+    }
+  },
+  "deadlines": {
+    "delivery": {
+      "sent this long before it arrived": 59.15,
+      "limit": 60,
+      "reply reached the relay after": 61.64,
+      "in time": false,
+      "reply": "handled"
+    },
+    "health": {
+      "sent this long before it arrived": 4.1,
+      "limit": 5,
+      "reply reached the relay after": 5.12,
+      "in time": false,
+      "reply": "describe"
+    }
+  }
+}

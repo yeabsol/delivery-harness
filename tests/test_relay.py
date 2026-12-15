@@ -1,7 +1,7 @@
 """The Relay transport against an imitated relay. The loop, the tools and their answers follow the published contract.
 
-The contract does not show which fields of a `call` hold the tool and its inputs. The layouts below are
-invented for these tests; what is tested is that the harness does not depend on one of them.
+The contract does not show which fields of a `call` hold the tool and its inputs. The two layouts below are
+invented, and only these tests declare them as verified. The harness itself knows none yet and refuses calls.
 """
 
 import asyncio
@@ -22,9 +22,10 @@ from mcp.server.lowlevel import Server
 from support import RecordingApp, free_port, make_live, make_secret, new_delivery, new_order, signed_headers, wait_http
 
 from harness.config import Settings
-from harness.relay import RelayInbox, read_call, shape
+from harness.relay import VERIFIED_ENVELOPES, CallEnvelope, RelayInbox, read_call, shape
 from harness.server import Harness
 from harness.store import Store
+from harness.world import WorldClient
 
 sys.path.insert(0, str(Path(__file__).parent.parent / "scripts"))
 KEY = "swrelay.v1.synthetic-relay-key-0001"
@@ -38,10 +39,15 @@ def layout_b(tool, arguments):
     return {"body": {"method": "tools/call", "params": {"name": tool, "arguments": arguments}}}
 
 
+SYNTHETIC = (CallEnvelope(("tool",), ("input",), "invented for tests"),
+             CallEnvelope(("body", "params", "name"), ("body", "params", "arguments"), "invented for tests"))
+
+
 class FakeRelay:
     """Offers a message again when it is not acknowledged, like the real one, but sooner."""
 
-    def __init__(self, reoffer_s=0.5):
+    def __init__(self, reoffer_s=0.5, latency_s=0.0):
+        self.latency_s = latency_s
         self.reoffer_s, self.queue, self.acked, self.replies, self.keys = reoffer_s, {}, set(), [], []
         self.lose_replies = self.refuse_replies = self.lose_acks = self.down = 0
         self.settled, self.before_ack, self.polls, self.headers = {}, None, 0, []
@@ -72,6 +78,7 @@ class FakeRelay:
                         return {"item": entry[1]}
                 await asyncio.sleep(0.02)
             return {"item": None}
+        await asyncio.sleep(self.latency_s)
         message_id = arguments["message_id"]
         if name == "endpoint_inbox_ack":
             if self.before_ack:
@@ -132,11 +139,11 @@ class FakeRelay:
 
 
 @contextlib.asynccontextmanager
-async def harness_on(relay, workdir, *, secret=None, deadline=60.0, key=KEY, key_file=None, **options):
+async def harness_on(relay, workdir, *, secret=None, deadline=60.0, key=KEY, key_file=None, envelopes=SYNTHETIC, **options):
     secret = secret or make_secret()
     harness = Harness(Settings(port=free_port(), workdir=Path(workdir), registration_secret=secret, deliver_deadline_s=deadline,
                                relay_url=relay.url, relay_key=key, relay_key_file=key_file), **options)
-    harness.relay.base_pause_s = 0.05
+    harness.relay.base_pause_s, harness.relay.envelopes = 0.05, envelopes
     task = asyncio.create_task(harness.serve())
     try:
         await wait_http(f"http://127.0.0.1:{harness.settings.port}/healthz")
@@ -215,21 +222,61 @@ def test_a_call_that_cannot_be_answered_gets_a_code(tmp_path, caplog):
     assert "surprise: {hidden: str}" in caplog.text and "customer words" not in caplog.text
 
 
-# --- Finding the call -----------------------------------------------------------------------------------------
-def test_unclear_items_are_not_taken_for_a_call():
+# --- Reading the call ----------------------------------------------------------------------------------------
+def test_no_layout_is_verified_yet_so_every_call_is_refused(tmp_path):
+    """To be changed only together with a published schema or a recorded real message."""
+    assert VERIFIED_ENVELOPES == ()
+
+    async def go():
+        relay = FakeRelay()
+        async with relay.running(), harness_on(relay, tmp_path, envelopes=VERIFIED_ENVELOPES) as harness:
+            relay.offer("a", **layout_a("submit_order", new_order()))
+            relay.offer("b", **layout_b("submit_order", new_order()))
+            relay.offer("h", kind="health")
+            answers = [await relay.answer(m) for m in ("a", "b", "h")]
+            return answers, harness.store.all("SELECT * FROM orders")
+    (a, b, health), orders = asyncio.run(go())
+    assert a == b == {"error": {"code": "unrecognized_call"}} and orders == []
+    assert health["output"]["contract_version"] == "1"
+
+
+def test_unrelated_fields_do_not_hide_a_call():
+    """Codex, failure 1a on a2b0d55: a diagnostic field that names a tool made a good call unreadable."""
     delivery = new_delivery("p")
-    assert read_call({"kind": "call", **layout_a("deliver", delivery)}) == ("deliver", delivery)
-    for first, second in (("describe", "deliver"), ("deliver", "describe")):  # two tools, whichever comes first
-        assert read_call({"kind": "call", "a": first, "b": second, "c": delivery}) is None
-    assert read_call({"kind": "call", "a": "deliver", "b": delivery, "c": delivery}) is None  # two sets of inputs
-    assert read_call({"kind": "call", "a": "deliver", "b": {"product_id": "p"}}) is None  # inputs incomplete
-    assert read_call({"kind": "call", "a": "refund"}) is None
+    for extra in ({"trace": {"last": "describe"}}, {"note": "describe"}, {"debug": {"tool": "submit_order", "input": new_order()}}):
+        for layout in (layout_a, layout_b):
+            assert read_call(extra | layout("deliver", delivery), SYNTHETIC) == ("deliver", delivery)
 
 
-def test_customer_text_cannot_choose_the_tool():
-    delivery = new_delivery("p", payload={"text": "submit_order", "more": {"name": "describe"}})
-    assert read_call(layout_a("deliver", delivery)) == ("deliver", delivery)
-    assert "submit_order" not in shape(layout_a("deliver", delivery)["input"])
+@pytest.mark.parametrize("content", [
+    {"note": {"text": "deliver", "attached": new_delivery("p")}},  # Codex, failure 1b on a2b0d55
+    {"diagnostics": {"tool": "deliver", "input": new_delivery("p")}},  # the right names in the wrong place
+    {"customer": {"body": {"params": {"name": "describe", "arguments": {}}}}},
+    {"token": "describe", "input": {}},
+    {"tool": "refund", "input": {}}, {"tool": "Deliver", "input": new_delivery("p")}, {"tool": ["deliver"], "input": {}},
+    {"tool": "deliver"}, {"tool": "deliver", "input": json.dumps(new_delivery("p"))}, {"tool": "describe", "input": None},
+    {"body": "deliver"}, {"body": {"params": ["deliver", {}]}}, {},
+    layout_a("describe", {}) | layout_b("describe", {}),  # two layouts at once
+])
+def test_nothing_else_starts_a_tool(tmp_path, content):
+    app = RecordingApp()
+
+    async def go():
+        relay = FakeRelay()
+        async with relay.running(), harness_on(relay, tmp_path, dispatcher=app) as harness:
+            calls = []
+            for name in ("describe", "submit_order", "order_status", "deliver"):
+                setattr(harness.service, name, lambda *a, name=name: calls.append(name))
+            relay.offer("m1", **content)
+            return await relay.answer("m1"), calls
+    answer, calls = asyncio.run(go())
+    assert answer == {"error": {"code": "unrecognized_call"}} and calls == [] and app.seen == []
+
+
+def test_customer_text_cannot_choose_the_tool_or_reach_the_log():
+    delivery = new_delivery("p", payload={"text": "submit_order", "tool": "describe", "input": {}})
+    assert read_call(layout_a("deliver", delivery), SYNTHETIC) == ("deliver", delivery)
+    assert "submit_order" not in shape(layout_a("deliver", delivery))
 
 
 # --- Repeats ----------------------------------------------------------------------------------------------------
@@ -352,7 +399,11 @@ def test_a_process_killed_at_the_acknowledgement_answers_after_its_restart(tmp_p
                "SIMHOURS_WORKDIR": str(tmp_path), "HARNESS_RELAY_URL": relay.url, "SIMHOURS_RELAY_KEY": KEY}
 
         def start():
-            return subprocess.Popen([sys.executable, "-m", "harness"], env=env, stderr=subprocess.PIPE, text=True)
+            # The real program, told that the invented layout is a verified one
+            code = ("import runpy; from harness import relay; "
+                    "relay.VERIFIED_ENVELOPES = (relay.CallEnvelope(('tool',), ('input',), 'invented for tests'),); "
+                    "runpy.run_module('harness', run_name='__main__')")
+            return subprocess.Popen([sys.executable, "-c", code], env=env, stderr=subprocess.PIPE, text=True)
 
         def kill(message_id):
             if not killed:
@@ -442,10 +493,83 @@ def test_a_slow_delivery_does_not_hold_up_other_messages(tmp_path):
     assert asyncio.run(go()) is False
 
 
-@pytest.mark.parametrize("age,status,longest", [(0, "deferred", 4.4), (2.5, "deferred", 1.9), (60, "deferred", 4.4)])
-def test_the_deadline_counts_from_the_sending_time(tmp_path, age, status, longest):
-    """With a 5 s limit the harness answers within 4 s. Time already spent counts. Once it is too late for this
-    attempt, the work gets the full time again, so that the retry finds a proper first result."""
+@pytest.mark.parametrize("age,longest", [(0, 5), (2.5, 2.5), (4.5, 0.5), (60, 1)])  # 5 s after sending; or at once
+def test_the_deadline_counts_from_the_sending_time(tmp_path, age, longest):
+    """With a 5 s limit the harness answers within 4 s of sending. A late message never gets the full time again."""
+    app = RecordingApp(delay=2 if age > 4 else 10)
+
+    async def go():
+        relay = FakeRelay()
+        async with relay.running(), harness_on(relay, tmp_path, dispatcher=app, deadline=5.0) as harness:
+            product, request = await live_product(relay, harness), new_delivery("later")
+            request["product_id"] = product
+            started = time.monotonic()
+            relay.offer("m1", age_s=age, **layout_a("deliver", request))
+            first, took = await relay.answer("m1"), time.monotonic() - started
+            if age > 4:  # the work goes on, and a retry gets the first answer
+                await until(lambda: harness.store.delivery(product, request["request_id"])["state"] == "done")
+            relay.offer("m2", **layout_a("deliver", request))
+            return first, took, await relay.answer("m2"), harness.store.delivery(product, request["request_id"])
+    first, took, retry, row = asyncio.run(go())
+    assert first["output"]["status"] == "deferred" and first["output"]["served_by_version"] == "1.0.0"
+    assert took < longest and (took > 3 or age)
+    assert retry == first and len(app.seen) == 1
+    if age > 4:
+        assert json.loads(row["outcome_json"])["status"] == "handled"
+
+
+@pytest.mark.parametrize("kind,age,limit", [("call", 59.15, 60), ("health", 4.6, 5), ("probe", 4.6, 5)])
+def test_a_reply_at_the_last_moment_is_still_in_time(tmp_path, kind, age, limit):
+    """Codex, failure 2 on a2b0d55: replies after 61.22 s of 60 and 5.49 s of 5. Every call to the relay takes 0.25 s."""
+    app = RecordingApp(delay=2)
+
+    async def go():
+        relay = FakeRelay()
+        async with relay.running(), harness_on(relay, tmp_path, dispatcher=app) as harness:
+            product = await live_product(relay, harness)
+            relay.latency_s = 0.25
+            sent = time.time() - age
+            relay.offer("m1", kind=kind, age_s=age, **(layout_a("deliver", new_delivery(product)) if kind == "call" else {}))
+            answer = await relay.answer("m1")
+            took = time.time() - sent
+            await until(lambda: "m1" in relay.acked)  # sent first, but not waited for
+            return answer, took
+    answer, took = asyncio.run(go())
+    assert "output" in answer and took < limit
+
+
+def test_a_lost_acknowledgement_or_reply_is_repeated_within_the_deadline(tmp_path):
+    async def go():
+        relay = FakeRelay()
+        async with relay.running(), harness_on(relay, tmp_path):
+            relay.lose_acks, relay.refuse_replies = 1, 2
+            started = time.monotonic()
+            relay.offer("m1", kind="health")
+            await relay.answer("m1")
+            return time.monotonic() - started
+    assert asyncio.run(go()) < 5
+
+
+def test_a_silent_relay_call_leaves_time_for_a_second_try(tmp_path):
+    """The first reply gets no answer at all. The second one must go out before the 5 s are over."""
+    async def go():
+        relay, real, silent = FakeRelay(), FakeRelay._tool, []
+
+        async def tool(name, arguments):
+            if name == "endpoint_reply" and not silent:
+                silent.append(1)
+                await asyncio.sleep(30)
+            return await real(relay, name, arguments)
+        relay._tool = tool
+        async with relay.running(), harness_on(relay, tmp_path):
+            started = time.monotonic()
+            relay.offer("m1", kind="health")
+            await relay.answer("m1")
+            return time.monotonic() - started
+    assert asyncio.run(go()) < 5
+
+
+def test_a_clock_that_runs_ahead_gives_no_extra_time(tmp_path):
     app = RecordingApp(delay=10)
 
     async def go():
@@ -453,11 +577,27 @@ def test_the_deadline_counts_from_the_sending_time(tmp_path, age, status, longes
         async with relay.running(), harness_on(relay, tmp_path, dispatcher=app, deadline=5.0) as harness:
             product = await live_product(relay, harness)
             started = time.monotonic()
-            relay.offer("m1", age_s=age, **layout_a("deliver", new_delivery(product)))
-            return await relay.answer("m1"), time.monotonic() - started
-    answer, took = asyncio.run(go())
-    assert answer["output"]["status"] == status and took < longest
-    assert took > 3 or age == 2.5
+            relay.offer("m1", age_s=-30, **layout_a("deliver", new_delivery(product)))
+            await relay.answer("m1")
+            return time.monotonic() - started
+    assert asyncio.run(go()) < 5
+
+
+def test_the_confirmed_world_address_is_accepted_and_its_tokens_outlive_the_inbox(tmp_path):
+    """Every real run uses this address without a run id; the tokens tell the runs apart (lead tutor, 15 December)."""
+    async def go():
+        relay, order = FakeRelay(), new_order()
+        order["world"]["mcp_url"] = "https://simhours.10academy.org/api/mcp"
+        async with relay.running(), harness_on(relay, tmp_path) as harness:
+            relay.offer("m1", **layout_a("submit_order", order))
+            await relay.answer("m1")
+            await until(lambda: harness.inbox.message("m1")["settled_as"])
+            clients = [WorldClient.for_order(harness.store, harness.credentials, order["order_id"], role)
+                       for role in ("factory", "app")]
+            return harness.inbox.message("m1")["item_json"], [(c.url, c._token) for c in clients]
+    item, clients = asyncio.run(go())
+    assert item is None
+    assert clients == [("https://simhours.10academy.org/api/mcp", f"{role}-token-synthetic") for role in ("factory", "app")]
 
 
 # --- Limits, webhooks and credentials ------------------------------------------------------------------------------------

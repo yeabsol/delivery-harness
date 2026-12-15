@@ -127,10 +127,8 @@ class FrontDoorService:
                                  release=row["version"] if row else None)
 
     async def deliver(self, request: DeliverInput, spent_s: float = 0) -> DeliverOutput:
-        budget = self.answer_budget_s(request.product_id)
-        if spent_s < budget - 1:
-            budget -= spent_s
-        # Otherwise it is too late to answer this attempt in time. Do the work properly for the retry.
+        # With no time left the work is still stored and started, and the answer is "deferred" at once.
+        budget = max(0.0, self.answer_budget_s(request.product_id) - spent_s)
         key = (request.product_id, request.request_id)
         row, _ = self.store.claim_delivery(
             product_id=request.product_id, request_id=request.request_id, kind=request.kind,
@@ -150,10 +148,13 @@ class FrontDoorService:
             request_id=request.request_id, status="deferred", served_by_version=stored["served_by_version"],
             summary="Accepted; the app will finish this later.").model_dump()))
 
+    def deliver_limit_s(self, product_id: str) -> float:
+        row = self.store.one("SELECT deliver_deadline_s FROM products WHERE product_id=?", product_id)
+        return (row or {}).get("deliver_deadline_s") or self.settings.deliver_deadline_s
+
     def answer_budget_s(self, product_id: str) -> float:
         """Answer before the deadline, leaving room for the network."""
-        row = self.store.one("SELECT deliver_deadline_s FROM products WHERE product_id=?", product_id)
-        deadline = (row or {}).get("deliver_deadline_s") or self.settings.deliver_deadline_s
+        deadline = self.deliver_limit_s(product_id)
         return max(deadline * 0.8, deadline - 10)
 
     # --- background work ---------------------------------------------------------------------
