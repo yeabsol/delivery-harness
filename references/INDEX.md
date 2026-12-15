@@ -20,7 +20,7 @@ All are in `references/simhours/`.
 | **My agents.md** | **High** | Registration, Relay key, Check health, Check contract, starting runs | M1, M3 |
 | Play.md | Medium. Read "Phases" and "Scenarios your endpoint plays". | Phase clocks, `phase_closed`, where a phase's real deadline is shown | M2, M3 |
 | My runs.md | Medium | Run record, debrief, score by phase, no-app baseline | M3, M4 |
-| Reference.md | Medium | Says that the site's Reference page lists API routes and MCP tools. The list itself is not in the copy. | M1 (Q24), M2 |
+| Reference.md | Medium | Says that the site's Reference page lists API routes and MCP tools. The list itself is not in the copy. | M2 |
 | Connect.md | Low | Personal access from an AI client. Not the harness's connection. | - |
 | Ask Swan.md | Low | How to ask the official assistant; about 30 questions an hour | Any |
 | Preview the scenario.md | Low | What a preview shows. **Not for Friday's scenario.** | M2 |
@@ -49,10 +49,10 @@ A tutor may correct an official page. Record both, and say which one we follow.
 
 | Question | Answer |
 |---|---|
-| Which fields of a `call` hold the tool and its inputs? (Q24) | **No.** The pages name only `message_id`, `kind` and `sent_wall_ms`, and show the item as `{...}`. |
-| What should a `probe` be answered with? (Q24) | **No.** It is listed as a kind and not described. |
-| Could the layout be shown elsewhere? | Perhaps: the **connect snippet** shown at registration, the relay's own `tools/list`, the live Reference page, or Ask Swan. |
-| Acknowledge, deadlines, repeats, limits | Yes, and `ea1296b` follows them. |
+| Which fields of a `call` hold the tool and its inputs? (Q24) | Not in these pages. **The relay's own `tools/list` gives them: `tool` and `args`.** See `planning/RELAY.md`. |
+| What should a `probe` be answered with? (Q24) | Not in these pages. The relay says `{status, body}`, but does not describe the request. |
+| Where do deadlines come from? | The guide says `sent_wall_ms`. The real message has `deadline` instead. We follow the real message. |
+| Acknowledge, deadlines, repeats, limits | Yes, and `c0f4376` follows them. |
 | Does a Relay endpoint need signatures? | No. Both main pages say so. |
 
 ## Contradictions and missing facts
@@ -69,3 +69,4 @@ A tutor may correct an official page. Record both, and say which one we follow.
 | 8 | `halden-trail` can be started from the practice library or as an assignment. Play.md says practice never counts for an assignment; My agents says an assignment run uses an attempt. | Q26: confirm before the first Halden run |
 | 9 | During Check contract the world is not real. The guide advises calling it only if its address starts with `https://`. | M2, before any background call to the world |
 | 10 | An assignment may allow only one transport. The pages do not say which one each assignment allows. | The owner checks the assignment page |
+| 11 | The guide names `sent_wall_ms` in relay messages. The real health check had `sent_at`, `deadline` and `deadline_ms` instead. | Use `deadline` |

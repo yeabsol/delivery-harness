@@ -9,7 +9,7 @@ Numbers Q1 to Q12 match section 3 of [PLAN.md](PLAN.md). Nothing here may be tre
 | Q11 | Answered 15 Dec: a retry keeps its `webhook-id`. | Returns the first result: [CONTRACT_V1_GAPS.md](CONTRACT_V1_GAPS.md) | - |
 | Q12 | Partly answered 15 Dec: the contract is published and Halden Trail is open. Still open: will Wednesday's deadline move? | Plans for Wednesday. | Now |
 | Q13 | Settled 15 Dec: every request is signed. Handshake calls may share an id or not; both work. | Applies the first-result rule to tool calls only. | - |
-| Q24 | **Which fields of a relay `call` item hold the tool name and its inputs?** What should a `probe` be answered with? | Refuses every call until a layout is proven: [RELAY.md](RELAY.md). The saved official pages do not show it: [INDEX.md](../references/INDEX.md). | **Before Check contract and any run** |
+| Q24 | Answered 15 Dec for calls: `tool` and `args`, from the relay's own `tools/list`. Still open: what does a `probe`'s `request` contain, and what must `status` and `body` say? | Refuses probes with a code: [RELAY.md](RELAY.md) | Before an app is served (M2) |
 | Q25 | How long may the first build take in real time? The help page "Play" says the run's Phase card shows the real deadline, if there is one. | Nothing yet. M2 needs a build that fits. | Read it when the first practice run opens |
 | Q26 | Does `halden-trail` started from the practice library leave the assignment's attempts untouched? The help pages suggest so. | Starts no Halden run | Before the first Halden run |
 | Q14 | Answered 15 Dec: the secret is shown once at registration, before the health check. | Reads the secret from a file at each request. | - |
@@ -29,7 +29,7 @@ Numbers Q1 to Q12 match section 3 of [PLAN.md](PLAN.md). Nothing here may be tre
 |---|---|---|
 | Q6 | Answered, and confirmed as sufficient on 15 Dec: machine account `yeabsol-harness`, token limited to `repo`, expires 14 Jan 2027 | - |
 | Q3 | Answered 15 Dec: keys work, and the Gemini project is on the free tier with no billing account | - |
-| Q19 | Register a **Relay** endpoint in Sim Hours, save its key, and press Check health once the harness is polling | Finishing M1 |
+| Q19 | Done 15 Dec: the Relay endpoint `yeabsol-factory-relay` is registered and Check health passed | - |
 | Q7 | Must repositories be public? (also for the tutors) | M4 |
 | Q8 | Working hours and interview times | M4 |
 | Q20 | Which name and email should development commits carry? | Before publishing the harness repository |
