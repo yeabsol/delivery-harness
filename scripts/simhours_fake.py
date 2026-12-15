@@ -57,6 +57,16 @@ class FakeSimHours:
             raise RuntimeError(result.content[0].text)
         return result.structured_content
 
+    async def signed_call(self, tool: str, arguments: dict, webhook_id: str) -> dict:
+        """One tool call under a chosen webhook-id, the way Sim Hours sends a retry."""
+        body = json.dumps({"jsonrpc": "2.0", "id": 1, "method": "tools/call",
+                           "params": {"name": tool, "arguments": arguments}}).encode()
+        async with httpx2.AsyncClient(timeout=130) as http:
+            answer = await http.post(self.url, content=body, headers={
+                "content-type": "application/json", "accept": "application/json, text/event-stream"}
+                | signed_headers(self.secret, body, webhook_id=webhook_id))
+        return {"status": answer.status_code, "answer": answer.json()}
+
     async def tools(self) -> list[str]:
         async with httpx2.AsyncClient(auth=SigningAuth(self.secret), timeout=30) as http:
             async with Client(streamable_http_client(self.url, http_client=http)) as client:
@@ -102,6 +112,11 @@ async def rehearse(url: str, secret: str) -> dict:
     again = request | {"request_id": f"req-{uuid.uuid4().hex[:8]}"}
     await step("event repeated under a new request_id", 60, fake.data("deliver", again),
                lambda d: d["request_id"] == again["request_id"])
+    ticket = new_delivery(first["product_id"], kind="ticket.created", payload={"ticket_id": "T-1", "order_id": "O-1"})
+    original = await step("deliver with a webhook-id", 60, fake.signed_call("deliver", ticket, "msg-" + ticket["request_id"]),
+                          lambda d: d["status"] == 200)
+    await step("the same webhook-id, signed again", 60, fake.signed_call("deliver", ticket, "msg-" + ticket["request_id"]),
+               lambda d: d == original)
     change = new_order(kind="change", product_id=first["product_id"])
     await step("change order accepted", 10, fake.data("submit_order", change),
                lambda d: d["accepted"] and d["product_id"] == first["product_id"])

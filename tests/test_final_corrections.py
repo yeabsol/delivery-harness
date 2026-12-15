@@ -29,6 +29,7 @@ class World:
         "view": ({}, None), "practice_reset": ({}, None),
         "ask_person": ({"persona_id": {"type": "string"}, "question": {"type": "string"}}, None),
         "mark_build_complete": ({"order_id": {"type": "string"}, "release": {"type": "object"}}, None),
+        "report_change_live": ({"order_id": {"type": "string"}, "version": {"type": "string"}}, None),
     }
 
     def __init__(self):

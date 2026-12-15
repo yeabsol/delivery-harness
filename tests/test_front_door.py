@@ -65,8 +65,8 @@ def test_an_order_without_a_build_is_never_live(tmp_path):
                     await r.sim.data("deliver", new_delivery(product)))
     status, answer = asyncio.run(go())
     assert status == {"state": "queued", "stage": "awaiting_pipeline",
-                      "note": "No build pipeline is installed yet.", "release": None}
-    assert answer["status"] == "rejected" and answer["served_by_version"] is None
+                      "note": "No build pipeline is installed yet."}
+    assert answer["status"] == "rejected" and "served_by_version" not in answer
 
 
 def test_bad_calls_are_errors_and_never_echo_tokens(tmp_path):

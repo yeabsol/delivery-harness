@@ -17,16 +17,21 @@ from simhours_fake import FakeSimHours, new_delivery, new_order, rehearse, signe
 
 PING = json.dumps({"jsonrpc": "2.0", "id": 1, "method": "tools/call",
                    "params": {"name": "describe", "arguments": {}}}).encode()
+OTHER = PING.replace(b'"describe"', b'"order_status"')
 HEADERS = {"content-type": "application/json", "accept": "application/json, text/event-stream"}
 
 
 async def main(phase: str, base: str, state: Path) -> dict:
     secret = os.environ["HARNESS_REGISTRATION_SECRET"]
+
+    def again(signed, offset, body=PING):
+        return signed_headers(secret, body, webhook_id=signed["webhook-id"], at=time.time() + offset)
+
     sim = FakeSimHours(base + "/mcp", secret)
     report = {"phase": phase, "base": base, "at": datetime.now(timezone.utc).isoformat(timespec="seconds"), "checks": {}}
     async with httpx2.AsyncClient(timeout=30) as http:
-        async def post(headers):
-            return (await http.post(base + "/mcp", content=PING, headers=HEADERS | headers)).status_code
+        async def post(headers, body=PING):
+            return (await http.post(base + "/mcp", content=body, headers=HEADERS | headers)).status_code
         if phase == "before":
             signed = signed_headers(secret, PING)
             report["checks"] |= {
@@ -35,7 +40,11 @@ async def main(phase: str, base: str, state: Path) -> dict:
                 "stale is 401": await post(signed_headers(secret, PING, at=time.time() - 400)) == 401,
                 "foreign origin is 403": await post(signed | {"origin": "https://foreign.example"}) == 403,
                 "signed is 200": await post(signed) == 200,
-                "repeated webhook-id is 409": await post(signed) == 409,
+                "retried webhook-id, signed again, is 200": await post(again(signed, 2)) == 200,
+                "retried webhook-id with a bad signature is 401":
+                    await post(signed | {"webhook-signature": "v1,AAAA"}) == 401,
+                "retried webhook-id with a stale timestamp is 401": await post(again(signed, -400)) == 401,
+                "webhook-id reused for another request is 409": await post(again(signed, 0, OTHER), OTHER) == 409,
                 "other paths are closed": (await http.get(base + "/data/state/harness.sqlite3")).status_code == 401,
             }
             report["rehearsal"] = await rehearse(base + "/mcp", secret)
@@ -50,7 +59,8 @@ async def main(phase: str, base: str, state: Path) -> dict:
             report["checks"] |= {
                 "repeated order is the same order": await sim.data("submit_order", saved["order"]) == saved["answer"],
                 "repeated request has the same answer": await sim.data("deliver", saved["delivery"]) == saved["delivered"],
-                "old webhook-id is still refused": await post(saved["signed"]) == 409,
+                "retried webhook-id from before the restart is 200": await post(again(saved["signed"], 0)) == 200,
+                "and still refused for another request": await post(again(saved["signed"], 0, OTHER), OTHER) == 409,
             }
     report["result"] = "PASS" if all(report["checks"].values()) else "FAIL"
     return report

@@ -22,7 +22,7 @@ from typing import Any
 from .redact import redact_text, register_secret
 from .timeutil import utc_now_iso
 
-SCHEMA_VERSION = 2
+SCHEMA_VERSION = 3
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS meta (key TEXT PRIMARY KEY, value TEXT NOT NULL);
 CREATE TABLE IF NOT EXISTS products (
@@ -41,7 +41,8 @@ CREATE TABLE IF NOT EXISTS releases (
   created_at TEXT NOT NULL, live_at TEXT, PRIMARY KEY (product_id, version));
 CREATE UNIQUE INDEX IF NOT EXISTS one_live_release ON releases(product_id) WHERE state = 'live';
 CREATE TABLE IF NOT EXISTS webhook_ids (
-  webhook_id TEXT PRIMARY KEY, webhook_timestamp INTEGER NOT NULL, received_at TEXT NOT NULL);
+  webhook_id TEXT PRIMARY KEY, webhook_timestamp INTEGER NOT NULL, received_at TEXT NOT NULL,
+  request_hash TEXT, result_json TEXT);
 CREATE TABLE IF NOT EXISTS rejections (
   reason TEXT PRIMARY KEY, count INTEGER NOT NULL, last_webhook_id TEXT NOT NULL, last_at TEXT NOT NULL);
 CREATE TABLE IF NOT EXISTS deliveries (
@@ -197,7 +198,10 @@ class Store(_Database):
         found = self.one("SELECT value FROM meta WHERE key='schema_version'")["value"]
         if found == "1":
             self._add_run_to_deliveries()
-            found = str(SCHEMA_VERSION)
+            found = "2"
+        if found == "2":
+            self._add_results_to_webhook_ids()
+            found = "3"
         if found != str(SCHEMA_VERSION):
             raise StoreError(f"database schema {found} is not supported (expected {SCHEMA_VERSION})")
 
@@ -215,17 +219,38 @@ class Store(_Database):
                            (row["product_id"], row["received_at"], row["request_id"]))
             db.execute("UPDATE meta SET value='2' WHERE key='schema_version'")
 
+    def _add_results_to_webhook_ids(self) -> None:
+        with self.tx() as db:
+            db.execute("ALTER TABLE webhook_ids ADD COLUMN request_hash TEXT")
+            db.execute("ALTER TABLE webhook_ids ADD COLUMN result_json TEXT")
+            db.execute("UPDATE meta SET value='3' WHERE key='schema_version'")
+
     @property
     def changes(self) -> int:
         """Grows whenever a row changes."""
         return self._db.total_changes
 
     # --- front door authentication -------------------------------------------------
-    def claim_webhook_id(self, webhook_id: str, timestamp: int) -> bool:
+    def claim_webhook_id(self, webhook_id: str, timestamp: int, request_hash: str) -> dict[str, Any]:
+        """Tie an id to the first request that used it. Says whether this one differs, and the kept result if any.
+
+        An id without a result was cut off by a restart or ended in an error. Running it again is safe, because
+        orders and deliveries are stored once under their own ids.
+        """
         with self.tx() as db:
-            cursor = db.execute("INSERT OR IGNORE INTO webhook_ids VALUES (?,?,?)",
-                                (webhook_id, timestamp, utc_now_iso()))
-            return cursor.rowcount == 1
+            db.execute("""INSERT OR IGNORE INTO webhook_ids (webhook_id,webhook_timestamp,received_at,request_hash)
+                          VALUES (?,?,?,?)""", (webhook_id, timestamp, utc_now_iso(), request_hash))
+            # Rows from before version 3 have no hash yet.
+            db.execute("UPDATE webhook_ids SET request_hash=? WHERE webhook_id=? AND request_hash IS NULL",
+                       (request_hash, webhook_id))
+            row = db.execute("SELECT * FROM webhook_ids WHERE webhook_id=?", (webhook_id,)).fetchone()
+            return {"conflict": row["request_hash"] != request_hash,
+                    "result": json.loads(row["result_json"]) if row["result_json"] else None}
+
+    def keep_webhook_result(self, webhook_id: str, result: dict[str, Any]) -> None:
+        with self.tx() as db:
+            db.execute("UPDATE webhook_ids SET result_json=? WHERE webhook_id=? AND result_json IS NULL",
+                       (canonical(result), webhook_id))
 
     def record_rejection(self, webhook_id: str, reason: str) -> None:
         """Counted by reason, so refused traffic cannot fill the disk."""

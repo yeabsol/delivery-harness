@@ -13,7 +13,6 @@ from pathlib import Path
 ROOT = Path(__file__).parent.parent
 BUGS = [
     ("signature is not checked", "auth.py", "Webhook(secret).verify(body, headers, json_parse=False)", "pass"),
-    ("repeated webhook ids are accepted", "auth.py", "if not self.store.claim_webhook_id(", "if False and not self.store.claim_webhook_id("),
     ("fractional timestamps are accepted", "auth.py", 'if headers.get("webhook-timestamp") and not', "if False and not"),
     ("missing secret opens the door", "auth.py", "if not secret:", "if not secret and (await self.app(scope, receive, send)) is None and False:"),
     ("repeated orders start again", "service.py", "        if created:\n            log.info", "        if True:\n            asyncio.create_task(self.processor.process(order.order_id))\n            log.info"),
@@ -57,6 +56,21 @@ BUGS = [
     ("a queued order moves deliveries to its run", "store.py", "WHERE product_id=?1 ORDER BY created_at, rowid LIMIT 1", "WHERE product_id=?1 ORDER BY created_at DESC, rowid DESC LIMIT 1"),
     ("the live release does not decide the run", "store.py", "WHERE product_id=?1 AND live_at<=?2 ORDER BY", "WHERE product_id=?1 AND live_at<=?2 AND 0 ORDER BY"),
     ("runs share a file", "evidence.py", 'Path(kind, _file_name(row["run_id"]), ', 'Path(kind, "all", '),
+    # For the published Factory contract v1
+    ("a retry runs again instead of getting the first result", "auth.py", 'if known["result"] is not None:', "if False:"),
+    ("a webhook id can be reused for another request", "auth.py", 'if known["conflict"]:', "if False:"),
+    ("simultaneous retries all run", "auth.py", "        if task is None:", "        if True:"),
+    ("errors are kept as results", "auth.py", 'and not result.get("isError"):', "and True:"),
+    ("a later clock makes a retry a conflict", "auth.py", 'frozenset({"virtual_now", ', "frozenset({"),
+    ("the retry keeps the old message id", "auth.py", '{"jsonrpc": "2.0", "id": message.get("id"), "result"', '{"jsonrpc": "2.0", "id": 1, "result"'),
+    ("release is an object", "service.py", 'release=row["version"] if row else None)', 'release=str(row) if row else None)'),
+    ("summary has no limit", "contracts.py", "s[:MAX_SUMMARY] if", "s if"),
+    ("empty optional fields are sent as null", "server.py", "model_dump(exclude_none=True)", "model_dump()"),
+    ("a repeated ticket looks new", "service.py", '"ticket.created": [payload.get("ticket_id")],', ""),
+    ("every scheduled job is one event", "service.py", '.get(request.kind, [])', '.get(request.kind, ["same"])'),
+    ("mark_build_complete is sent only once", "world.py", '"practice_reset", "mark_build_complete"})', '"practice_reset"})'),
+    ("report_change_live is repeated", "world.py", 'CONTROL_ONCE = frozenset({"ask_person", "report_change_live"})', 'CONTROL_ONCE = frozenset({"ask_person"})'),
+    ("older databases lose the webhook migration", "store.py", "            self._add_results_to_webhook_ids()\n", "            pass\n"),
 ]
 
 

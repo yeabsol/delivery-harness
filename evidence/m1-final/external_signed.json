@@ -1,0 +1,6 @@
+{
+  "at": "2026-12-15T12:31:01+00:00",
+  "address": "https://barcode-bleep-staging.ngrok-free.dev",
+  "result": "BLOCKED",
+  "reason": "no second internet connection was found"
+}

@@ -1,16 +1,17 @@
-"""Factory contract v1 as far as it is published: the brief's field names plus tutor clarifications.
+"""Factory contract v1, from the guide published on 15 December 2026.
 
-The official JSON schemas are not released yet. Unknown fields are therefore accepted and
+Unknown fields are therefore accepted and
 kept (`extra="allow"`), never rejected and never interpreted.
 """
 
 from __future__ import annotations
 
-from typing import Any, Literal
+from typing import Annotated, Any, Literal
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, BeforeValidator, ConfigDict, Field
 
 CONTRACT_VERSION = "1"
+MAX_SUMMARY = 2000
 OrderState = Literal["queued", "discovering", "building", "testing", "deploying", "live", "failed"]
 DeliveryStatus = Literal["handled", "deferred", "rejected"]
 
@@ -29,7 +30,7 @@ class SubmitOrderInput(_Input):
     product_id: str | None = Field(default=None, description="Required for kind 'change'.")
     client_name: str
     request_text: str
-    world: dict[str, Any] = Field(description="mcp_url, factory_token, app_token, expires_at; more may follow.")
+    world: dict[str, Any] = Field(description="mcp_url, factory_token, app_token, webhook_secret, inbound_url, inbound_secret, expires_at.")
     virtual_now: str
     model_gateway: dict[str, Any] | None = None
 
@@ -69,11 +70,12 @@ class OrderStatusOutput(BaseModel):
     state: OrderState
     stage: str
     note: str
-    release: dict[str, Any] | None
+    release: str | None
 
 
 class DeliverOutput(BaseModel):
     request_id: str
     status: DeliveryStatus
     served_by_version: str | None
-    summary: str
+    # Shortened, not refused: by now the app has done its work.
+    summary: Annotated[str, BeforeValidator(lambda s: s[:MAX_SUMMARY] if isinstance(s, str) else s)]

@@ -29,8 +29,8 @@ def test_several_connections_agree_on_one_order_and_one_webhook(tmp_path):
     stores = [Store(tmp_path / "s.sqlite3") for _ in range(4)]
     with ThreadPoolExecutor(8) as pool:
         ids = {r["product_id"] for r in pool.map(lambda i: order(stores[i % 4]), range(40))}
-        wins = sum(pool.map(lambda i: stores[i % 4].claim_webhook_id("w", 1), range(40)))
-    assert len(ids) == 1 and wins == 1
+        claims = list(pool.map(lambda i: stores[i % 4].claim_webhook_id("w", 1, f"request-{i}"), range(40)))
+    assert len(ids) == 1 and sum(not c["conflict"] for c in claims) == 1
 
 
 def test_live_needs_a_release_of_its_own(store):

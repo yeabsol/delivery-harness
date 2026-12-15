@@ -30,9 +30,10 @@ log = logging.getLogger(__name__)
 Role = Literal["factory", "app"]
 RETRY_STATUS = {429, 502, 503, 504}
 # How the world reports an outage inside a tool result is not published yet, so this is a setting.
-# Control operations by name. The first two can be repeated freely; the others take effect once and take no key.
-CONTROL_REPEATABLE = frozenset({"view", "practice_reset"})
-CONTROL_ONCE = frozenset({"ask_person", "mark_build_complete", "report_change_live"})
+# Control operations by name; none takes a key. `view` reads, `practice_reset` always leads to the same state, and the
+# contract calls `mark_build_complete` idempotent per run. It promises nothing for the others, so they are sent once.
+CONTROL_REPEATABLE = frozenset({"view", "practice_reset", "mark_build_complete"})
+CONTROL_ONCE = frozenset({"ask_person", "report_change_live"})
 DEFAULT_TRANSIENT = re.compile(r"\b(429|502|503|504)\b|temporarily unavailable|service unavailable|timed? ?out", re.I)
 
 

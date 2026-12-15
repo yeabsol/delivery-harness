@@ -58,6 +58,19 @@ class NoPipeline:
         self.store.set_order_state(order_id, "queued", "awaiting_pipeline", "No build pipeline is installed yet.")
 
 
+def _event_id(request: DeliverInput) -> str | None:
+    """What happened, whatever request reports it. Only kinds whose identity the contract shows are recognised:
+    guessing for the others could drop real work, such as tomorrow's daily summary."""
+    payload = request.payload
+    found = {"ticket.created": [payload.get("ticket_id")],
+             "schedule.packing_report": [payload.get("job"), payload.get("week")]}.get(request.kind, [])
+    if isinstance(payload.get("event_id"), str) and payload["event_id"]:
+        return payload["event_id"]
+    if found and all(isinstance(part, str) and part for part in found):
+        return canonical([request.kind, *found])
+    return None
+
+
 class FrontDoorService:
     def __init__(self, settings: Settings, store: Store, credentials: CredentialStore,
                  dispatcher: Dispatcher | None = None, processor: OrderProcessor | None = None,
@@ -110,10 +123,8 @@ class FrontDoorService:
         if order is None:
             raise ContractError(f"unknown order_id {query.order_id!r}")
         row = self.store.release_for_order(query.order_id)
-        release = None
-        if row:
-            release = {k: row[k] for k in ("product_id", "version", "repo_url", "commit_sha", "image_digest", "notes")}
-        return OrderStatusOutput(state=order["state"], stage=order["stage"], note=order["note"], release=release)
+        return OrderStatusOutput(state=order["state"], stage=order["stage"], note=order["note"],
+                                 release=row["version"] if row else None)
 
     async def deliver(self, request: DeliverInput) -> DeliverOutput:
         budget = self.answer_budget_s(request.product_id)
@@ -160,9 +171,8 @@ class FrontDoorService:
             return
         attempt = self.store.start_delivery_attempt(*key, release["version"])
         try:
-            event_id = request.payload.get("event_id")
-            first = self.store.record_event(request.product_id, event_id, request.request_id) \
-                if isinstance(event_id, str) and event_id else True
+            event_id = _event_id(request)
+            first = self.store.record_event(request.product_id, event_id, request.request_id) if event_id else True
             result = await self.dispatcher.dispatch(Delivery(request, release, duplicate_event=not first))
             # The router, not the app, states which version served the request.
             result = result.model_copy(update={"request_id": request.request_id, "served_by_version": release["version"]})

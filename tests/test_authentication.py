@@ -80,26 +80,6 @@ def test_every_method_and_path_needs_a_signature(tmp_path, method, path):
     assert status_of(tmp_path, lambda s: {}, method=method, path=path) == 401
 
 
-def test_repeated_webhook_id_is_refused_and_survives_restart(tmp_path):
-    async def go():
-        async with running(tmp_path) as r:
-            headers = signed_headers(r.secret, BODY)
-            first, second = await r.raw(BODY, headers), await r.raw(BODY, headers)
-            secret = r.secret
-        async with running(tmp_path, secret) as r:
-            return first.status_code, second.status_code, (await r.raw(BODY, headers)).status_code
-    assert asyncio.run(go()) == (200, 409, 409)
-
-
-def test_only_one_of_many_simultaneous_repeats_is_accepted(tmp_path):
-    async def go():
-        async with running(tmp_path) as r:
-            headers = signed_headers(r.secret, BODY)
-            answers = await asyncio.gather(*(r.raw(BODY, headers) for _ in range(20)))
-            return sorted(a.status_code for a in answers)
-    assert asyncio.run(go()) == [200] + [409] * 19
-
-
 def test_a_forged_request_does_not_use_up_the_id(tmp_path):
     async def go():
         async with running(tmp_path) as r:

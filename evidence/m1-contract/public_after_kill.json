@@ -1,0 +1,12 @@
+{
+  "phase": "after",
+  "base": "https://barcode-bleep-staging.ngrok-free.dev",
+  "at": "2026-12-15T16:49:55+00:00",
+  "checks": {
+    "repeated order is the same order": true,
+    "repeated request has the same answer": true,
+    "retried webhook-id from before the restart is 200": true,
+    "and still refused for another request": true
+  },
+  "result": "PASS"
+}

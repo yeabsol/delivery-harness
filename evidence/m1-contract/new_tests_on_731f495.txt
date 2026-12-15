@@ -1,0 +1,19 @@
+New contract tests against the code of 731f495
+FAILED tests/test_contract_v1.py::test_a_retried_order_gets_the_first_result_and_runs_once
+FAILED tests/test_contract_v1.py::test_a_retried_delivery_gets_the_first_result_and_version
+FAILED tests/test_contract_v1.py::test_the_first_result_is_returned_even_when_the_state_has_moved_on
+FAILED tests/test_contract_v1.py::test_simultaneous_retries_wait_for_the_one_that_runs
+FAILED tests/test_contract_v1.py::test_the_call_goes_on_when_the_caller_gives_up
+FAILED tests/test_contract_v1.py::test_the_first_result_survives_a_restart - ...
+FAILED tests/test_contract_v1.py::test_a_call_cut_off_by_a_restart_is_finished_once_by_its_retry
+FAILED tests/test_contract_v1.py::test_a_webhook_id_cannot_be_reused_for_another_request
+FAILED tests/test_contract_v1.py::test_a_retry_may_carry_a_later_clock_and_fresh_tokens
+FAILED tests/test_contract_v1.py::test_an_error_is_not_kept_as_the_result - A...
+FAILED tests/test_contract_v1.py::test_handshake_listing_and_call_work_with_one_id_or_several[True]
+FAILED tests/test_contract_v1.py::test_release_is_the_version_and_empty_fields_are_left_out
+FAILED tests/test_contract_v1.py::test_a_long_summary_is_shortened_and_the_work_still_counts
+FAILED tests/test_contract_v1.py::test_a_repeat_under_a_new_request_id_is_recognised[ticket.created-first0-second0-True]
+FAILED tests/test_contract_v1.py::test_a_repeat_under_a_new_request_id_is_recognised[schedule.packing_report-first2-second2-True]
+FAILED tests/test_contract_v1.py::test_mark_build_complete_is_repeated_after_a_lost_answer
+FAILED tests/test_contract_v1.py::test_a_version_2_database_gains_webhook_results
+17 failed, 10 passed in 39.89s

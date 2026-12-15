@@ -50,7 +50,7 @@ def build_mcp(service: FrontDoorService) -> Server:
                 output = service.order_status(arguments)
             else:
                 output = await service.deliver(arguments)
-            return _result(output.model_dump())
+            return _result(output.model_dump(exclude_none=True))  # an optional field without a value is left out
         except ValidationError as error:
             # Field names and reasons only: input values may hold tokens.
             problems = [f"{'.'.join(map(str, e['loc']))}: {e['msg']}" for e in error.errors()]
@@ -107,6 +107,7 @@ class Harness:
         finally:
             worker.cancel()
             await asyncio.gather(worker, return_exceptions=True)
+            await self.app.close()
             self.service.exporter.export_if_changed(now=True)
             self.store.close()
             self.credentials.close()

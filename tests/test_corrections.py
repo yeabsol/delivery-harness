@@ -391,6 +391,8 @@ def test_a_database_from_the_first_version_gains_run_attribution(tmp_path):
     if "run_id" in {c["name"] for c in store.all("SELECT name FROM pragma_table_info('deliveries')")}:
         with store.tx() as db:  # back to the first layout
             db.execute("ALTER TABLE deliveries DROP COLUMN run_id")
+            db.execute("ALTER TABLE webhook_ids DROP COLUMN request_hash")
+            db.execute("ALTER TABLE webhook_ids DROP COLUMN result_json")
             db.execute("UPDATE meta SET value='1' WHERE key='schema_version'")
     store.close()
     assert Store(path).delivery(product, "q")["run_id"] == "old-run"

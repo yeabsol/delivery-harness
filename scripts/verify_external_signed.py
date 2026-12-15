@@ -93,7 +93,7 @@ def main(address: str, wait_minutes: float) -> dict:
     report["tools"] = sorted(t["name"] for t in answer.get("result", {}).get("tools", []))
     checks["signed tools/list shows the four tools"] = status == 200 and report["tools"] == [
         "deliver", "describe", "order_status", "submit_order"]
-    checks["the same signed call again is 409"] = post(address, phone["ip"], describe, first)[0] == 409
+    checks["the same signed call again is 200"] = post(address, phone["ip"], describe, first)[0] == 200
     checks["a forged signature is 401"] = post(address, phone["ip"], describe, forged)[0] == 401
     checks["no signature is 401"] = post(address, phone["ip"], describe, {})[0] == 401
 
