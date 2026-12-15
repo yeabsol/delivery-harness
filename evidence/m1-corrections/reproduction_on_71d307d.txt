@@ -1,0 +1,110 @@
+# New regression tests against the untouched code of commit 71d307d. 2026-12-15T04:44:22Z
+F.FFFFFFFF..FFFFFF                                                       [100%]
+=================================== FAILURES ===================================
+E   AssertionError: assert ('deferred' == 'deferred'
+      
+        deferred and '2' == '1'
+      
+      - 1
+      + 2)
+/app/tests/test_corrections.py:65: AssertionError: assert ('deferred' == 'deferred'
+E   AssertionError: assert ['rejected-fa...ed-app-token'] == ['accepted-fa...ed-app-token']
+      
+      At index 0 diff: 'rejected-factory-token' != 'accepted-factory-token'
+      Use -v to get more diff
+/app/tests/test_corrections.py:108: AssertionError: assert ['rejected-fa...ed-app-token'] == ['accepted-fa...ed-app-token']
+E   AssertionError: assert ['first-facto...st-app-token'] == ['second-fact...nd-app-token']
+      
+      At index 0 diff: 'first-factory-token' != 'second-factory-token'
+      Use -v to get more diff
+------------------------------ Captured log call -------------------------------
+ERROR    mcp.server.runner:runner.py:547 modern request handler raised
+Traceback (most recent call last):
+  File "/usr/local/lib/python3.12/site-packages/mcp/server/_streamable_http_modern.py", line 140, in _to_jsonrpc_response
+    result = await coro
+             ^^^^^^^^^^
+  File "/usr/local/lib/python3.12/site-packages/mcp/server/runner.py", line 836, in serve_one
+    return await runner.on_request(dctx, method, params)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/local/lib/python3.12/site-packages/mcp/server/runner.py", line 230, in _on_request
+    result = _dump_result(await call(ctx))
+                          ^^^^^^^^^^^^^^^
+  File "/usr/local/lib/python3.12/site-packages/mcp/server/_otel.py", line 44, in __call__
+    result = await call_next(ctx)
+             ^^^^^^^^^^^^^^^^^^^^
+  File "/usr/local/lib/python3.12/site-packages/mcp/server/runner.py", line 217, in _inner
+    result = await entry.handler(ctx, typed_params)
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/app/src/harness/server.py", line 48, in call_tool
+    output = service.submit_order(arguments)
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/app/src/harness/service.py", line 85, in submit_order
+    row, created = self.store.create_order(
+                   ^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/app/tests/test_corrections.py", line 119, in broken
+    raise OSError("synthetic disk failure")
+OSError: synthetic disk failure
+/app/tests/test_corrections.py:136: AssertionError: assert ['first-facto...st-app-token'] == ['second-fact...nd-app-token']
+E   AssertionError: {'state': 493, 'c.sqlite3-wal': 420, 'c.sqlite3': 420, 'c.sqlite3-shm': 420}
+    assert False
+     +  where False = all(<generator object test_existing_state_is_made_private_before_it_is_opened.<locals>.<genexpr> at 0x7e3c04c1fe00>)
+/app/tests/test_corrections.py:158: AssertionError: {'state': 493, 'c.sqlite3-wal': 420, 'c.sqlite3': 420, 'c.sqlite3-shm': 420}
+E   Failed: DID NOT RAISE Exception
+/app/tests/test_corrections.py:168: Failed: DID NOT RAISE Exception
+E   AssertionError: Regex pattern did not match.
+      Expected regex: 'not a private file'
+      Actual message: 'unable to open database file'
+/app/tests/test_corrections.py:168: AssertionError: Regex pattern did not match.
+E   AssertionError: {'state': 511, 'credentials.sqlite3-shm': 511, 'harness.sqlite3-shm': 511, 'harness.sqlite3': 511, ...}
+    assert False
+     +  where False = all(<generator object test_a_restarted_harness_repairs_loose_state.<locals>.<genexpr> at 0x7e3c04811b10>)
+/app/tests/test_corrections.py:184: AssertionError: {'state': 511, 'credentials.sqlite3-shm': 511, 'harness.sqlite3-shm': 511, 'harness.sqlite3': 511, ...}
+E   Failed: DID NOT RAISE WorldError
+------------------------------ Captured log call -------------------------------
+WARNING  harness.world:world.py:149 person_ask: attempt 1 of 3 failed (503 service unavailable)
+/app/tests/test_corrections.py:258: Failed: DID NOT RAISE WorldError
+E   Failed: DID NOT RAISE WorldError
+------------------------------ Captured log call -------------------------------
+WARNING  harness.world:world.py:149 person_ask: attempt 1 of 3 failed (HTTP 503)
+/app/tests/test_corrections.py:258: Failed: DID NOT RAISE WorldError
+E   TypeError: WorldClient.call() got an unexpected keyword argument 'read_only'
+/app/tests/test_corrections.py:274: TypeError: WorldClient.call() got an unexpected keyword argument 'read_only'
+E   AssertionError: assert {'none': 200,...ed': 401, ...} == {'none': 200,...ed': 401, ...}
+      
+      Omitting 2 identical items, use -vv to show
+      Differing items:
+      {'foreign and unsigned': 401} != {'foreign and unsigned': 403}
+      {'foreign': [200, 200, 200, 200]} != {'foreign': [403, 403, 403, 403]}
+      {'refused id can still be used': [200, 409]} != {'refused id can still be used': [403, 200]}
+      Use -v to get more diff
+------------------------------ Captured log call -------------------------------
+WARNING  harness.auth:auth.py:90 request refused: Missing required headers
+WARNING  harness.auth:auth.py:90 request refused: Missing required headers
+WARNING  harness.auth:auth.py:99 request refused: repeated webhook-id msg_bc4e840f3afb49a4a16f01744d5a2a1a
+/app/tests/test_corrections.py:300: AssertionError: assert {'none': 200,...ed': 401, ...} == {'none': 200,...ed': 401, ...}
+E   AttributeError: 'Settings' object has no attribute 'allowed_origins'
+/app/tests/test_corrections.py:307: AttributeError: 'Settings' object has no attribute 'allowed_origins'
+E   ImportError: cannot import name 'reconcile' from 'harness.evidence' (/app/src/harness/evidence.py)
+/app/tests/test_corrections.py:331: ImportError: cannot import name 'reconcile' from 'harness.evidence' (/app/src/harness/evidence.py)
+E   ImportError: cannot import name 'reconcile' from 'harness.evidence' (/app/src/harness/evidence.py)
+/app/tests/test_corrections.py:368: ImportError: cannot import name 'reconcile' from 'harness.evidence' (/app/src/harness/evidence.py)
+E   KeyError: 'run_id'
+/app/tests/test_corrections.py:395: KeyError: 'run_id'
+=========================== short test summary info ============================
+FAILED tests/test_corrections.py::test_a_switch_during_a_request_does_not_change_who_served_it
+FAILED tests/test_corrections.py::test_a_rejected_order_leaves_no_tokens_behind
+FAILED tests/test_corrections.py::test_tokens_stay_consistent_when_storing_the_order_fails_or_the_process_dies
+FAILED tests/test_corrections.py::test_existing_state_is_made_private_before_it_is_opened
+FAILED tests/test_corrections.py::test_state_that_is_a_link_is_refused[c.sqlite3]
+FAILED tests/test_corrections.py::test_state_that_is_a_link_is_refused[c.sqlite3-wal]
+FAILED tests/test_corrections.py::test_a_restarted_harness_repairs_loose_state
+FAILED tests/test_corrections.py::test_an_unkeyed_action_that_reports_an_outage_is_not_repeated[tool error]
+FAILED tests/test_corrections.py::test_an_unkeyed_action_that_reports_an_outage_is_not_repeated[http]
+FAILED tests/test_corrections.py::test_only_a_call_declared_read_only_is_repeated_without_a_key
+FAILED tests/test_corrections.py::test_a_supplied_origin_must_be_allowed_and_a_missing_one_is_fine
+FAILED tests/test_corrections.py::test_allowed_origins_are_a_setting - Attrib...
+FAILED tests/test_corrections.py::test_records_are_exported_automatically_and_kept_apart_by_run
+FAILED tests/test_corrections.py::test_reconciliation_notices_changed_missing_and_extra_records
+FAILED tests/test_corrections.py::test_a_database_from_the_first_version_gains_run_attribution
+15 failed, 3 passed in 10.86s
+exit 1

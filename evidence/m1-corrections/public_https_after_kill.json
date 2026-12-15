@@ -1,0 +1,11 @@
+{
+  "phase": "after",
+  "base": "https://prizes-lectures-narrative-buffer.trycloudflare.com",
+  "at": "2026-12-15T04:50:08+00:00",
+  "checks": {
+    "repeated order is the same order": true,
+    "repeated request has the same answer": true,
+    "old webhook-id is still refused": true
+  },
+  "result": "PASS"
+}

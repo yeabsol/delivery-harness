@@ -12,6 +12,7 @@ import json
 import logging
 import random
 import re
+from collections.abc import Callable
 from dataclasses import dataclass
 from typing import Any, Literal
 
@@ -34,6 +35,10 @@ class WorldError(Exception):
 
 class WorldUnavailable(WorldError):
     """Retries are used up. The caller should keep the work and try again later with the same key."""
+
+
+class WorldOutcomeUnknown(WorldError):
+    """A call without a key may have been carried out. Look at the world's state before doing anything again."""
 
 
 @dataclass(frozen=True)
@@ -82,12 +87,16 @@ class WorldClient:
                     cursor = page.next_cursor
                     if not cursor:
                         return found
-            self._schemas = await self._with_retry("tools/list", read, repeatable=True)
+            self._schemas = await self._with_retry("tools/list", read, repeatable=lambda: True)
         return self._schemas
 
     async def call(self, tool: str, arguments: dict[str, Any] | None = None, *,
-                   idempotency_key: str | None = None) -> Any:
-        """Call a tool. A call that changes something needs a key, and every retry sends the same key."""
+                   idempotency_key: str | None = None, read_only: bool = False) -> Any:
+        """Call a tool. Every retry sends the same key.
+
+        A tool that takes a key always gets one. Any other call is sent once only, unless the caller declares
+        it read-only: an error, even a 503, does not prove that the service did nothing.
+        """
         schemas = await self.tools()
         if tool not in schemas:
             raise WorldError(f"the world offers no tool named {tool!r} to the {self.role} role")
@@ -96,13 +105,19 @@ class WorldClient:
         if "idempotency_key" in arguments:
             raise WorldError("pass idempotency_key as its own argument")
         if takes_key:
+            if read_only:
+                raise WorldError(f"{tool} takes an idempotency key, so it is not read-only")
             if not idempotency_key:
                 raise WorldError(f"{tool} changes something and needs an idempotency key")
             arguments["idempotency_key"] = idempotency_key
         elif idempotency_key:
             raise WorldError(f"{tool} does not accept an idempotency key")
 
+        sent = False
+
         async def send(client: Client):
+            nonlocal sent
+            sent = True
             result = await client.call_tool(tool, arguments)
             data = result.structured_content
             if data is None:
@@ -118,10 +133,10 @@ class WorldClient:
                 raise _Rejected(text[:300])
             return data
 
-        # Without a key, a call that may already have arrived (a lost answer) is not sent again.
-        return await self._with_retry(tool, send, repeatable=takes_key)
+        # A failure before sending, such as no connection, is known to have changed nothing.
+        return await self._with_retry(tool, send, repeatable=lambda: takes_key or read_only or not sent)
 
-    async def _with_retry(self, label: str, action, *, repeatable: bool) -> Any:
+    async def _with_retry(self, label: str, action, *, repeatable: Callable[[], bool]) -> Any:
         last = ""
         for attempt in range(1, self.retry.attempts + 1):
             statuses: list[int] = []
@@ -142,9 +157,9 @@ class WorldClient:
                 if not failure.transient:
                     raise WorldError(f"{label}: {failure.text}") from None
                 last = failure.text
-                if not (repeatable or failure.nothing_done):
-                    raise WorldUnavailable(
-                        f"{label}: the answer was lost and the call cannot be repeated: {last}") from None
+                if not repeatable():
+                    raise WorldOutcomeUnknown(
+                        f"{label}: it may have been carried out, so it cannot be repeated: {last}") from None
             if attempt < self.retry.attempts:
                 log.warning("%s: attempt %d of %d failed (%s)", label, attempt, self.retry.attempts, last)
                 await asyncio.sleep(self.retry.delay(attempt))
@@ -152,7 +167,7 @@ class WorldClient:
 
 
 class _Refused(Exception):
-    """The service answered that it is temporarily unavailable and did not do the work."""
+    """The service reported a temporary problem. That does not say whether it did the work."""
 
 
 class _Rejected(Exception):
@@ -163,7 +178,6 @@ class _Rejected(Exception):
 class _Failure:
     text: str
     transient: bool
-    nothing_done: bool = False
 
 
 def _leaves(error: BaseException) -> list[BaseException]:
@@ -178,12 +192,12 @@ def _classify(errors: list[BaseException], status: int | None) -> _Failure:
         if isinstance(error, _Rejected):
             return _Failure(str(error), transient=False)
         if isinstance(error, _Refused):
-            return _Failure(str(error), transient=True, nothing_done=True)
+            return _Failure(str(error), transient=True)
     if status is not None and status >= 400:
-        return _Failure(f"HTTP {status}", status in RETRY_STATUS, nothing_done=status in (429, 503))
+        return _Failure(f"HTTP {status}", status in RETRY_STATUS)
     for error in errors:
         if isinstance(error, httpx2.ConnectError):
-            return _Failure("connection failed", transient=True, nothing_done=True)
+            return _Failure("connection failed", transient=True)
         if isinstance(error, (httpx2.TransportError, TimeoutError)):
             return _Failure(type(error).__name__, transient=True)
     return _Failure(f"{type(errors[0]).__name__}: {str(errors[0])[:200]}", transient=False)

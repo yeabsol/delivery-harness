@@ -11,7 +11,7 @@ from mcp.server.lowlevel import Server
 from support import free_port, new_order, running
 
 from harness.timeutil import VirtualTime
-from harness.world import RetryPolicy, WorldClient, WorldError, WorldUnavailable
+from harness.world import RetryPolicy, WorldClient, WorldError, WorldOutcomeUnknown, WorldUnavailable
 
 FACTORY, APP = "factory-token-aaaa", "app-token-bbbb"
 FAST = RetryPolicy(attempts=3, base_delay_s=0.01, max_delay_s=0.02, call_timeout_s=3)
@@ -141,7 +141,7 @@ def test_a_lost_answer_is_repeated_only_with_a_key():
         await client.call("record_add", {"text": "x"}, idempotency_key="k")
         with_key, world.calls[:] = len(world.calls), []
         world.lose_answers = 1
-        with pytest.raises(WorldUnavailable, match="cannot be repeated"):
+        with pytest.raises(WorldOutcomeUnknown, match="cannot be repeated"):
             await client.call("ask_person", {"question": "?"})
         return with_key, len(world.calls), world.records["practice"]
     assert in_world(work) == (2, 1, {"k": "x"})
@@ -197,4 +197,3 @@ def test_virtual_time_counts_calendar_days():
     start = VirtualTime.parse("2026-12-01T23:30:00Z")
     assert VirtualTime.parse("2026-12-14T00:10:00Z").whole_days_since(start) == 13
     assert VirtualTime.parse("2026-12-01T23:59:00+00:00").whole_days_since(start) == 0
-

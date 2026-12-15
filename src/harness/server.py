@@ -88,7 +88,7 @@ class Harness:
         inner = build_mcp(self.service).streamable_http_app(
             streamable_http_path="/mcp", json_response=True, stateless_http=True, host="0.0.0.0",
             custom_starlette_routes=[Route("/healthz", _healthz, methods=["GET"])])
-        self.app = SignatureMiddleware(inner, self.store, settings.current_registration_secret)
+        self.app = SignatureMiddleware(inner, self.store, settings.current_registration_secret, settings.allowed_origins)
         self.server = uvicorn.Server(uvicorn.Config(
             self.app, host="0.0.0.0", port=settings.port, log_config=None, access_log=False, server_header=False,
             timeout_graceful_shutdown=10))
@@ -107,5 +107,6 @@ class Harness:
         finally:
             worker.cancel()
             await asyncio.gather(worker, return_exceptions=True)
+            self.service.exporter.export_if_changed(now=True)
             self.store.close()
             self.credentials.close()

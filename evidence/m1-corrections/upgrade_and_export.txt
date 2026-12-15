@@ -1,0 +1,64 @@
+# Upgrade on reused storage. Local synthetic traffic, not a Sim Hours run. 2026-12-15T04:48:44Z
+## 1. Original image (71d307d): two runs, same request ids
+local-run-a prd-92038ea631b1 req-0 rejected None
+local-run-a prd-92038ea631b1 req-1 rejected None
+local-run-b prd-629251e4ec10 req-0 rejected None
+local-run-b prd-629251e4ec10 req-1 rejected None
+## 2. Loosen permissions, then SIGKILL
+total 588
+drwxr-xr-x 2 harness harness   4096 Dec 15 04:48 .
+drwxr-xr-x 3 harness harness   4096 Dec 15 04:48 ..
+-rw-r--r-- 1 harness harness   4096 Dec 15 04:48 credentials.sqlite3
+-rw-r--r-- 1 harness harness  32768 Dec 15 04:48 credentials.sqlite3-shm
+-rw-r--r-- 1 harness harness  28872 Dec 15 04:48 credentials.sqlite3-wal
+-rw-r--r-- 1 harness harness   4096 Dec 15 04:48 harness.sqlite3
+-rw-r--r-- 1 harness harness  32768 Dec 15 04:48 harness.sqlite3-shm
+-rw-r--r-- 1 harness harness 482072 Dec 15 04:48 harness.sqlite3-wal
+## 3. Corrected image on the same storage, one more run
+total 604
+drwx------ 2 harness harness   4096 Dec 15 04:48 .
+drwxr-xr-x 4 harness harness   4096 Dec 15 04:48 ..
+-rw------- 1 harness harness   4096 Dec 15 04:48 credentials.sqlite3
+-rw------- 1 harness harness  32768 Dec 15 04:48 credentials.sqlite3-shm
+-rw------- 1 harness harness  28872 Dec 15 04:48 credentials.sqlite3-wal
+-rw------- 1 harness harness   4096 Dec 15 04:48 harness.sqlite3
+-rw------- 1 harness harness  32768 Dec 15 04:48 harness.sqlite3-shm
+-rw------- 1 harness harness 498552 Dec 15 04:48 harness.sqlite3-wal
+local-run-c prd-1b5aa9907fc0 req-0 rejected None
+local-run-c prd-1b5aa9907fc0 req-1 rejected None
+## 4. Files the harness exported by itself
+./deliveries/local-run-a/prd-92038ea631b1.jsonl
+./deliveries/local-run-c/prd-1b5aa9907fc0.jsonl
+./deliveries/local-run-b/prd-629251e4ec10.jsonl
+{"run_id": "local-run-a", "product_id": "prd-92038ea631b1", "request_id": "req-0", "kind": "synthetic.note", "virtual_now": "2030-01-01T09:05:00Z", "state": "done", "status": "rejected", "served_by_version": null, "final_status": "rejected", "final_served_by_version": null, "attempts": 0, "received_at": "2026-12-15T04:48:52.999Z", "answered_at": "2026-12-15T04:48:53.005Z", "completed_at": "2026-12-15T04:48:53.005Z"}
+{"run_id": "local-run-a", "product_id": "prd-92038ea631b1", "request_id": "req-1", "kind": "synthetic.note", "virtual_now": "2030-01-01T09:05:00Z", "state": "done", "status": "rejected", "served_by_version": null, "final_status": "rejected", "final_served_by_version": null, "attempts": 0, "received_at": "2026-12-15T04:48:53.076Z", "answered_at": "2026-12-15T04:48:53.083Z", "completed_at": "2026-12-15T04:48:53.083Z"}
+{"run_id": "local-run-b", "product_id": "prd-629251e4ec10", "request_id": "req-0", "kind": "synthetic.note", "virtual_now": "2030-01-01T09:05:00Z", "state": "done", "status": "rejected", "served_by_version": null, "final_status": "rejected", "final_served_by_version": null, "attempts": 0, "received_at": "2026-12-15T04:48:53.213Z", "answered_at": "2026-12-15T04:48:53.220Z", "completed_at": "2026-12-15T04:48:53.219Z"}
+{"run_id": "local-run-b", "product_id": "prd-629251e4ec10", "request_id": "req-1", "kind": "synthetic.note", "virtual_now": "2030-01-01T09:05:00Z", "state": "done", "status": "rejected", "served_by_version": null, "final_status": "rejected", "final_served_by_version": null, "attempts": 0, "received_at": "2026-12-15T04:48:53.279Z", "answered_at": "2026-12-15T04:48:53.285Z", "completed_at": "2026-12-15T04:48:53.284Z"}
+{"run_id": "local-run-c", "product_id": "prd-1b5aa9907fc0", "request_id": "req-0", "kind": "synthetic.note", "virtual_now": "2030-01-01T09:05:00Z", "state": "done", "status": "rejected", "served_by_version": null, "final_status": "rejected", "final_served_by_version": null, "attempts": 0, "received_at": "2026-12-15T04:49:04.945Z", "answered_at": "2026-12-15T04:49:04.952Z", "completed_at": "2026-12-15T04:49:04.952Z"}
+{"run_id": "local-run-c", "product_id": "prd-1b5aa9907fc0", "request_id": "req-1", "kind": "synthetic.note", "virtual_now": "2030-01-01T09:05:00Z", "state": "done", "status": "rejected", "served_by_version": null, "final_status": "rejected", "final_served_by_version": null, "attempts": 0, "received_at": "2026-12-15T04:49:05.011Z", "answered_at": "2026-12-15T04:49:05.015Z", "completed_at": "2026-12-15T04:49:05.015Z"}
+## 5. Comparison with the database
+{
+  "files": {
+    "deliveries/local-run-a/prd-92038ea631b1.jsonl": 2,
+    "deliveries/local-run-b/prd-629251e4ec10.jsonl": 2,
+    "deliveries/local-run-c/prd-1b5aa9907fc0.jsonl": 2
+  },
+  "records_in_database": 6,
+  "records_in_files": 6,
+  "problems": [],
+  "result": "PASS"
+}
+exit 0
+## 6. Log
+2026-12-15 04:48:58,295 INFO harness.service recovered after start: {'requeued_work': 0, 'interrupted_stages': 0}
+2026-12-15 04:48:58,312 INFO uvicorn.error Started server process [1]
+2026-12-15 04:48:58,312 INFO uvicorn.error Waiting for application startup.
+2026-12-15 04:48:58,323 INFO mcp.server.streamable_http_manager StreamableHTTP session manager started
+2026-12-15 04:48:58,323 INFO uvicorn.error Application startup complete.
+2026-12-15 04:48:58,323 INFO uvicorn.error Uvicorn running on http://0.0.0.0:8080 (Press CTRL+C to quit)
+2026-12-15 04:49:04,880 INFO harness.service order ord-b5903239 accepted for product prd-1b5aa9907fc0
+2026-12-15 04:49:11,485 INFO uvicorn.error Shutting down
+2026-12-15 04:49:11,586 INFO uvicorn.error Waiting for application shutdown.
+2026-12-15 04:49:11,586 INFO mcp.server.streamable_http_manager StreamableHTTP session manager shutting down
+2026-12-15 04:49:11,586 INFO uvicorn.error Application shutdown complete.
+2026-12-15 04:49:11,586 INFO uvicorn.error Finished server process [1]

@@ -14,6 +14,8 @@ Numbers Q1 to Q12 match section 3 of [PLAN.md](PLAN.md). Nothing here may be tre
 | Q16 | What should `deliver` answer for a product with no live release? | `rejected`, with `served_by_version` empty. | Before the contract check |
 | Q17 | How does the world report an outage: HTTP 503, or an error inside the tool result? | Handles both. | First practice call |
 | Q18 | Will orders include `model_gateway`, and is it free for trainees within its budget? | Stores its key safely; does not use it yet. | Tuesday's go/no-go test |
+| Q21 | Do `deliver` calls name their run? May one product appear in two runs? | Uses the run of the product's newest accepted order. | First practice run |
+| Q22 | Which world tools change something but take no `idempotency_key` (for example asking a person)? | Sends them once and never repeats them after an error. | First practice call |
 | Q9 | Sandbox: opening time, attempts, limits, models, and whether several Linux users are allowed | Image runs as one unprivileged user. | Thursday 12:00 |
 | Q10 | Sandbox records: several repositories, issues on a plain Git remote, and getting logs back | Keeps issues as files on a separate `issues` branch. | Thursday 12:00 |
 

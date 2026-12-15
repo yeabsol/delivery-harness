@@ -1,0 +1,78 @@
+{
+  "compose": "compose-71d307d.yaml",
+  "services": {
+    "harness": {
+      "variables": [
+        "GEMINI_API_KEY",
+        "GROQ_API_KEY",
+        "HARNESS_BUILDER_MODEL",
+        "HARNESS_DELIVER_DEADLINE_S",
+        "HARNESS_EXAMINER_MODEL",
+        "HARNESS_GITHUB_OWNER",
+        "HARNESS_GITHUB_TOKEN",
+        "HARNESS_LOG_LEVEL",
+        "HARNESS_REGISTRATION_SECRET_FILE",
+        "HARNESS_REPO_URL",
+        "NGROK_AUTHTOKEN",
+        "NGROK_URL",
+        "OPENROUTER_API_KEY",
+        "PORT",
+        "SIMHOURS_WORKDIR",
+        "UNRELATED_SECRET"
+      ],
+      "credentials": [
+        "GEMINI_API_KEY",
+        "GROQ_API_KEY",
+        "HARNESS_GITHUB_TOKEN",
+        "NGROK_AUTHTOKEN",
+        "OPENROUTER_API_KEY",
+        "UNRELATED_SECRET"
+      ],
+      "unexpected": [
+        "NGROK_AUTHTOKEN",
+        "UNRELATED_SECRET"
+      ],
+      "missing": []
+    },
+    "tunnel": {
+      "variables": [
+        "GEMINI_API_KEY",
+        "GROQ_API_KEY",
+        "HARNESS_BUILDER_MODEL",
+        "HARNESS_DELIVER_DEADLINE_S",
+        "HARNESS_EXAMINER_MODEL",
+        "HARNESS_GITHUB_OWNER",
+        "HARNESS_GITHUB_TOKEN",
+        "HARNESS_LOG_LEVEL",
+        "HARNESS_REPO_URL",
+        "NGROK_AUTHTOKEN",
+        "NGROK_URL",
+        "OPENROUTER_API_KEY",
+        "UNRELATED_SECRET"
+      ],
+      "credentials": [
+        "GEMINI_API_KEY",
+        "GROQ_API_KEY",
+        "HARNESS_GITHUB_TOKEN",
+        "NGROK_AUTHTOKEN",
+        "OPENROUTER_API_KEY",
+        "UNRELATED_SECRET"
+      ],
+      "unexpected": [
+        "GEMINI_API_KEY",
+        "GROQ_API_KEY",
+        "HARNESS_GITHUB_TOKEN",
+        "OPENROUTER_API_KEY",
+        "UNRELATED_SECRET"
+      ],
+      "missing": []
+    },
+    "tunnel-quick": {
+      "variables": [],
+      "credentials": [],
+      "unexpected": [],
+      "missing": []
+    }
+  },
+  "result": "FAIL"
+}

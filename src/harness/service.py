@@ -14,6 +14,7 @@ from .contracts import (
     DeliverInput, DeliverOutput, DescribeOutput, OrderStatusInput, OrderStatusOutput, SubmitOrderInput,
     SubmitOrderOutput,
 )
+from .evidence import Exporter
 from .redact import split_secrets
 from .store import CredentialStore, Store, StoreError, canonical, digest
 
@@ -61,6 +62,7 @@ class FrontDoorService:
                  dispatcher: Dispatcher | None = None, processor: OrderProcessor | None = None,
                  harnesses: list[str] | None = None, models: list[str] | None = None):
         self.settings, self.store, self.credentials = settings, store, credentials
+        self.exporter = Exporter(store, settings.workdir / "evidence")
         self.dispatcher = dispatcher
         self.processor = processor or NoPipeline(store)
         self.harnesses, self.models = harnesses or [], models or []
@@ -79,14 +81,19 @@ class FrontDoorService:
         public, secrets = split_secrets(order.model_dump())
         known = self.store.order(order.order_id)
         if known is None:
-            # Saved first: an accepted order must never be missing its tokens after a crash.
+            # Saved first: an accepted order must never be missing its tokens after a crash. Nothing here awaits,
+            # so no other order comes between saving the tokens and storing the order.
             self.credentials.save(order.order_id, secrets)
         try:
             row, created = self.store.create_order(
                 order_id=order.order_id, run_id=order.run_id, kind=order.kind, product_id=order.product_id,
                 client_name=order.client_name, request_text=order.request_text, public=public,
                 virtual_now=order.virtual_now, input_hash=digest(public))
-        except StoreError as error:
+        except Exception as error:
+            if self.store.order(order.order_id) is None:  # not accepted, so its tokens go too
+                self.credentials.delete(order.order_id)
+            if not isinstance(error, StoreError):
+                raise
             return SubmitOrderOutput(accepted=False, product_id=order.product_id, message=str(error))
         if created:
             log.info("order %s accepted for product %s", order.order_id, row["product_id"])
@@ -123,9 +130,9 @@ class FrontDoorService:
         stored = self.store.delivery(*key)
         if stored["response_json"]:
             return DeliverOutput(**json.loads(stored["response_json"]))
-        live = self.store.live_release(request.product_id)
+        # The version working on it, which is no longer the live one if a switch happened meanwhile.
         return DeliverOutput(**self.store.answer_delivery(*key, DeliverOutput(
-            request_id=request.request_id, status="deferred", served_by_version=live["version"] if live else None,
+            request_id=request.request_id, status="deferred", served_by_version=stored["served_by_version"],
             summary="Accepted; the app will finish this later.").model_dump()))
 
     def answer_budget_s(self, product_id: str) -> float:
@@ -150,7 +157,7 @@ class FrontDoorService:
                 request_id=request.request_id, status="rejected", served_by_version=None,
                 summary="This product has no live release.").model_dump())
             return
-        attempt = self.store.count_delivery_attempt(*key)
+        attempt = self.store.start_delivery_attempt(*key, release["version"])
         try:
             event_id = request.payload.get("event_id")
             first = self.store.record_event(request.product_id, event_id, request.request_id) \
@@ -184,6 +191,7 @@ class FrontDoorService:
     async def run_worker(self, poll_s: float = 1.0) -> None:
         """Carry out pending work, including work left over from before a restart."""
         log.info("recovered after start: %s", self.store.recover())
+        self.credentials.keep_only({row["order_id"] for row in self.store.all("SELECT order_id FROM orders")})
         try:
             while True:
                 while work := self.store.next_work():
@@ -199,6 +207,7 @@ class FrontDoorService:
                         # Looked at again later; finishing or failing the delivery closes it first.
                         self.store.settle_work("delivery", canonical(list(key)), "waiting",
                                                delay_s=min(2 ** work["attempts"], 60))
+                self.exporter.export_if_changed()
                 self._wake.clear()
                 try:
                     await asyncio.wait_for(self._wake.wait(), poll_s)

@@ -9,7 +9,9 @@ from __future__ import annotations
 
 import hashlib
 import json
+import os
 import sqlite3
+import stat
 import threading
 import time
 import uuid
@@ -20,7 +22,7 @@ from typing import Any
 from .redact import redact_text, register_secret
 from .timeutil import utc_now_iso
 
-SCHEMA_VERSION = 1
+SCHEMA_VERSION = 2
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS meta (key TEXT PRIMARY KEY, value TEXT NOT NULL);
 CREATE TABLE IF NOT EXISTS products (
@@ -43,7 +45,7 @@ CREATE TABLE IF NOT EXISTS webhook_ids (
 CREATE TABLE IF NOT EXISTS rejections (
   reason TEXT PRIMARY KEY, count INTEGER NOT NULL, last_webhook_id TEXT NOT NULL, last_at TEXT NOT NULL);
 CREATE TABLE IF NOT EXISTS deliveries (
-  product_id TEXT NOT NULL, request_id TEXT NOT NULL, kind TEXT NOT NULL, virtual_now TEXT NOT NULL,
+  product_id TEXT NOT NULL, request_id TEXT NOT NULL, run_id TEXT, kind TEXT NOT NULL, virtual_now TEXT NOT NULL,
   request_json TEXT NOT NULL, input_hash TEXT NOT NULL,
   state TEXT NOT NULL CHECK (state IN ('processing','done','failed')),
   response_json TEXT, outcome_json TEXT, served_by_version TEXT,
@@ -97,10 +99,30 @@ def digest(value: Any) -> str:
     return hashlib.sha256(canonical(value).encode()).hexdigest()
 
 
+def _make_private(path: Path) -> None:
+    """Only the harness's own user may read the state, also when the files already exist.
+
+    The folder comes first: once it is closed, nobody else can swap a file before it is opened.
+    """
+    path.parent.mkdir(parents=True, exist_ok=True, mode=0o700)
+    if os.name == "nt":  # no Unix modes; Windows is used for development only
+        return
+    side_files = [path.with_name(path.name + suffix) for suffix in ("", "-wal", "-shm", "-journal")]
+    for item, expected, mode in [(path.parent, stat.S_ISDIR, 0o700), *((f, stat.S_ISREG, 0o600) for f in side_files)]:
+        try:
+            found = item.lstat()  # not stat: a link could point the tokens somewhere else
+        except FileNotFoundError:
+            continue
+        if not expected(found.st_mode) or found.st_uid != os.geteuid():
+            raise StoreError(f"{item} is not a private file or folder of this user")
+        if stat.S_IMODE(found.st_mode) & 0o077:
+            item.chmod(mode)
+
+
 class _Database:
     def __init__(self, path: Path, schema: str):
+        _make_private(path)
         # Owner-only from the first byte: SQLite gives its side files the mode of the main file.
-        path.parent.mkdir(parents=True, exist_ok=True, mode=0o700)
         path.touch(mode=0o600)
         self.path = path
         self._lock = threading.RLock()
@@ -145,10 +167,22 @@ class CredentialStore(_Database):
             register_secret(row["value"])
 
     def save(self, order_id: str, credentials: dict[str, str]) -> None:
+        """Replace whatever an earlier, unaccepted attempt left. Never called for an accepted order."""
         with self.tx() as db:
+            db.execute("DELETE FROM credentials WHERE order_id=?", (order_id,))
             for name, value in credentials.items():
                 register_secret(value)
-                db.execute("INSERT OR IGNORE INTO credentials VALUES (?,?,?)", (order_id, name, value))
+                db.execute("INSERT INTO credentials VALUES (?,?,?)", (order_id, name, value))
+
+    def delete(self, order_id: str) -> None:
+        with self.tx() as db:
+            db.execute("DELETE FROM credentials WHERE order_id=?", (order_id,))
+
+    def keep_only(self, order_ids: set[str]) -> None:
+        """Forget tokens of orders that were never accepted, such as after a crash between the two databases."""
+        for row in self.all("SELECT DISTINCT order_id FROM credentials"):
+            if row["order_id"] not in order_ids:
+                self.delete(row["order_id"])
 
     def get(self, order_id: str, name: str) -> str | None:
         row = self.one("SELECT value FROM credentials WHERE order_id=? AND name=?", order_id, name)
@@ -161,8 +195,27 @@ class Store(_Database):
         with self.tx() as db:
             db.execute("INSERT OR IGNORE INTO meta VALUES ('schema_version', ?)", (str(SCHEMA_VERSION),))
         found = self.one("SELECT value FROM meta WHERE key='schema_version'")["value"]
+        if found == "1":
+            self._add_run_to_deliveries()
+            found = str(SCHEMA_VERSION)
         if found != str(SCHEMA_VERSION):
             raise StoreError(f"database schema {found} is not supported (expected {SCHEMA_VERSION})")
+
+    # The run a product is working for is the run of its newest accepted order.
+    _RUN = "(SELECT run_id FROM orders WHERE product_id=? AND created_at<=? ORDER BY created_at DESC, rowid DESC LIMIT 1)"
+
+    def _add_run_to_deliveries(self) -> None:
+        with self.tx() as db:
+            db.execute("ALTER TABLE deliveries ADD COLUMN run_id TEXT")
+            for row in db.execute("SELECT product_id, request_id, received_at FROM deliveries").fetchall():
+                db.execute(f"UPDATE deliveries SET run_id={self._RUN} WHERE product_id=? AND request_id=?",
+                           (row["product_id"], row["received_at"], row["product_id"], row["request_id"]))
+            db.execute("UPDATE meta SET value='2' WHERE key='schema_version'")
+
+    @property
+    def changes(self) -> int:
+        """Grows whenever a row changes."""
+        return self._db.total_changes
 
     # --- front door authentication -------------------------------------------------
     def claim_webhook_id(self, webhook_id: str, timestamp: int) -> bool:
@@ -256,9 +309,9 @@ class Store(_Database):
         now = utc_now_iso()
         with self.tx() as db:
             created = db.execute(
-                """INSERT OR IGNORE INTO deliveries (product_id,request_id,kind,virtual_now,request_json,input_hash,
-                   state,received_at) VALUES (?,?,?,?,?,?,'processing',?)""",
-                (product_id, request_id, kind, virtual_now, canonical(request), digest(request), now)).rowcount == 1
+                f"""INSERT OR IGNORE INTO deliveries (product_id,request_id,run_id,kind,virtual_now,request_json,input_hash,
+                   state,received_at) VALUES (?,?,{self._RUN},?,?,?,?,'processing',?)""",
+                (product_id, request_id, product_id, now, kind, virtual_now, canonical(request), digest(request), now)).rowcount == 1
             if created:
                 db.execute("INSERT INTO pending_work VALUES ('delivery',?,'waiting',0,?,NULL,?,?)",
                            (canonical([product_id, request_id]), time.time() + retry_after_s, now, now))
@@ -293,8 +346,12 @@ class Store(_Database):
                        (now, canonical([product_id, request_id])))
             return self._first_answer(db, product_id, request_id, outcome)
 
-    def count_delivery_attempt(self, product_id: str, request_id: str) -> int:
+    def start_delivery_attempt(self, product_id: str, request_id: str, version: str) -> int:
+        """Count the attempt and note the version that is now handling an unanswered request."""
         with self.tx() as db:
+            db.execute("""UPDATE deliveries SET served_by_version=?
+                          WHERE product_id=? AND request_id=? AND response_json IS NULL""",
+                       (version, product_id, request_id))
             return db.execute("""UPDATE deliveries SET attempts=attempts+1 WHERE product_id=? AND request_id=?
                                  RETURNING attempts""", (product_id, request_id)).fetchone()["attempts"]
 

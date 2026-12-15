@@ -33,6 +33,7 @@ async def main(phase: str, base: str, state: Path) -> dict:
                 "health is 200": (await http.get(base + "/healthz")).status_code == 200,
                 "unsigned is 401": await post({}) == 401,
                 "stale is 401": await post(signed_headers(secret, PING, at=time.time() - 400)) == 401,
+                "foreign origin is 403": await post(signed | {"origin": "https://foreign.example"}) == 403,
                 "signed is 200": await post(signed) == 200,
                 "repeated webhook-id is 409": await post(signed) == 409,
                 "other paths are closed": (await http.get(base + "/data/state/harness.sqlite3")).status_code == 401,

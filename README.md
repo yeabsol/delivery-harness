@@ -28,7 +28,9 @@ docker run --rm --network none trp2-harness:test
 docker run --rm --network none trp2-harness:test python scripts/plant_bugs.py
 ```
 
-The last command plants bugs one at a time and checks that the tests notice.
+`python scripts/check_compose.py` checks that each container gets only its own credentials. `python -m harness.evidence /data`, inside the harness container, compares the exported records with the database.
+
+The `plant_bugs.py` command plants bugs one at a time and checks that the tests notice.
 
 Live checks need credentials in `.env` and say `BLOCKED` without them:
 
@@ -54,7 +56,8 @@ None is registered yet. Aider, Gemini and Groq are candidates until a live check
 | `src/harness/models.py` | Model providers, including the Sim Hours gateway settings |
 | `scripts/simhours_fake.py` | Local stand-in for Sim Hours; **not** the official contract check |
 | `planning/` | Agreed plan, progress, decisions, open questions, requirement and rubric maps |
-| `evidence/` | Recorded results |
+| `evidence/` | Recorded results of development checks |
+| `<work directory>/evidence/` | Ledger and deliveries of real runs, written by the harness itself, one folder per run |
 | `ledger/`, `conversations/`, `deliveries/` | Records of real runs; empty until a run happens |
 
 ## Credits

@@ -20,8 +20,8 @@ def test_records_match_the_database(tmp_path):
     store.claim_delivery(product_id=product, request_id="q", kind="k", virtual_now="v", request={}, retry_after_s=9)
     store.finish_delivery(product, "q", {"status": "handled", "served_by_version": "1"})
     assert export(store, tmp_path / "out") == {"ledger": 1, "deliveries": 1}
-    ledger = json.loads((tmp_path / "out/ledger" / f"{product}.jsonl").read_text())
-    delivery = json.loads((tmp_path / "out/deliveries" / f"{product}.jsonl").read_text())
+    ledger = json.loads((tmp_path / "out/ledger/r" / f"{product}.jsonl").read_text())
+    delivery = json.loads((tmp_path / "out/deliveries/r" / f"{product}.jsonl").read_text())
     assert (ledger["stage"], ledger["input_tokens"], ledger["outcome"]) == ("plan", 3, "ok")
     assert (delivery["request_id"], delivery["status"], delivery["served_by_version"]) == ("q", "handled", "1")
     assert delivery["received_at"] and delivery["answered_at"]

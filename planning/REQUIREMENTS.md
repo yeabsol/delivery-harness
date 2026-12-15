@@ -14,7 +14,7 @@ Status: **Foundation** means M1 built and tested a part of it. **Not started** m
 | R4 | Routed stages and a ledger of every stage run | B | M2, M5 | Foundation | Ledger table only. `tests/test_store.py` |
 | R5 | Checks by a separate examiner, hidden from builders, and a release gate | B | M2, M5 | Not started | - |
 | R6 | Deployment, health check, known live version | B | M2 | Foundation | Release states and one-live-version rule. `tests/test_store.py` |
-| R7 | Traffic channel: deadline, same answer to a repeat, version recorded | B | M1, M3 | Foundation | Tested with a stand-in app. `tests/test_front_door.py`, `tests/test_restart.py` |
+| R7 | Traffic channel: deadline, same answer to a repeat, version recorded | B | M1, M3 | Foundation | Tested with a stand-in app. `tests/test_front_door.py`, `tests/test_restart.py`. Version during a switch: `tests/test_corrections.py` |
 | R8 | Change while live, with no dropped delivery | B | M3 | Not started | - |
 | R9 | Test mode, budget, kill switch, approval limit, customer text as data | B | M2, M3 | Not started | Only the budget setting is read. |
 | R10 | Watching (optional) | B | M3 | Not started | - |
@@ -31,10 +31,11 @@ Status: **Foundation** means M1 built and tested a part of it. **Not started** m
 | C6 | The same `order_id` twice is one order | B | Foundation | `test_repeated_orders_are_one_order` |
 | C7 | The same `request_id` twice returns the first result and changes nothing | B | Foundation | `test_repeated_request_returns_the_first_result_and_version`, `test_simultaneous_repeats_run_the_app_once` |
 | C8 | Factory and app tokens are separate, sent as bearer tokens to the world | B, T | Foundation | `tests/test_world.py` |
-| C9 | Every changing call carries an `idempotency_key` | B | Foundation | `test_a_change_without_a_key_never_leaves_the_harness` |
+| C9 | Every changing call carries an `idempotency_key` | B | Foundation | `test_a_change_without_a_key_never_leaves_the_harness`, `test_an_unkeyed_action_that_reports_an_outage_is_not_repeated` |
 | C10 | Up to 60 questions per order | B | Not started | M2 |
 | C11 | `mark_build_complete` and `report_change_live` | B | Not started | M2, M3 |
 | C12 | Date rules use `virtual_now` | B | Foundation | `VirtualTime` type; `test_virtual_time_counts_calendar_days` |
+| C14 | Invalid `Origin` gets 403 | MCP specification | Foundation | `test_a_supplied_origin_must_be_allowed_and_a_missing_one_is_fine` |
 | C13 | Official contract check passes | B, T | Not started | Not released yet |
 
 ## Submissions
@@ -48,7 +49,7 @@ Status: **Foundation** means M1 built and tested a part of it. **Not started** m
 | S5 | Sandbox products pushed to `SIMHOURS_GIT_REMOTE`, files in `SIMHOURS_WORKDIR` | F | M6 | Foundation: work directory used; remote adapter tested locally |
 | S6 | Sandbox needs no other internet access | F | M6 | Not started |
 | S7 | `README.md`, `DESIGN.md` | F | M6, M9 | README started |
-| S8 | `ledger/`, `conversations/`, `deliveries/` | F | M2 to M9 | Folders and export exist; no records yet |
+| S8 | `ledger/`, `conversations/`, `deliveries/` | F | M2 to M9 | Automatic export per run exists; no Sim Hours records yet |
 | S9 | `RELEASES.md`, `RESULTS.md`, `CLAIMS.md` | F | M9 | Not started |
 | S10 | Product repositories and checks repository | F | M2 to M9 | Not started |
 | S11 | Links and final commit on the submission page | F | M9 | Not started |

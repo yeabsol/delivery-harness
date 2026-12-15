@@ -10,7 +10,7 @@ from __future__ import annotations
 import json
 import logging
 import re
-from collections.abc import Callable
+from collections.abc import Callable, Set
 
 from standardwebhooks.webhooks import Webhook, WebhookVerificationError
 
@@ -51,16 +51,24 @@ async def _reply(send, status: int, error: str) -> None:
 
 
 class SignatureMiddleware:
-    """Verify, then claim the webhook id, then pass the same bytes on."""
+    """Check the origin, verify, then claim the webhook id, then pass the same bytes on."""
 
-    def __init__(self, app, store: Store, secret: Callable[[], str | None]):
-        self.app, self.store, self.secret = app, store, secret
+    def __init__(self, app, store: Store, secret: Callable[[], str | None], allowed_origins: Set[str] = frozenset()):
+        self.app, self.store, self.secret, self.allowed_origins = app, store, secret, allowed_origins
 
     async def __call__(self, scope, receive, send):
         if scope["type"] == "lifespan" or (scope["type"] == "http" and scope["path"] in PUBLIC_PATHS):
             return await self.app(scope, receive, send)
         if scope["type"] != "http":
             return None
+
+        # The MCP transport rules: an Origin that is present and not allowed gets 403. Browsers send one,
+        # servers normally do not, so a request without it goes on to the signature check.
+        origins = [v.decode("latin-1").lower() for k, v in scope["headers"] if k.lower() == b"origin"]
+        if any(origin not in self.allowed_origins for origin in origins):
+            self.store.record_rejection("", "Origin not allowed")
+            log.warning("request refused: origin %r is not allowed", origins[0][:200])
+            return await _reply(send, 403, "origin not allowed")
 
         secret = self.secret()
         if not secret:

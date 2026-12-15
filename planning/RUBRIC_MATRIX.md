@@ -18,7 +18,7 @@ All 17 rows from the official pages. Every row is judged on later milestones, so
 | 12 | Code | Discovery and molds | Logged conversation, every default marked, every decision with a reason | `conversations/`, molds | - | Not started |
 | 13 | Code | Build and traceability | Every release commit matches a ledger entry, every figure adds up | Product repositories, `RELEASES.md`, `ledger/` | Commits refuse to be made without issue and run; ledger table | Not started |
 | 14 | Code | Checks and gate | Every rule checked, money checks repeated, planted-bug record | Checks repository, gate records | Owner-only state files | Not started |
-| 15 | Code | Deployment and traffic | Switch keeps serving; every delivery names its version | Code, `deliveries/` | Repeats, version recording, automatic export | Not started |
+| 15 | Code | Deployment and traffic | Switch keeps serving; every delivery names its version | Code, `deliveries/` | Repeats, version that really handled each request, automatic export per run | Not started |
 | 16 | Code | Routing and cost | Reason and measured effect for each routing change | `RESULTS.md`, `ledger/` | Ledger fields, distinct-model rule | Not started |
 | 17 | Code | Claims | Each claim cites a file, gaps disclosed, useful client note | `CLAIMS.md` | Known gaps kept in `PROGRESS.md` | Not started |
 

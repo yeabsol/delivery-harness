@@ -6,11 +6,22 @@ services:
     build: { context: ., target: runtime, platforms: [linux/amd64] }
     platform: linux/amd64
     restart: unless-stopped
-    env_file: [{ path: .env, required: false }]
+    # Each service lists what it needs. Passing .env whole would give every service every credential.
     environment:
       PORT: "8080"
       SIMHOURS_WORKDIR: /data
       HARNESS_REGISTRATION_SECRET_FILE: /run/harness/registration_secret
+      HARNESS_REPO_URL: ${HARNESS_REPO_URL:-}
+      HARNESS_LOG_LEVEL: ${HARNESS_LOG_LEVEL:-INFO}
+      HARNESS_DELIVER_DEADLINE_S: ${HARNESS_DELIVER_DEADLINE_S:-60}
+      HARNESS_ALLOWED_ORIGINS: ${HARNESS_ALLOWED_ORIGINS:-}
+      HARNESS_GITHUB_OWNER: ${HARNESS_GITHUB_OWNER:-}
+      HARNESS_GITHUB_TOKEN: ${HARNESS_GITHUB_TOKEN:-}
+      GEMINI_API_KEY: ${GEMINI_API_KEY:-}
+      GROQ_API_KEY: ${GROQ_API_KEY:-}
+      OPENROUTER_API_KEY: ${OPENROUTER_API_KEY:-}
+      HARNESS_BUILDER_MODEL: ${HARNESS_BUILDER_MODEL:-}
+      HARNESS_EXAMINER_MODEL: ${HARNESS_EXAMINER_MODEL:-}
     volumes:
       - harness-data:/data
       - ./secrets:/run/harness:ro
@@ -31,7 +42,8 @@ services:
     image: ngrok/ngrok:3
     profiles: [fixed]
     restart: unless-stopped
-    env_file: [{ path: .env, required: false }]
+    environment:
+      NGROK_AUTHTOKEN: ${NGROK_AUTHTOKEN:-}
     command: ["http", "--url=${NGROK_URL:-}", "http://harness:8080"]
     depends_on: [harness]
 

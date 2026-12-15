@@ -1,0 +1,48 @@
+{
+  "compose": "compose.yaml",
+  "services": {
+    "harness": {
+      "variables": [
+        "GEMINI_API_KEY",
+        "GROQ_API_KEY",
+        "HARNESS_ALLOWED_ORIGINS",
+        "HARNESS_BUILDER_MODEL",
+        "HARNESS_DELIVER_DEADLINE_S",
+        "HARNESS_EXAMINER_MODEL",
+        "HARNESS_GITHUB_OWNER",
+        "HARNESS_GITHUB_TOKEN",
+        "HARNESS_LOG_LEVEL",
+        "HARNESS_REGISTRATION_SECRET_FILE",
+        "HARNESS_REPO_URL",
+        "OPENROUTER_API_KEY",
+        "PORT",
+        "SIMHOURS_WORKDIR"
+      ],
+      "credentials": [
+        "GEMINI_API_KEY",
+        "GROQ_API_KEY",
+        "HARNESS_GITHUB_TOKEN",
+        "OPENROUTER_API_KEY"
+      ],
+      "unexpected": [],
+      "missing": []
+    },
+    "tunnel": {
+      "variables": [
+        "NGROK_AUTHTOKEN"
+      ],
+      "credentials": [
+        "NGROK_AUTHTOKEN"
+      ],
+      "unexpected": [],
+      "missing": []
+    },
+    "tunnel-quick": {
+      "variables": [],
+      "credentials": [],
+      "unexpected": [],
+      "missing": []
+    }
+  },
+  "result": "PASS"
+}

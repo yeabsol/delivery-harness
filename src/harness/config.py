@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import os
+import re
 from collections.abc import Mapping
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -12,6 +13,15 @@ from .redact import register_secret
 
 def _optional(env: Mapping[str, str], name: str) -> str | None:
     return env.get(name, "").strip() or None
+
+
+def _origins(text: str) -> frozenset[str]:
+    """Comma-separated web origins: scheme, host and port, without a path and without wildcards."""
+    found = frozenset(part.strip().lower().removesuffix("/") for part in text.split(",") if part.strip())
+    for origin in found:
+        if not re.fullmatch(r"https?://[a-z0-9.\-]+(:[0-9]{1,5})?", origin):
+            raise ValueError(f"HARNESS_ALLOWED_ORIGINS holds {origin!r}, which is not a web origin")
+    return found
 
 
 @dataclass(frozen=True)
@@ -25,6 +35,7 @@ class Settings:
     # The secret may come from a file, so it can be added after registration without a restart.
     registration_secret: str | None = field(default=None, repr=False)
     registration_secret_file: Path | None = None
+    allowed_origins: frozenset[str] = frozenset()  # empty: no browser page may call the front door
     git_remote: str | None = field(default=None, repr=False)
     github_owner: str | None = None
     github_token: str | None = field(default=None, repr=False)
@@ -52,6 +63,7 @@ class Settings:
             deliver_deadline_s=float(env.get("HARNESS_DELIVER_DEADLINE_S") or 60),
             registration_secret=_optional(env, "HARNESS_REGISTRATION_SECRET"),
             registration_secret_file=Path(secret_file) if secret_file else None,
+            allowed_origins=_origins(env.get("HARNESS_ALLOWED_ORIGINS") or ""),
             git_remote=_optional(env, "SIMHOURS_GIT_REMOTE"),
             github_owner=_optional(env, "HARNESS_GITHUB_OWNER"),
             github_token=_optional(env, "HARNESS_GITHUB_TOKEN"),

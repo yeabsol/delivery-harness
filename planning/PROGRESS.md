@@ -5,7 +5,8 @@ Evidence decides status. Times are real; UTC unless marked EAT.
 ## M1 Foundation: NOT COMPLETE
 
 Started 15 Dec 00:27 EAT. Local work finished 15 Dec about 01:40 EAT. Target 14:00 EAT.
-Three mandatory checks need the owner's accounts, and Codex has not reviewed the work yet.
+The first Codex review of `71d307d` found defects. The corrections the coordinator approved were made on 15 Dec, 07:41 to about 08:10 EAT: [M1_CORRECTIONS.md](M1_CORRECTIONS.md).
+Still open: the live checks that need the owner's accounts, and a review of the corrected version.
 
 | # | Acceptance criterion | Status | Evidence |
 |---|---|---|---|
@@ -26,9 +27,10 @@ Three mandatory checks need the owner's accounts, and Codex has not reviewed the
 | 15 | Coding harness runs unattended | PARTIAL | Aider 0.86.2 edited a file with no input, using an **imitated** model: `evidence/m1/aider_unattended_imitated_model.json` |
 | 16 | Fixed public address | BLOCKED | No ngrok token or address |
 | 17 | Public address reached from another machine | NOT TESTED | See known gap 3 |
-| 18 | Independent Codex review | NOT TESTED | - |
+| 18 | Serving version, token consistency, private storage, safe retries, Origin, separate service credentials, automatic evidence | PASS | [M1_CORRECTIONS.md](M1_CORRECTIONS.md), `evidence/m1-corrections/` |
+| 19 | Independent Codex review | PARTIAL | `71d307d` reviewed, with defects found. The corrected version is not reviewed. |
 
-Tests: 91 passed, 0 failed, 0 skipped, with the network off. Planted bugs: 22 of 22 caught (`evidence/m1/planted_bugs.jsonl`). These bugs were chosen by the same agent that wrote the tests, so treat the figure as a check of the tests, not as proof of quality.
+Tests: 109 passed, 0 failed, 0 skipped, with the network off (`evidence/m1-corrections/tests.txt`). Planted bugs: 35 of 35 caught (`evidence/m1-corrections/planted_bugs.jsonl`). For `71d307d` the figures were 91 and 22 of 22, and the review still found seven defects in its code and setup. These bugs were chosen by the same agent that wrote the tests, so treat the figure as a check of the tests, not as proof of quality.
 
 ### Problems found and fixed during M1
 

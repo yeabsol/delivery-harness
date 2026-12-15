@@ -103,7 +103,7 @@ Labels used below: **[Brief]** means an official document says it. **[Proposal]*
 
 Reported to the owner and coordinator when agreeing; neither changes the wording above.
 
-- **Amendment 5.** The old version answers every delivery during a change build. It may answer `deferred` when the change affects the decision, because tickets opened after the change must follow the new policy. How Sim Hours scores deferrals is unknown, so Halden run 1 tests it.
+- **Amendment 5.** The old version answers every delivery during a change build. It may answer `deferred` when the change affects the decision, because tickets opened after the change must follow the new policy. Deferral is decided for one request at a time, never for all of them, and graded runs are not used to try it out.
 - **Amendment 6.** Builder, generated apps and examiner each get separate restricted access. Whether the sandbox allows several Linux users is unknown, so isolation is proven locally first.
 
 ## 3. Questions that need an answer
@@ -242,7 +242,7 @@ The harness contains no client-specific rules or wording from M1 onwards. Client
 3. **Service failures.** Retries reuse the same idempotency key. Work outlasting the deadline goes to a saved queue.
 4. **Change while live.** Start v2, check health, switch new traffic, let v1 finish its open requests, then stop v1. Both versions share case state, so an approval requested by v1 can be completed by v2.
 5. **Old cases keep old rules.** Each case stores the policy version in force when it opened, unless the client says otherwise.
-6. **Requests arriving while a change builds.** The old version keeps serving. Where the change affects a decision, the candidate approach is to answer `deferred` and decide with v2, up to a limit. Its scoring effect is **[Unknown]**, so it is a setting tested in Halden run 1.
+6. **Requests arriving while a change builds.** The old version keeps serving. A single request may be answered `deferred` only when its own decision depends on the change or cannot be finished in time, and it is then completed. There is no blanket deferral. This behaviour is settled in local rehearsals, not tried out in a graded Halden run. How Sim Hours scores a deferral is **[Unknown]**.
 7. **Hidden checks.** Checks live in a private repository and a directory that neither the builder's nor the generated apps' Linux user can read. Failures return the rule and observed behaviour, never the check. Recorded read attempts by the builder and by a generated app prove the block. If the sandbox allows only one user, the builder gets file tools restricted to its workspace, and generated code runs only after the checks leave the container's readable disk.
 8. **Real clock for records.** Commits and ledger entries use real UTC time. Using virtual time could date Friday commits before Friday 06:00 UTC and trigger the rubric gate.
 
@@ -519,3 +519,4 @@ Agreement does not remove two risks: no Sim Hours run is possible until registra
 |---|---|
 | 15 Dec 2026 | File created from Claude Code's revised plan, final agreement v1.0 and timeline v0.3. M3 reordered to meet amendments 3 and 4. |
 | 15 Dec 2026 | M1 authorized. Python 3.12 replaces 3.13 because Aider needs it (decision D1). |
+| 15 Dec 2026 | Coordinator's correction 8: removed wording that suggested trying out deferral in graded Halden runs. Scope and milestones unchanged. |
