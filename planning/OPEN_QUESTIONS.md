@@ -9,8 +9,9 @@ Numbers Q1 to Q12 match section 3 of [PLAN.md](PLAN.md). Nothing here may be tre
 | Q11 | Answered 15 Dec: a retry keeps its `webhook-id`. | Returns the first result: [CONTRACT_V1_GAPS.md](CONTRACT_V1_GAPS.md) | - |
 | Q12 | Partly answered 15 Dec: the contract is published and Halden Trail is open. Still open: will Wednesday's deadline move? | Plans for Wednesday. | Now |
 | Q13 | Settled 15 Dec: every request is signed. Handshake calls may share an id or not; both work. | Applies the first-result rule to tool calls only. | - |
-| Q24 | **Which fields of a relay `call` item hold the tool name and its inputs?** What should a `probe` be answered with? | Refuses every call until a layout is proven: [RELAY.md](RELAY.md) | **Before Check contract and any run** |
-| Q25 | How long may the first build take in real time? | Nothing yet. M2 needs a build that fits. | Before the first run |
+| Q24 | **Which fields of a relay `call` item hold the tool name and its inputs?** What should a `probe` be answered with? | Refuses every call until a layout is proven: [RELAY.md](RELAY.md). The saved official pages do not show it: [INDEX.md](../references/INDEX.md). | **Before Check contract and any run** |
+| Q25 | How long may the first build take in real time? The help page "Play" says the run's Phase card shows the real deadline, if there is one. | Nothing yet. M2 needs a build that fits. | Read it when the first practice run opens |
+| Q26 | Does `halden-trail` started from the practice library leave the assignment's attempts untouched? The help pages suggest so. | Starts no Halden run | Before the first Halden run |
 | Q14 | Answered 15 Dec: the secret is shown once at registration, before the health check. | Reads the secret from a file at each request. | - |
 | Q15 | Answered 15 Dec: the contract is published. The world's exact tool schemas are read at run time. | Follows it: [CONTRACT_V1_GAPS.md](CONTRACT_V1_GAPS.md) | - |
 | Q16 | What should `deliver` answer for a product with no live release? | `rejected`, with `served_by_version` empty. | Before the contract check |

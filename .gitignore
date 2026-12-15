@@ -5,6 +5,9 @@
 secrets/
 *.pem
 *.key
+# saved official pages: private, only the index is shared
+references/*
+!references/INDEX.md
 # runtime state
 data/
 *.sqlite3
