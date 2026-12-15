@@ -1,0 +1,9 @@
+{"bug": "relay messages are acknowledged before they are kept", "file": "relay.py", "caught": true, "by": "tests/test_relay.py::test_a_message_is_on_disk_before_it_is_acknowledged"}
+{"bug": "the deadline in the message is ignored", "file": "relay.py", "caught": true, "by": "tests/test_relay.py::test_the_deadline_counts_from_the_sending_time[2.5-2.5]"}
+{"bug": "a late delivery gets the full time again", "file": "service.py", "caught": true, "by": "tests/test_relay.py::test_the_deadline_counts_from_the_sending_time[4.5-0.5]"}
+{"bug": "a clock that runs ahead gives extra time", "file": "relay.py", "caught": true, "by": "tests/test_relay.py::test_a_clock_that_runs_ahead_gives_no_extra_time"}
+{"bug": "a call is read from other field names", "file": "relay.py", "caught": true, "by": "tests/test_relay.py::test_nothing_else_starts_a_tool[content10]"}
+{"bug": "a probe is answered with describe", "file": "relay.py", "caught": false, "by": null}
+{"bug": "fields are found wherever they are", "file": "relay.py", "caught": true, "by": "tests/test_relay.py::test_unrelated_fields_do_not_hide_a_call"}
+{"bug": "relay webhooks are called handled", "file": "relay.py", "caught": true, "by": "tests/test_relay.py::test_a_webhook_is_kept_and_not_called_handled"}
+{"planted": 8, "caught": 7}

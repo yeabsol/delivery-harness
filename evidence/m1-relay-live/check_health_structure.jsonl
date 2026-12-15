@@ -1,0 +1,3 @@
+{"watching": true, "messages before": 0}
+{"received_at": "2026-12-15T19:51:17.669Z", "item": {"message_id": "str", "run_id": "NoneType", "kind": "str: health", "sent_at": "str", "deadline": "str: 2026-12-15T19:51:22.552000+00:00", "deadline_ms": "int", "delivery": "int", "tool": "str: describe", "args": {}}}
+{"kind": "health", "structure captured": true, "settled_as": "accepted", "received_at": "2026-12-15T19:51:17.669Z", "settled_at": "2026-12-15T19:51:18.475Z", "reply": {"output": {"contract_version": "str", "name": "str", "version": "str", "repo_url": "str", "harnesses": [], "models": []}}}

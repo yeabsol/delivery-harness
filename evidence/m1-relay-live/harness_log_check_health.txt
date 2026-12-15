@@ -1,0 +1,5 @@
+2026-12-15 19:40:05,768 INFO harness.relay relay connected
+2026-12-15 19:45:47,563 WARNING harness.relay relay connection lost (TimeoutError); trying again in 1.1 s
+2026-12-15 19:45:55,486 INFO harness.relay relay connected
+2026-12-15 19:51:17,712 INFO harness.relay relay health received 0.0 s after it was sent; fields: {message_id: str, run_id: NoneType, kind: str, sent_at: str, deadline: str, deadline_ms: int, delivery: int, tool: str, args: {}}
+2026-12-15 19:51:18,481 INFO harness.relay relay health msg_0mMdufqGlRFF6ErtQdzYnfWy: reply accepted 0.8 s after it was sent

@@ -1,0 +1,13 @@
+{
+  "result": "PASS",
+  "reported_by": "owner, from the Sim Hours page",
+  "endpoint": "yeabsol-factory-relay",
+  "contract": "factory@1.0.0",
+  "transport": "relay",
+  "time": "2026-12-15T22:51:18+03:00",
+  "response_ms": 832,
+  "limit_ms": 5000,
+  "halden_attempts_remaining": "3/3",
+  "code_running": "src/ as in ea1296b",
+  "harness_side": ["check_health_structure.jsonl", "harness_log_check_health.txt"]
+}

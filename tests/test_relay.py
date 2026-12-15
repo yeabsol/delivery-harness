@@ -23,7 +23,7 @@ from mcp.server.lowlevel import Server
 from support import RecordingApp, free_port, make_live, make_secret, new_delivery, new_order, signed_headers, wait_http
 
 from harness.config import Settings
-from harness.relay import VERIFIED_ENVELOPES, CallEnvelope, RelayInbox, read_call, shape
+from harness.relay import RelayInbox, read_call, shape
 from harness.server import Harness
 from harness.store import Store
 from harness.world import WorldClient
@@ -32,23 +32,23 @@ sys.path.insert(0, str(Path(__file__).parent.parent / "scripts"))
 KEY = "swrelay.v1.synthetic-relay-key-0001"
 
 
-def layout_a(tool, arguments):
-    return {"tool": tool, "input": arguments}
+def call(tool, arguments):
+    """The published fields of a call."""
+    return {"tool": tool, "args": arguments}
 
 
-def layout_b(tool, arguments):
-    return {"body": {"method": "tools/call", "params": {"name": tool, "arguments": arguments}}}
+LIMITS = {"describe": 5, "submit_order": 10, "order_status": 5}
 
 
-SYNTHETIC = (CallEnvelope(("tool",), ("input",), "invented for tests"),
-             CallEnvelope(("body", "params", "name"), ("body", "params", "arguments"), "invented for tests"))
+def when(seconds):
+    return datetime.fromtimestamp(seconds, timezone.utc).isoformat()
 
 
 class FakeRelay:
     """Offers a message again when it is not acknowledged, like the real one, but sooner."""
 
     def __init__(self, reoffer_s=0.5, latency_s=0.0):
-        self.latency_s = latency_s
+        self.latency_s, self.deliver_limit_s = latency_s, 60
         self.reoffer_s, self.queue, self.acked, self.replies, self.keys = reoffer_s, {}, set(), [], []
         self.lose_replies = self.refuse_replies = self.lose_acks = self.down = 0
         self.settled, self.before_ack, self.polls, self.headers = {}, None, 0, []
@@ -59,8 +59,14 @@ class FakeRelay:
         return f"http://127.0.0.1:{self.port}/api/mcp/relay"
 
     def offer(self, message_id, kind="call", age_s=0.0, **fields):
-        self.queue[message_id] = [0.0, {"message_id": message_id, "kind": kind,
-                                       "sent_wall_ms": int((time.time() - age_s) * 1000)} | fields]
+        """The same fields as in the real health check. `deadline_ms` and `delivery` are not described, so nothing reads them."""
+        if kind == "health":
+            fields = call("describe", {}) | fields
+        tool = fields.get("tool")
+        limit = LIMITS.get(tool, 5) if isinstance(tool, str) and tool != "deliver" else self.deliver_limit_s
+        sent = time.time() - age_s
+        self.queue[message_id] = [0.0, {"message_id": message_id, "run_id": None, "kind": kind, "sent_at": when(sent),
+                                       "deadline": when(sent + limit), "deadline_ms": 1, "delivery": 1} | fields]
 
     async def answer(self, message_id, seconds=10):
         for _ in range(int(seconds * 50)):
@@ -140,11 +146,11 @@ class FakeRelay:
 
 
 @contextlib.asynccontextmanager
-async def harness_on(relay, workdir, *, secret=None, deadline=60.0, key=KEY, key_file=None, envelopes=SYNTHETIC, **options):
+async def harness_on(relay, workdir, *, secret=None, deadline=60.0, key=KEY, key_file=None, **options):
     secret = secret or make_secret()
     harness = Harness(Settings(port=free_port(), workdir=Path(workdir), registration_secret=secret, deliver_deadline_s=deadline,
                                relay_url=relay.url, relay_key=key, relay_key_file=key_file), **options)
-    harness.relay.base_pause_s, harness.relay.envelopes = 0.05, envelopes
+    harness.relay.base_pause_s, relay.deliver_limit_s = 0.05, deadline
     task = asyncio.create_task(harness.serve())
     try:
         await wait_http(f"http://127.0.0.1:{harness.settings.port}/healthz")
@@ -156,7 +162,7 @@ async def harness_on(relay, workdir, *, secret=None, deadline=60.0, key=KEY, key
 
 async def live_product(relay, harness):
     order = new_order()
-    relay.offer(f"m-{order['order_id']}", **layout_a("submit_order", order))
+    relay.offer(f"m-{order['order_id']}", **call("submit_order", order))
     product = (await relay.answer(f"m-{order['order_id']}"))["output"]["product_id"]
     make_live(harness.store, order["order_id"], "1.0.0")
     return product
@@ -171,13 +177,12 @@ async def until(check, seconds=10):
 
 
 # --- Health and the four tools ------------------------------------------------------------------------------
-@pytest.mark.parametrize("kind", ["health", "probe"])
-def test_health_is_answered_with_describe(tmp_path, kind):
+def test_health_is_answered_with_describe(tmp_path):
     async def go():
         relay = FakeRelay()
         async with relay.running(), harness_on(relay, tmp_path):
             started = time.monotonic()
-            relay.offer("m1", kind=kind)
+            relay.offer("m1", kind="health")
             return relay, await relay.answer("m1"), time.monotonic() - started
     relay, answer, took = asyncio.run(go())
     assert answer["output"]["contract_version"] == "1" and answer["output"]["name"] and took < 5
@@ -185,21 +190,20 @@ def test_health_is_answered_with_describe(tmp_path, kind):
     assert all(h["authorization"] == f"Bearer {KEY}" and "webhook-signature" not in h for h in relay.headers)
 
 
-@pytest.mark.parametrize("layout", [layout_a, layout_b])
-def test_the_four_tools_work_over_the_relay(tmp_path, layout):
+def test_the_four_tools_work_over_the_relay(tmp_path):
     app = RecordingApp()
 
     async def go():
         relay = FakeRelay()
         async with relay.running(), harness_on(relay, tmp_path, dispatcher=app) as harness:
             order = new_order()
-            relay.offer("describe", **layout("describe", {}))
-            relay.offer("order", **layout("submit_order", order))
+            relay.offer("describe", **call("describe", {}))
+            relay.offer("order", **call("submit_order", order))
             accepted = (await relay.answer("order"))["output"]
             make_live(harness.store, order["order_id"], "1.0.0")
-            relay.offer("status", **layout("order_status", {"order_id": order["order_id"]}))
+            relay.offer("status", **call("order_status", {"order_id": order["order_id"]}))
             request = new_delivery(accepted["product_id"], kind="ticket.created", payload={"ticket_id": "T1", "order_id": "O1"})
-            relay.offer("deliver", **layout("deliver", request))
+            relay.offer("deliver", **call("deliver", request))
             return (request, accepted, (await relay.answer("describe"))["output"],
                     (await relay.answer("status"))["output"], (await relay.answer("deliver"))["output"])
     request, accepted, described, status, delivered = asyncio.run(go())
@@ -214,50 +218,48 @@ def test_a_call_that_cannot_be_answered_gets_a_code(tmp_path, caplog):
     async def go():
         relay = FakeRelay()
         async with relay.running(), harness_on(relay, tmp_path):
-            relay.offer("unknown-order", **layout_a("order_status", {"order_id": "nope"}))
+            relay.offer("unknown-order", **call("order_status", {"order_id": "nope"}))
             relay.offer("no-tool", surprise={"hidden": "customer words"})
             relay.offer("new-kind", kind="something")
-            return [await relay.answer(m) for m in ("unknown-order", "no-tool", "new-kind")]
+            relay.offer("probe", kind="probe", request={"hidden": "customer words"})  # must be {status, body}, never describe
+            return [await relay.answer(m) for m in ("unknown-order", "no-tool", "new-kind", "probe")]
     codes = [a["error"]["code"] for a in asyncio.run(go())]
-    assert codes == ["invalid_call", "unrecognized_call", "unknown_kind"]
+    assert codes == ["invalid_call", "unrecognized_call", "unknown_kind", "probe_not_supported"]
     assert "surprise: {hidden: str}" in caplog.text and "customer words" not in caplog.text
 
 
 # --- Reading the call ----------------------------------------------------------------------------------------
-def test_no_layout_is_verified_yet_so_every_call_is_refused(tmp_path):
-    """To be changed only together with a published schema or a recorded real message."""
-    assert VERIFIED_ENVELOPES == ()
+def test_the_recorded_health_check_has_the_fields_we_send_in_tests():
+    """Compares this file's relay with the real message of 15 December, so the tests cannot drift from it."""
+    assert set(RECORDED) == set(item_of("health")) and set(RECORDED) == set(item_of("call", **call("describe", {})))
 
-    async def go():
-        relay = FakeRelay()
-        async with relay.running(), harness_on(relay, tmp_path, envelopes=VERIFIED_ENVELOPES) as harness:
-            relay.offer("a", **layout_a("submit_order", new_order()))
-            relay.offer("b", **layout_b("submit_order", new_order()))
-            relay.offer("h", kind="health")
-            answers = [await relay.answer(m) for m in ("a", "b", "h")]
-            return answers, harness.store.all("SELECT * FROM orders")
-    (a, b, health), orders = asyncio.run(go())
-    assert a == b == {"error": {"code": "unrecognized_call"}} and orders == []
-    assert health["output"]["contract_version"] == "1"
+
+def item_of(kind, **fields):
+    relay = FakeRelay()
+    relay.offer("m", kind=kind, **fields)
+    return relay.queue["m"][1]
+
+
+RECORDED = {"message_id": "str", "run_id": "NoneType", "kind": "str: health", "sent_at": "str",
+            "deadline": "str: 2026-12-15T19:51:22.552000+00:00", "deadline_ms": "int", "delivery": "int",
+            "tool": "str: describe", "args": {}}
 
 
 def test_unrelated_fields_do_not_hide_a_call():
     """Codex, failure 1a on a2b0d55: a diagnostic field that names a tool made a good call unreadable."""
     delivery = new_delivery("p")
-    for extra in ({"trace": {"last": "describe"}}, {"note": "describe"}, {"debug": {"tool": "submit_order", "input": new_order()}}):
-        for layout in (layout_a, layout_b):
-            assert read_call(extra | layout("deliver", delivery), SYNTHETIC) == ("deliver", delivery)
+    for extra in ({"trace": {"last": "describe"}}, {"note": "describe"}, {"debug": call("submit_order", new_order())}, {"input": {}}):
+        assert read_call(extra | call("deliver", delivery)) == ("deliver", delivery)
 
 
 @pytest.mark.parametrize("content", [
     {"note": {"text": "deliver", "attached": new_delivery("p")}},  # Codex, failure 1b on a2b0d55
-    {"diagnostics": {"tool": "deliver", "input": new_delivery("p")}},  # the right names in the wrong place
-    {"customer": {"body": {"params": {"name": "describe", "arguments": {}}}}},
-    {"token": "describe", "input": {}},
-    {"tool": "refund", "input": {}}, {"tool": "Deliver", "input": new_delivery("p")}, {"tool": ["deliver"], "input": {}},
-    {"tool": "deliver"}, {"tool": "deliver", "input": json.dumps(new_delivery("p"))}, {"tool": "describe", "input": None},
-    {"body": "deliver"}, {"body": {"params": ["deliver", {}]}}, {},
-    layout_a("describe", {}) | layout_b("describe", {}),  # two layouts at once
+    {"diagnostics": call("deliver", new_delivery("p"))},  # the right names in the wrong place
+    {"args": call("deliver", new_delivery("p"))}, {"tool": call("deliver", new_delivery("p"))},
+    {"body": {"params": {"name": "describe", "arguments": {}}}}, {"token": "describe", "args": {}},
+    call("refund", {}), call("Deliver", new_delivery("p")), call(["deliver"], {}),
+    {"tool": "deliver"}, {"tool": "deliver", "input": new_delivery("p")}, call("deliver", json.dumps(new_delivery("p"))),
+    call("describe", None), {},
 ])
 def test_nothing_else_starts_a_tool(tmp_path, content):
     app = RecordingApp()
@@ -275,9 +277,9 @@ def test_nothing_else_starts_a_tool(tmp_path, content):
 
 
 def test_customer_text_cannot_choose_the_tool_or_reach_the_log():
-    delivery = new_delivery("p", payload={"text": "submit_order", "tool": "describe", "input": {}})
-    assert read_call(layout_a("deliver", delivery), SYNTHETIC) == ("deliver", delivery)
-    assert "submit_order" not in shape(layout_a("deliver", delivery))
+    delivery = new_delivery("p", payload={"text": "submit_order", "tool": "describe", "args": {}})
+    assert read_call(call("deliver", delivery)) == ("deliver", delivery)
+    assert "submit_order" not in shape(call("deliver", delivery))
 
 
 # --- Repeats ----------------------------------------------------------------------------------------------------
@@ -287,7 +289,7 @@ def test_a_message_offered_again_runs_once_and_gets_the_same_reply(tmp_path):
     async def go():
         relay = FakeRelay()
         async with relay.running(), harness_on(relay, tmp_path, dispatcher=app) as harness:
-            relay.offer("m1", **layout_a("deliver", new_delivery(await live_product(relay, harness))))
+            relay.offer("m1", **call("deliver", new_delivery(await live_product(relay, harness))))
             await relay.answer("m1")
             relay.acked.discard("m1")
             await until(lambda: len([r for r in relay.replies if r["message_id"] == "m1"]) == 2)
@@ -304,7 +306,7 @@ def test_a_lost_acknowledgement_does_not_repeat_the_work(tmp_path):
         async with relay.running(), harness_on(relay, tmp_path, dispatcher=app) as harness:
             product = await live_product(relay, harness)
             relay.lose_acks = 5
-            relay.offer("m1", **layout_a("deliver", new_delivery(product)))
+            relay.offer("m1", **call("deliver", new_delivery(product)))
             return await relay.answer("m1"), relay.acked
     answer, acked = asyncio.run(go())
     assert answer["output"]["status"] == "handled" and len(app.seen) == 1 and "m1" in acked
@@ -319,8 +321,8 @@ def test_the_same_business_request_runs_once_across_messages_and_transports(tmp_
             import httpx2
             request, order = new_delivery(await live_product(relay, harness)), new_order()
             for i in range(3):
-                relay.offer(f"d{i}", **layout_a("deliver", request))
-                relay.offer(f"o{i}", **layout_a("submit_order", order))
+                relay.offer(f"d{i}", **call("deliver", request))
+                relay.offer(f"o{i}", **call("submit_order", order))
             answers = [(await relay.answer(f"d{i}"))["output"] for i in range(3)]
             orders = [(await relay.answer(f"o{i}"))["output"] for i in range(3)]
             body = json.dumps({"jsonrpc": "2.0", "id": 1, "method": "tools/call",
@@ -346,7 +348,7 @@ def test_a_lost_reply_is_sent_again_without_repeating_the_work(tmp_path, monkeyp
         async with relay.running(), harness_on(relay, tmp_path, dispatcher=app) as harness:
             product = await live_product(relay, harness)
             relay.lose_replies, relay.refuse_replies = 1, 1
-            relay.offer("m1", **layout_a("deliver", new_delivery(product)))
+            relay.offer("m1", **call("deliver", new_delivery(product)))
             await until(lambda: harness.inbox.message("m1") and harness.inbox.message("m1")["settled_as"])
             return [r for r in relay.replies if r["message_id"] == "m1"], harness.inbox.message("m1")
     replies, row = asyncio.run(go())
@@ -366,7 +368,7 @@ def test_a_message_is_on_disk_before_it_is_acknowledged(tmp_path):
             reader.close()
         relay.before_ack = look
         async with relay.running(), harness_on(relay, tmp_path):
-            relay.offer("m1", **layout_a("submit_order", new_order()))
+            relay.offer("m1", **call("submit_order", new_order()))
             await relay.answer("m1")
     asyncio.run(go())
     assert seen and all(seen)
@@ -381,7 +383,7 @@ def test_a_crash_after_the_acknowledgement_loses_nothing(tmp_path):
         async with relay.running():
             async with harness_on(relay, tmp_path, dispatcher=stuck) as harness:
                 product = await live_product(relay, harness)
-                relay.offer("m1", **layout_a("deliver", new_delivery(product)))
+                relay.offer("m1", **call("deliver", new_delivery(product)))
                 await until(lambda: stuck.seen and "m1" in relay.acked)
             assert "m1" not in relay.settled
             async with harness_on(relay, tmp_path, dispatcher=healthy):
@@ -400,11 +402,7 @@ def test_a_process_killed_at_the_acknowledgement_answers_after_its_restart(tmp_p
                "SIMHOURS_WORKDIR": str(tmp_path), "HARNESS_RELAY_URL": relay.url, "SIMHOURS_RELAY_KEY": KEY}
 
         def start():
-            # The real program, told that the invented layout is a verified one
-            code = ("import runpy; from harness import relay; "
-                    "relay.VERIFIED_ENVELOPES = (relay.CallEnvelope(('tool',), ('input',), 'invented for tests'),); "
-                    "runpy.run_module('harness', run_name='__main__')")
-            return subprocess.Popen([sys.executable, "-c", code], env=env, stderr=subprocess.PIPE, text=True)
+            return subprocess.Popen([sys.executable, "-m", "harness"], env=env, stderr=subprocess.PIPE, text=True)
 
         def kill(message_id):
             if not killed:
@@ -414,7 +412,7 @@ def test_a_process_killed_at_the_acknowledgement_answers_after_its_restart(tmp_p
         relay.before_ack = kill  # the relay takes the acknowledgement, but the harness is gone
         async with relay.running():
             process = start()
-            relay.offer("m1", **layout_a("submit_order", order))
+            relay.offer("m1", **call("submit_order", order))
             await until(lambda: killed)
             logs = [process.communicate()[1]]
             unanswered = "m1" not in relay.settled and "m1" in relay.acked
@@ -437,7 +435,7 @@ def test_a_reply_that_was_stored_is_sent_after_a_restart(tmp_path):
     async def go():
         relay = FakeRelay()
         inbox = RelayInbox(tmp_path / "state" / "relay_inbox.sqlite3")
-        inbox.keep("m1", "call", {"message_id": "m1", "kind": "call", **layout_a("deliver", new_delivery("p"))})
+        inbox.keep("m1", "call", {"message_id": "m1", "kind": "call", **call("deliver", new_delivery("p"))})
         inbox.keep_reply("m1", {"output": {"request_id": "r", "status": "handled", "summary": "from before"}})
         inbox.close()
         relay.offer("m1")
@@ -461,7 +459,7 @@ def test_an_unexpected_error_is_tried_again(tmp_path):
                     raise OSError("synthetic disk problem")
                 return real(order)
             harness.service.submit_order = unlucky
-            relay.offer("m1", **layout_a("submit_order", new_order()))
+            relay.offer("m1", **call("submit_order", new_order()))
             return await relay.answer("m1"), len(calls)
     answer, calls = asyncio.run(go())
     assert answer["output"]["accepted"] is True and calls == 2
@@ -488,7 +486,7 @@ def test_a_slow_delivery_does_not_hold_up_other_messages(tmp_path):
     async def go():
         relay = FakeRelay()
         async with relay.running(), harness_on(relay, tmp_path, dispatcher=app) as harness:
-            relay.offer("slow", **layout_a("deliver", new_delivery(await live_product(relay, harness))))
+            relay.offer("slow", **call("deliver", new_delivery(await live_product(relay, harness))))
             await until(lambda: app.seen)
             relay.offer("m1", kind="health")
             await relay.answer("m1", seconds=2)
@@ -507,11 +505,11 @@ def test_the_deadline_counts_from_the_sending_time(tmp_path, age, longest):
             product, request = await live_product(relay, harness), new_delivery("later")
             request["product_id"] = product
             started = time.monotonic()
-            relay.offer("m1", age_s=age, **layout_a("deliver", request))
+            relay.offer("m1", age_s=age, **call("deliver", request))
             first, took = await relay.answer("m1"), time.monotonic() - started
             if age > 4:  # the work goes on, and a retry gets the first answer
                 await until(lambda: harness.store.delivery(product, request["request_id"])["state"] == "done")
-            relay.offer("m2", **layout_a("deliver", request))
+            relay.offer("m2", **call("deliver", request))
             return first, took, await relay.answer("m2"), harness.store.delivery(product, request["request_id"])
     first, took, retry, row = asyncio.run(go())
     assert first["output"]["status"] == "deferred" and first["output"]["served_by_version"] == "1.0.0"
@@ -521,7 +519,7 @@ def test_the_deadline_counts_from_the_sending_time(tmp_path, age, longest):
         assert json.loads(row["outcome_json"])["status"] == "handled"
 
 
-@pytest.mark.parametrize("kind,age,limit", [("call", 59.15, 60), ("health", 4.6, 5), ("probe", 4.6, 5)])
+@pytest.mark.parametrize("kind,age,limit", [("call", 59.15, 60), ("health", 4.6, 5)])
 def test_a_reply_at_the_last_moment_is_still_in_time(tmp_path, kind, age, limit):
     """Codex, failure 2 on a2b0d55: replies after 61.22 s of 60 and 5.49 s of 5. Every call to the relay takes 0.25 s."""
     app = RecordingApp(delay=2)
@@ -532,7 +530,7 @@ def test_a_reply_at_the_last_moment_is_still_in_time(tmp_path, kind, age, limit)
             product = await live_product(relay, harness)
             relay.latency_s = 0.25
             sent = time.time() - age
-            relay.offer("m1", kind=kind, age_s=age, **(layout_a("deliver", new_delivery(product)) if kind == "call" else {}))
+            relay.offer("m1", kind=kind, age_s=age, **(call("deliver", new_delivery(product)) if kind == "call" else {}))
             answer = await relay.answer("m1")
             took = time.time() - sent
             await until(lambda: "m1" in relay.acked)  # sent first, but not waited for
@@ -573,17 +571,18 @@ def test_a_silent_relay_call_leaves_time_for_a_second_try(tmp_path):
 
 
 def test_a_clock_that_runs_ahead_gives_no_extra_time(tmp_path):
-    """A sending time in our future is replaced by the time of receipt, so the deadline starts running at once."""
+    """The message arrived 3 s ago and has 5 s. Without a usable deadline, the time counts from its arrival."""
     async def go():
         relay = FakeRelay()
         async with relay.running(), harness_on(relay, tmp_path) as harness:
             received = time.time() - 3
-            text = datetime.fromtimestamp(received, timezone.utc).isoformat()
-            ahead = harness.relay._deadline({"sent_wall_ms": (received + 30) * 1000}, text, ("describe", {}))
-            behind = harness.relay._deadline({"sent_wall_ms": (received - 1) * 1000}, text, ("describe", {}))
-            return ahead.left(), behind.left()
-    ahead, behind = asyncio.run(go())
-    assert 1 < ahead <= 2.01 and 0 < behind <= 1.01
+            def left(**item):
+                return harness.relay._deadline({"message_id": "m"} | item, when(received), ("describe", {})).left()
+            # sent 1 s before it arrived; sent in our future; and the cases without a usable deadline
+            return [left(deadline=when(received + 4)), left(deadline=when(received + 35)), left(), left(deadline=7),
+                    left(deadline="soon"), left(deadline="2026-12-15T19:51:22")]
+    stated, *others = asyncio.run(go())
+    assert 0 < stated <= 1.01 and all(1 < left <= 2.01 for left in others)
 
 
 def test_the_confirmed_world_address_is_accepted_and_its_tokens_outlive_the_inbox(tmp_path):
@@ -592,7 +591,7 @@ def test_the_confirmed_world_address_is_accepted_and_its_tokens_outlive_the_inbo
         relay, order = FakeRelay(), new_order()
         order["world"]["mcp_url"] = "https://simhours.10academy.org/api/mcp"
         async with relay.running(), harness_on(relay, tmp_path) as harness:
-            relay.offer("m1", **layout_a("submit_order", order))
+            relay.offer("m1", **call("submit_order", order))
             await relay.answer("m1")
             await until(lambda: harness.inbox.message("m1")["settled_as"])
             clients = [WorldClient.for_order(harness.store, harness.credentials, order["order_id"], role)
@@ -613,7 +612,7 @@ def test_output_has_no_nul_bytes(tmp_path):
     async def go():
         relay = FakeRelay()
         async with relay.running(), harness_on(relay, tmp_path, dispatcher=Odd()) as harness:
-            relay.offer("m1", **layout_a("deliver", new_delivery(await live_product(relay, harness))))
+            relay.offer("m1", **call("deliver", new_delivery(await live_product(relay, harness))))
             return await relay.answer("m1")
     assert asyncio.run(go())["output"]["summary"] == "ab"
 
@@ -639,7 +638,7 @@ def test_run_tokens_and_the_key_stay_out_of_records_and_logs(tmp_path, caplog):
     async def go():
         relay = FakeRelay()
         async with relay.running(), harness_on(relay, tmp_path) as harness:
-            relay.offer("m1", **layout_b("submit_order", new_order()))
+            relay.offer("m1", **call("submit_order", new_order()))
             await relay.answer("m1")
             await until(lambda: harness.inbox.message("m1")["settled_as"])
             inbox = tmp_path / "state" / "relay_inbox.sqlite3"

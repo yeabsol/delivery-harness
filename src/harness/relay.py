@@ -1,14 +1,15 @@
 """Relay transport: the harness connects out to Sim Hours and collects its messages.
 
-Factory contract v1 publishes the loop (next, ack, handle, reply), the item fields `message_id`,
-`kind` and `sent_wall_ms`, and what each tool takes and returns. It does not publish which fields
-of a `call` hold the tool and its inputs; see VERIFIED_ENVELOPES.
+The relay's own `tools/list` gives the fields of an item: `message_id`, `run_id`, `kind`, `deadline`;
+`tool` and `args` for a call or a health check; `type`, `webhook_id` and `body` for a webhook; `request`
+for a probe. A real health check, recorded on 15 December 2026, has the same fields
+(evidence/m1-relay-live).
 
 A message is written to disk before it is acknowledged, because Sim Hours does not offer it again
 after that. It stays there until Sim Hours has settled the reply, so a crash at any point leaves
 either an unacknowledged message or a stored one.
 
-Deadlines run from `sent_wall_ms`. Every wait before the reply is cut to what is left. When nothing is left,
+`deadline` is the moment a reply is due. Every wait before the reply is cut to what is left. When nothing is left,
 the stored work and the reply still go on, but nobody is kept waiting for them.
 """
 
@@ -19,7 +20,7 @@ import json
 import logging
 import random
 import time
-from collections.abc import Callable, Iterable
+from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import datetime
 from pathlib import Path
@@ -44,20 +45,6 @@ MAX_REFUSALS = 5
 REPLY_RESERVE_S = 1.5  # kept free for sending the reply
 LIMITS_S = {"describe": 5.0, "submit_order": 10.0, "order_status": 5.0}  # published; `deliver` depends on the product
 SETTLED = frozenset({"accepted", "duplicate", "expired", "unknown"})
-
-
-@dataclass(frozen=True)
-class CallEnvelope:
-    """Exactly where one known layout of a `call` item holds the tool name and its inputs."""
-
-    tool: tuple[str, ...]
-    arguments: tuple[str, ...]
-    source: str  # the published schema or recorded message that proves it
-
-
-# Empty on purpose. Factory contract v1 does not publish the fields of a `call`, and no real one has been seen.
-# Until a layout is proven, every call is refused. Add one only together with its source.
-VERIFIED_ENVELOPES: tuple[CallEnvelope, ...] = ()
 
 
 class RelayRefused(Exception):
@@ -103,16 +90,16 @@ class RelayInbox(_Database):
 
 @dataclass(frozen=True)
 class Deadline:
-    """The moment a reply is due, in wall-clock time because Sim Hours states when it sent the message."""
+    """The moment a reply is due, in wall-clock time because Sim Hours states it that way."""
 
-    sent_s: float
-    limit_s: float
-
-    def spent(self) -> float:
-        return max(0.0, time.time() - self.sent_s)
+    due_s: float
+    limit_s: float  # the whole time the contract gives for this tool
 
     def left(self) -> float:
-        return self.limit_s - self.spent()
+        return self.due_s - time.time()
+
+    def spent(self) -> float:
+        return max(0.0, self.limit_s - self.left())
 
     def share(self, normal_s: float, part: float) -> float:
         """A part of the time left. Once the deadline has passed, only the durable work goes on, at normal pace."""
@@ -124,7 +111,6 @@ class Relay:
     def __init__(self, url: str, key: Callable[[], str | None], service: FrontDoorService, inbox: RelayInbox,
                  base_pause_s: float = 1.0):
         self.url, self._key, self.service, self.inbox, self.base_pause_s = url, key, service, inbox, base_pause_s
-        self.envelopes = VERIFIED_ENVELOPES
         self._client: Client | None = None
         self._tasks: dict[tuple[str, str], asyncio.Task] = {}
 
@@ -193,7 +179,7 @@ class Relay:
         busy = ("handle", message_id) in self._tasks
         key = ("acknowledge" if busy else "handle", message_id)
         if key not in self._tasks:
-            work = self._acknowledge(message_id, Deadline(time.time(), CALL_TIMEOUT_S)) if busy else self._handle(message_id)
+            work = self._acknowledge(message_id, Deadline(time.time() + CALL_TIMEOUT_S, CALL_TIMEOUT_S)) if busy else self._handle(message_id)
             task = asyncio.create_task(work)
             self._tasks[key] = task
             task.add_done_callback(lambda _: self._tasks.pop(key, None))
@@ -202,7 +188,7 @@ class Relay:
         try:
             row = self.inbox.message(message_id)
             kind, item = row["kind"], json.loads(row["item_json"] or "{}")
-            call = ("describe", {}) if kind in ("health", "probe") else read_call(item, self.envelopes) if kind == "call" else None
+            call = ("describe", {}) if kind == "health" else read_call(item) if kind == "call" else None
             deadline = self._deadline(item, row["received_at"], call)
             acknowledged = asyncio.create_task(self._acknowledge(message_id, deadline))
             try:
@@ -219,11 +205,14 @@ class Relay:
 
     def _deadline(self, item: dict[str, Any], received_at: str, call: tuple[str, dict[str, Any]] | None) -> Deadline:
         received = datetime.fromisoformat(received_at).timestamp()
-        sent = item.get("sent_wall_ms")
-        # A clock that runs ahead of ours must not give us extra time.
-        sent_s = min(sent / 1000, received) if isinstance(sent, (int, float)) else received
         name, arguments = call or ("describe", {})
-        return Deadline(sent_s, LIMITS_S.get(name) or self.service.deliver_limit_s(str(arguments.get("product_id"))))
+        limit_s = LIMITS_S.get(name) or self.service.deliver_limit_s(str(arguments.get("product_id")))
+        due = _moment(item.get("deadline"))
+        if due is None:
+            log.warning("relay message %s has no readable deadline; counting from its arrival", item.get("message_id"))
+            due = received + limit_s
+        # A clock that runs ahead of ours must not give us extra time.
+        return Deadline(min(due, received + limit_s), limit_s)
 
     async def _acknowledge(self, message_id: str, deadline: Deadline) -> None:
         """Without an acknowledgement Sim Hours offers the message again after 30 s, which is harmless."""
@@ -252,7 +241,7 @@ class Relay:
                     raise RelayRefused(f"unexpected status {status!r}")
                 self.inbox.settle(message_id, status)
                 log.log(logging.INFO if status in ("accepted", "duplicate") else logging.WARNING,
-                        "relay %s %s: reply %s %.1f s after it was sent%s", kind, message_id, status, deadline.spent(),
+                        "relay %s %s: reply %s %.1f s before its deadline%s", kind, message_id, status, deadline.left(),
                         f", with error {reply['error']['code']}" if "error" in reply else "")
                 return
             except (Exception, BaseExceptionGroup) as error:
@@ -278,14 +267,17 @@ class Relay:
         return _error("internal_error")
 
     async def _answer(self, kind: str, item: dict[str, Any], call, deadline: Deadline) -> dict[str, Any]:
-        log.info("relay %s received %.1f s after it was sent; fields: %s", kind, deadline.spent(), shape(item))
+        log.info("relay %s received %.1f s before its deadline; fields: %s", kind, deadline.left(), shape(item))
         if kind == "webhook":
             log.error("relay webhook %s is kept but not acted on: no app handles webhooks yet", item["message_id"])
             return _error("webhook_not_supported")
-        if kind not in ("health", "probe", "call"):
+        if kind == "probe":
+            log.error("relay probe refused: its request is not described, and no app is served over the relay yet")
+            return _error("probe_not_supported")
+        if kind not in ("health", "call"):
             return _error("unknown_kind")
         if call is None:
-            log.error("relay call refused, because its layout is not a verified one; fields: %s", shape(item))
+            log.error("relay call refused, because it does not have the published fields; fields: %s", shape(item))
             return _error("unrecognized_call")
         name, arguments = call
         try:
@@ -302,20 +294,21 @@ def _error(code: str) -> dict[str, Any]:
     return {"error": {"code": code}}
 
 
-def read_call(item: dict[str, Any], envelopes: Iterable[CallEnvelope]) -> tuple[str, dict[str, Any]] | None:
-    """Read the call from the fields of a known layout and from nowhere else. No match, or two, is not a call."""
-    found = []
-    for envelope in envelopes:
-        name, arguments = _at(item, envelope.tool), _at(item, envelope.arguments)
-        if isinstance(name, str) and name in TOOLS and isinstance(arguments, dict):
-            found.append((name, arguments))
-    return found[0] if len(found) == 1 else None
+def read_call(item: dict[str, Any]) -> tuple[str, dict[str, Any]] | None:
+    """Read the call from the two published fields and from nowhere else."""
+    name, arguments = item.get("tool"), item.get("args")
+    if isinstance(name, str) and name in TOOLS and isinstance(arguments, dict):
+        return name, arguments
+    return None
 
 
-def _at(value: Any, path: tuple[str, ...]) -> Any:
-    for field in path:
-        value = value.get(field) if isinstance(value, dict) else None
-    return value
+def _moment(value: Any) -> float | None:
+    """Seconds since 1970 for a date and time with its time zone."""
+    try:
+        moment = datetime.fromisoformat(value)
+    except (TypeError, ValueError):
+        return None
+    return moment.timestamp() if moment.tzinfo else None
 
 
 def shape(value: Any, depth: int = 3) -> str:
