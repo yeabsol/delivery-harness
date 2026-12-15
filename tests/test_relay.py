@@ -441,9 +441,11 @@ def test_a_reply_that_was_stored_is_sent_after_a_restart(tmp_path):
         inbox.close()
         relay.offer("m1")
         relay.acked.add("m1")
-        async with relay.running(), harness_on(relay, tmp_path, dispatcher=later):
-            return await relay.answer("m1")
-    assert asyncio.run(go())["output"]["summary"] == "from before" and later.seen == []
+        async with relay.running(), harness_on(relay, tmp_path, dispatcher=later) as harness:
+            return await relay.answer("m1"), harness.store.all("SELECT * FROM deliveries")
+    answer, deliveries = asyncio.run(go())
+    assert answer["output"]["summary"] == "from before"
+    assert later.seen == [] and deliveries == []  # the tool did not run a second time
 
 
 def test_an_unexpected_error_is_tried_again(tmp_path):

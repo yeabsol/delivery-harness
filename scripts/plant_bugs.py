@@ -71,7 +71,7 @@ BUGS = [
     ("mark_build_complete is sent only once", "world.py", '"practice_reset", "mark_build_complete"})', '"practice_reset"})'),
     ("report_change_live is repeated", "world.py", 'CONTROL_ONCE = frozenset({"ask_person", "report_change_live"})', 'CONTROL_ONCE = frozenset({"ask_person"})'),
     # For the Relay transport
-    ("relay messages are acknowledged before they are kept", "relay.py", '        self.inbox.keep(message_id, str(kind), item)  # before the acknowledgement; see the top of this file\n        self._start(message_id)\n', '        first = asyncio.create_task(self._acknowledge(message_id))\n        first.add_done_callback(lambda _: (self.inbox.keep(message_id, str(kind), item), self._start(message_id)))\n'),
+    ("relay messages are acknowledged before they are kept", "relay.py", '        self.inbox.keep(message_id, str(kind), item)  # before the acknowledgement; see the top of this file\n        self._start(message_id)\n', '        first = asyncio.create_task(self._acknowledge(message_id, Deadline(time.time(), 5.0)))\n        first.add_done_callback(lambda _: (self.inbox.keep(message_id, str(kind), item), self._start(message_id)))\n'),
     ("unfinished relay messages are forgotten in a restart", "relay.py", "for message_id in self.inbox.unsettled():", "for message_id in []:"),
     ("a message offered again runs again", "relay.py", 'if row["reply_json"] is None:', "if row['item_json'] or True:"),
     ("a lost reply is not sent again", "relay.py", "                if refusals >= MAX_REFUSALS:", "                if True:"),

@@ -1,0 +1,2 @@
+{"bug": "a message offered again runs again", "file": "relay.py", "caught": true, "by": "tests/test_relay.py::test_a_reply_that_was_stored_is_sent_after_a_restart"}
+{"planted": 1, "caught": 1}
