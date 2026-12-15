@@ -2,9 +2,9 @@
 
 For the coordinator and the owner. 15 December 2026.
 
-**Code to review:** `c0f4376` on branch `m1-foundation`. It contains `01e2426` (contract corrections) and adds the Relay transport. Nothing is pushed.
+**Code to review:** `91c864b` on branch `m1-foundation`. It contains `01e2426` (contract corrections) and adds the Relay transport. Nothing is pushed.
 
-**Status: not complete.** The contract differences are corrected ([CONTRACT_V1_GAPS.md](CONTRACT_V1_GAPS.md)) and Relay is added ([RELAY.md](RELAY.md)). The official **Check health over Relay passed** (832 ms). Still open: Codex's final review of `c0f4376` and the coordinator's approval.
+**Status: not complete.** The contract differences are corrected ([CONTRACT_V1_GAPS.md](CONTRACT_V1_GAPS.md)) and Relay is added ([RELAY.md](RELAY.md)). The official **Check health over Relay passed** (832 ms). Still open: Codex's final review of `91c864b` and the coordinator's approval.
 
 ## Acceptance criteria
 
@@ -27,12 +27,12 @@ Evidence paths start from `evidence/`.
 | Fixed HTTPS address | PASS | `m1-final/ngrok_before_kill.json` |
 | Health check from another network | PASS, owner's phone | `m1-final/external_owner_check.json` |
 | **Official Check health** (replaces the manual test from another network) | HTTPS: **FAIL**, `endpoint_unreachable`. **Relay: PASS**, 832 ms | [HEALTH_CHECK_DIAGNOSIS.md](HEALTH_CHECK_DIAGNOSIS.md), [RELAY.md](RELAY.md) |
-| Relay: repeats, crashes, lost replies, deadlines, key storage | PASS, with an imitated relay | `m1-relay-live/tests.txt` |
+| Relay: repeats, crashes, lost replies, deadlines, key storage | PASS, with an imitated relay | `m1-relay-deadline/tests.txt` |
 | Relay: Factory calls from the real platform | **NOT TESTED**. The fields are official, but no real call has come yet; Check contract will send the first. | [RELAY.md](RELAY.md) |
 | Credentials separate, and absent from Git, logs, image and exports | PASS | `m1-final/secret_scan.json`, `m1-final/compose_isolation.json` |
-| **Independent Codex review** | `731f495`: PASS for local behaviour. `a2b0d55`: two defects found, both corrected. `c0f4376`: **NOT TESTED** | [M1_FINAL.md](M1_FINAL.md) |
+| **Independent Codex review** | `731f495`: PASS for local behaviour. `a2b0d55`: two defects found, both corrected. `c0f4376`: one defect found, corrected. `91c864b`: **NOT TESTED** | [M1_FINAL.md](M1_FINAL.md) |
 
-**Tests:** 199 passed, 0 failed. **Planted bugs:** 56 of 56 caught for the contract corrections (`m1-contract/planted_bugs.jsonl`). For Relay, the first run caught 11 of 12; the weak test was strengthened and now catches the last one (`m1-relay/`). Two review rounds found defects that our own tests had missed. All were reproduced, fixed and covered by tests: [M1_CORRECTIONS.md](M1_CORRECTIONS.md), [M1_FINAL.md](M1_FINAL.md).
+**Tests:** 210 passed, 0 failed. **Planted bugs:** 56 of 56 caught for the contract corrections (`m1-contract/planted_bugs.jsonl`). For Relay, the first run caught 11 of 12; the weak test was strengthened and now catches the last one (`m1-relay/`). Two review rounds found defects that our own tests had missed. All were reproduced, fixed and covered by tests: [M1_CORRECTIONS.md](M1_CORRECTIONS.md), [M1_FINAL.md](M1_FINAL.md).
 
 ## What approval does not cover
 
@@ -82,6 +82,8 @@ In [M1_FINAL.md](M1_FINAL.md), last section: what was built, why it matters, how
 *What did the review find?* Two real defects after all our tests had passed. First, we recognised a call by its content, so a note that mentioned a tool could start it. Now we read only exact, proven fields and refuse the rest. Second, a message that arrived late could be answered too late. Now the time left is shared between all steps, and late work is still finished.
 
 *What did the real platform teach you?* The guide said that deadlines run from `sent_wall_ms`. The first real message had no such field; it had `deadline`. All our tests had passed, because our imitated relay repeated the guide. Now a test compares it with the recorded message.
+
+*What was the last defect?* We knew the deadline, but near its end the network calls went back to their normal 10 s. Now each call gets only the time that is left. A reply that is already late goes through a separate step, so it cannot be confused with an on-time one, and it never repeats the work.
 
 *Why refuse calls you do not recognise?* A wrong guess could pay a refund that nobody asked for. A refusal can be put right.
 

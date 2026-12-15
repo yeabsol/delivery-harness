@@ -1,6 +1,6 @@
 # Relay transport
 
-15 December 2026. Approved by the coordinator after Check health could not reach the HTTPS address ([HEALTH_CHECK_DIAGNOSIS.md](HEALTH_CHECK_DIAGNOSIS.md)). The cause of that failure is still not confirmed. Code to review: `c0f4376`. It corrects two defects Codex found in `a2b0d55`, and reads messages by their published fields. The HTTPS door is unchanged and still works.
+15 December 2026. Approved by the coordinator after Check health could not reach the HTTPS address ([HEALTH_CHECK_DIAGNOSIS.md](HEALTH_CHECK_DIAGNOSIS.md)). The cause of that failure is still not confirmed. Code to review: `91c864b`. It keeps every relay call inside the deadline, corrects two defects Codex found in `a2b0d55`, and reads messages by their published fields. The HTTPS door is unchanged and still works.
 
 ## How a message is handled
 
@@ -18,8 +18,8 @@
 | The same `message_id` comes again | It is acknowledged again and gets the stored reply |
 | The same order or request comes in a new message, or over HTTPS | The first result is returned |
 | The connection drops | It reconnects, with pauses growing to about 30 s |
-| The message arrives late | What is left of the deadline, counted to the message's `deadline`, is shared between the work, the waits, repeats and the reply. The acknowledgement is always sent first, but the reply does not wait for it when time is short. |
-| The deadline has passed | The work is stored and goes on. The answer is `deferred` at once, and a retry gets that same first answer. |
+| The message arrives late | What is left until the message's `deadline` limits the work, the acknowledgement, the reply, every repeat and every pause. The acknowledgement is sent first, but the reply does not wait for it when time is short. |
+| The deadline has passed | No on-time call starts any more. The recovery step sends the stored reply, with 5 s for each try on a new connection, until the relay settles it. It never runs a tool. A delivery that was not started before is stored and done once; its answer is `deferred`, and a retry gets the same answer. |
 
 Relay messages carry no signature. The proof is the relay key, sent only over HTTPS. The inbox file holds run tokens until a reply is settled. It is readable only by the harness, is never exported, and then forgets the content.
 
@@ -70,14 +70,29 @@ An answer may be `error` with a `code` instead. Codes have small letters, digits
 
 The times come from the same script, with 0.4 s for each call to the relay. Codex's own arrival time of 4.6 s is in `test_a_reply_at_the_last_moment_is_still_in_time`, with 0.25 s for each call. If a single call to the relay takes longer than the time that is left, no correction can help.
 
+## The deadline defect in `c0f4376`
+
+| Codex's case | Before | Now |
+|---|---|---|
+| 120 ms left | The reply got 10 s | At most the time left: 0.11 s |
+| Deadline passed | The acknowledgement and the reply got 10 s | No acknowledgement. The reply goes to the recovery step: 5 s. |
+
+Same script before and after: `evidence/m1-relay-deadline/`. Eight of eight bugs planted in these safeguards were caught.
+
+## What Check contract can start
+
+Nothing real. M1 has no build pipeline and no app: the server does not load the GitHub or model code, and an order stays `queued`. `test_a_contract_check_cannot_start_a_model_a_repository_or_a_world_call` sends an order, its repeat, a change and deliveries.
+
+**Expect `deliver` to answer `rejected`**, because no product is live. That fits the schema, but whether the check accepts it is not known (Q16). The synthetic orders stay in the records. They are finished work, so M2 will not pick them up by itself.
+
 ## Evidence
 
 | What | Result | Where |
 |---|---|---|
-| Full suite, network off | 199 passed. Three fewer than before, because the tests with invented layouts were replaced. | `evidence/m1-relay-live/tests.txt` |
+| Full suite, network off | 210 passed | `evidence/m1-relay-deadline/tests.txt` |
 | A process really killed at the acknowledgement | Answered after the restart, one order | `test_a_process_killed_at_the_acknowledgement_answers_after_its_restart` |
 | Planted bugs | Earlier: 12 of 12 after one test was strengthened. For the corrected safeguards, a new set of 12: first 10 of 12. The two misses were weak tests, not faults in the code; both tests were strengthened, and the bugs are now caught. The "acknowledged before kept" bug was also repaired and run again, because in the first run it broke the program instead of changing the order. | `evidence/m1-relay/`, `evidence/m1-relay-corrections/planted_bugs_affected.jsonl`, `planted_bugs_missed_then_caught.jsonl` |
 | HTTPS door through ngrok | PASS | `evidence/m1-relay-corrections/https_still_works.json` |
 | Real relay without a valid key | 401, as expected | Checked 17:21 and 17:29 UTC |
-| **Official Check health over Relay** | **PASS**: 832 ms of 5,000, 15 December, 22:51:18 EAT. It ran on `src/` as in `ea1296b`; the health answer is the same in `c0f4376`. | `evidence/m1-relay-live/official_check_health.json`, `harness_log_check_health.txt` |
+| **Official Check health over Relay** | **PASS**: 832 ms of 5,000, 15 December, 22:51:18 EAT. It ran on `src/` as in `ea1296b`; it has not been repeated on `91c864b`, but the health answer is the same. | `evidence/m1-relay-live/official_check_health.json`, `harness_log_check_health.txt` |
 | Planted bugs in the changed safeguards | 8 of 8. One had to be planted again, because the first version changed nothing. | `evidence/m1-relay-live/planted_bugs.jsonl`, `planted_bug_probe_again.jsonl` |

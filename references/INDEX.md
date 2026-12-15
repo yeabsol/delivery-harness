@@ -52,7 +52,7 @@ A tutor may correct an official page. Record both, and say which one we follow.
 | Which fields of a `call` hold the tool and its inputs? (Q24) | Not in these pages. **The relay's own `tools/list` gives them: `tool` and `args`.** See `planning/RELAY.md`. |
 | What should a `probe` be answered with? (Q24) | Not in these pages. The relay says `{status, body}`, but does not describe the request. |
 | Where do deadlines come from? | The guide says `sent_wall_ms`. The real message has `deadline` instead. We follow the real message. |
-| Acknowledge, deadlines, repeats, limits | Yes, and `c0f4376` follows them. |
+| Acknowledge, deadlines, repeats, limits | Yes, and `91c864b` follows them. |
 | Does a Relay endpoint need signatures? | No. Both main pages say so. |
 
 ## Contradictions and missing facts
