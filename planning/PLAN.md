@@ -42,7 +42,7 @@ Read in full: the brief, the interim page, the final page, and seven Slack scree
 |---|---|---|
 | Attachments | Graders cannot open links inside documents. Attach calculation sheets and evidence files. | [SUBMISSION_CHECKLIST.md](SUBMISSION_CHECKLIST.md) |
 | News | Outages and deadline changes appear in #all-announcement | The owner checks it each morning, before each run and before submitting |
-| Transport | HTTPS and Relay are both allowed | Keep this computer with ngrok HTTPS. Relay only if necessary. |
+| Transport | HTTPS and Relay are both allowed | Relay is active since the evening of 15 Dec, HTTPS is kept: [RELAY.md](RELAY.md). Later Slack clarifications: [CONTRACT_V1_GAPS.md](CONTRACT_V1_GAPS.md). |
 | Models | Sim Hours supplies none for the hosted Halden and Friday runs | Our own keys. The gateway is no longer a way out for these runs. |
 | Cost | Cost per delivery is not scored in the hosted runs | Still recorded: the sandbox and code submissions need it |
 | Direct model answers | Allowed for Wednesday's interim | Contingency only. The automated Halden build stays the main approach. |

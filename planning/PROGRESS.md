@@ -31,10 +31,10 @@ The official contract was published later the same day. Its five differences wer
 | 17 | Official Sim Hours Check health (replaces the manual test from another network) | PARTIAL | HTTPS: FAIL, `endpoint_unreachable`, no request reached the laptop: [HEALTH_CHECK_DIAGNOSIS.md](HEALTH_CHECK_DIAGNOSIS.md). Relay: NOT TESTED, needs registration: [RELAY.md](RELAY.md). |
 | 18 | Serving version, token consistency, private storage, safe retries, Origin, separate service credentials, automatic evidence | PASS | [M1_CORRECTIONS.md](M1_CORRECTIONS.md), `evidence/m1-corrections/` |
 | 19 | Scenario changes without a key are refused; uncertain operations are not repeated; deliveries keep their run | PASS | [M1_FINAL.md](M1_FINAL.md), `tests/test_final_corrections.py` |
-| 20 | Independent Codex review | PARTIAL | `731f495`: PASS for local behaviour, see [M1_FINAL.md](M1_FINAL.md). `a2b0d55`, which includes `01e2426`, is not reviewed. |
+| 20 | Independent Codex review | PARTIAL | `731f495`: PASS for local behaviour, see [M1_FINAL.md](M1_FINAL.md). `a2b0d55`: 179 tests and all planted bugs confirmed, but two defects found; corrected in `ea1296b`, which is not reviewed yet. |
 | 21 | Published Factory contract v1, as far as M1 covers it | PASS (our own tests) | [CONTRACT_V1_GAPS.md](CONTRACT_V1_GAPS.md), `evidence/m1-contract/` |
 
-Tests: 179 passed, 0 failed, 0 skipped, with the network off (`evidence/m1-relay/tests.txt`). Planted bugs: 56 of 56 caught for the contract corrections (`evidence/m1-contract/planted_bugs.jsonl`); for Relay 11 of 12 at first, and the last one after a test was strengthened (`evidence/m1-relay/`). Earlier versions also passed all their own tests, and the reviews still found defects, so treat these figures as a check of the tests and not as proof of quality.
+Tests: 202 passed, 0 failed, 0 skipped, with the network off (`evidence/m1-relay-corrections/tests_final.txt`). Planted bugs: 56 of 56 caught for the contract corrections (`evidence/m1-contract/planted_bugs.jsonl`); for Relay 11 of 12 at first, and the last one after a test was strengthened (`evidence/m1-relay/`). Earlier versions also passed all their own tests, and the reviews still found defects, so treat these figures as a check of the tests and not as proof of quality.
 
 ### Problems found and fixed during M1
 
@@ -49,7 +49,7 @@ Tests: 179 passed, 0 failed, 0 skipped, with the network off (`evidence/m1-relay
 
 1. **The official contract check has not run.** It follows once the pipeline is complete. The simulator is ours, so it shares our reading of the contract.
 2. **Other event kinds are not recognised as repeats.** The contract shows an identity only for tickets and packing reports. M2 must settle the rest from real payloads.
-3. **Sim Hours could not reach the HTTPS address;** the cause is not confirmed. [HEALTH_CHECK_DIAGNOSIS.md](HEALTH_CHECK_DIAGNOSIS.md) Relay is the active transport. The fields of a relay call are not published: [RELAY.md](RELAY.md), "Limits".
+3. **Sim Hours could not reach the HTTPS address;** the cause is not confirmed. [HEALTH_CHECK_DIAGNOSIS.md](HEALTH_CHECK_DIAGNOSIS.md) Relay is the active transport. **The layout of a relay call is not published, so Factory calls over Relay are refused until it is proven** (Q24): [RELAY.md](RELAY.md).
 4. **No app has been served.** Delivery tests use a stand-in app and release rows written by the tests.
 5. **Aider is not in the image.** It takes 663 MB installed, against 391 MB for the whole harness image. To be decided in M2.
 6. **Every world call opens a new connection.** Simple and safe across restarts, but slower. Measure it in M2 or M3.

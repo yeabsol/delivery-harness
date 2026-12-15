@@ -41,6 +41,32 @@ Optional outputs without a value are now left out. Before, they were sent as `nu
 
 `ask_person` and `report_change_live` are still sent once, because the contract does not say they may be repeated.
 
+## Clarifications from Slack, evening of 15 December
+
+From the lead tutor (6:58 PM) and other trainees. The guide remains the reference.
+
+| Clarification | Source | Effect |
+|---|---|---|
+| Every real run uses `https://simhours.10academy.org/api/mcp`, port 443, **without a run id**. Both tokens are in `world`. | Lead tutor | Already accepted, and both tokens are kept: `test_the_confirmed_world_address_is_accepted_and_its_tokens_outlive_the_inbox`. Never check the address against the guide's example, which shows a run id. |
+| Reuse the MCP session and acknowledge once | Trainee who had health timeouts | Already so. The acknowledgement stays, because the contract requires it. |
+| Use the registered `factory@1.0.0` endpoint for both Check health and Check contract | Tutor's guide, confirmed by a trainee | One endpoint. The tools `start`, `echo` and `change` belong to another contract, `contract-check@1.0.0`, and are not built. |
+| Nine checks apply to a Relay endpoint | Slack | The HTTPS signature checks do not apply. The guide's 11 are for HTTPS. |
+| The worker must be connected and polling before Check health | Slack | Part of the registration steps |
+| `factory-contract-check` is started from My agents → Endpoints and uses no graded attempt | Slack | M3 |
+| Graded attempts cannot be reset, and the first `submit_order` cannot be sent again by hand. Only the automatic retry exists. | Slack | The harness must be ready before a graded run starts |
+| The first build has a real-time limit, although virtual time stands still | Slack | **Length unknown:** Q25 |
+| A trainee passed all nine checks and still failed a graded run, because their code rejected the real world address | Slack | Check contract alone is not enough. `factory-contract-check` must pass before a graded run. |
+
+### Names that are easy to confuse
+
+| Name | What it is |
+|---|---|
+| `factory@1.0.0` | The contract of our endpoint |
+| **Check health** | One `describe` call to it |
+| **Check contract** | Nine checks for Relay, 11 for HTTPS, with an imitated world |
+| **`factory-contract-check`** | A practice scenario with a simulated world that really answers |
+| `contract-check@1.0.0` | A separate self-test contract. Not ours. |
+
 ## Later milestones
 
 | Requirement | Milestone |

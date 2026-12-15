@@ -9,7 +9,8 @@ Numbers Q1 to Q12 match section 3 of [PLAN.md](PLAN.md). Nothing here may be tre
 | Q11 | Answered 15 Dec: a retry keeps its `webhook-id`. | Returns the first result: [CONTRACT_V1_GAPS.md](CONTRACT_V1_GAPS.md) | - |
 | Q12 | Partly answered 15 Dec: the contract is published and Halden Trail is open. Still open: will Wednesday's deadline move? | Plans for Wednesday. | Now |
 | Q13 | Settled 15 Dec: every request is signed. Handshake calls may share an id or not; both work. | Applies the first-result rule to tool calls only. | - |
-| Q24 | Which fields of a relay `call` item hold the tool name and its inputs? What should a `probe` be answered with? | Recognises the call by its content and refuses unclear ones: [RELAY.md](RELAY.md) | Before Check contract |
+| Q24 | **Which fields of a relay `call` item hold the tool name and its inputs?** What should a `probe` be answered with? | Refuses every call until a layout is proven: [RELAY.md](RELAY.md) | **Before Check contract and any run** |
+| Q25 | How long may the first build take in real time? | Nothing yet. M2 needs a build that fits. | Before the first run |
 | Q14 | Answered 15 Dec: the secret is shown once at registration, before the health check. | Reads the secret from a file at each request. | - |
 | Q15 | Answered 15 Dec: the contract is published. The world's exact tool schemas are read at run time. | Follows it: [CONTRACT_V1_GAPS.md](CONTRACT_V1_GAPS.md) | - |
 | Q16 | What should `deliver` answer for a product with no live release? | `rejected`, with `served_by_version` empty. | Before the contract check |
@@ -27,7 +28,7 @@ Numbers Q1 to Q12 match section 3 of [PLAN.md](PLAN.md). Nothing here may be tre
 |---|---|---|
 | Q6 | Answered, and confirmed as sufficient on 15 Dec: machine account `yeabsol-harness`, token limited to `repo`, expires 14 Jan 2027 | - |
 | Q3 | Answered 15 Dec: keys work, and the Gemini project is on the free tier with no billing account | - |
-| Q19 | Register the HTTPS endpoint in Sim Hours, store its secret, and press Check health | Finishing M1 |
+| Q19 | Register a **Relay** endpoint in Sim Hours, save its key, and press Check health once the harness is polling | Finishing M1 |
 | Q7 | Must repositories be public? (also for the tutors) | M4 |
 | Q8 | Working hours and interview times | M4 |
 | Q20 | Which name and email should development commits carry? | Before publishing the harness repository |
