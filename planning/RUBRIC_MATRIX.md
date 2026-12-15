@@ -27,7 +27,7 @@ All 17 rows from the official pages. Every row is judged on later milestones, so
 | Gate | How it is guarded | Status |
 |---|---|---|
 | No figure without a file; no fabricated figure | Records are exported from the database by `evidence.py` | Mechanism exists; no real run yet |
-| Every commit in `RELEASES.md` exists in its repository | `verify_commit` fetches the remote and looks for it | Local remotes: tested. GitHub: BLOCKED |
+| Every commit in `RELEASES.md` exists in its repository | `verify_commit` fetches the remote and looks for it | Local remotes and GitHub: tested |
 | No Friday product commit before Friday 06:00 UTC | Commits use the real clock, never virtual time | Tested |
 | No undisclosed gap | `PROGRESS.md` lists known gaps | Ongoing |
 | The owner can explain the code | Walkthrough at each milestone | Not started |

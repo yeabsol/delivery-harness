@@ -42,11 +42,20 @@ BUGS = [
     ("orphan tokens survive a restart", "service.py", "        self.credentials.keep_only(", "        str("),
     ("existing state stays readable", "store.py", "            item.chmod(mode)", "            pass"),
     ("links are followed", "store.py", "found = item.lstat()", "found = item.stat()"),
-    ("an outage is taken as proof of no action", "world.py", "takes_key or read_only or not sent", "True"),
+    ("an outage is taken as proof of no action", "world.py", "repeatable=lambda: not once or not sent)", "repeatable=lambda: True)"),
     ("any origin is accepted", "auth.py", "if any(origin not in self.allowed_origins for origin in origins):", "if False:"),
     ("a missing origin is refused", "auth.py", "if any(origin not in self.allowed_origins for origin in origins):", "if not origins or any(origin not in self.allowed_origins for origin in origins):"),
     ("evidence is never exported", "service.py", "                self.exporter.export_if_changed()\n", ""),
     ("the last records are not exported", "server.py", "            self.service.exporter.export_if_changed(now=True)\n", ""),
+    # For the last corrections
+    ("a change without a key field is sent", "world.py", "        if not (takes_key or once or tool in CONTROL_REPEATABLE", "        if False and not (takes_key or once or tool in CONTROL_REPEATABLE"),
+    ("our list overrules the world's marking", "world.py", "return tool in self.reads if marked is None else marked", "return tool in self.reads or bool(marked)"),
+    ("an uncertain operation is sent again", "world.py", 'if known["status"] == "started":', "if False:"),
+    ("uncertain operations are forgotten", "world.py", "            if not was_sent():", "            if True:"),
+    ("the worker repeats an uncertain order", "service.py", "final = uncertain or attempts", "final = attempts"),
+    ("the worker repeats an uncertain delivery", "service.py", "            if uncertain:  #", "            if False:  #"),
+    ("a queued order moves deliveries to its run", "store.py", "WHERE product_id=?1 ORDER BY created_at, rowid LIMIT 1", "WHERE product_id=?1 ORDER BY created_at DESC, rowid DESC LIMIT 1"),
+    ("the live release does not decide the run", "store.py", "WHERE product_id=?1 AND live_at<=?2 ORDER BY", "WHERE product_id=?1 AND live_at<=?2 AND 0 ORDER BY"),
     ("runs share a file", "evidence.py", 'Path(kind, _file_name(row["run_id"]), ', 'Path(kind, "all", '),
 ]
 

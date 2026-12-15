@@ -10,8 +10,9 @@ import uvicorn
 from mcp.server.lowlevel import Server
 from support import free_port, new_order, running
 
+from harness.store import Store
 from harness.timeutil import VirtualTime
-from harness.world import RetryPolicy, WorldClient, WorldError, WorldOutcomeUnknown, WorldUnavailable
+from harness.world import OperationLog, RetryPolicy, WorldClient, WorldError, WorldOutcomeUnknown, WorldUnavailable
 
 FACTORY, APP = "factory-token-aaaa", "app-token-bbbb"
 FAST = RetryPolicy(attempts=3, base_delay_s=0.01, max_delay_s=0.02, call_timeout_s=3)
@@ -131,11 +132,12 @@ def test_retries_are_bounded():
     assert in_world(work) == 3
 
 
-def test_a_lost_answer_is_repeated_only_with_a_key():
+def test_a_lost_answer_is_repeated_only_with_a_key(tmp_path):
     quick = RetryPolicy(attempts=3, base_delay_s=0.01, max_delay_s=0.02, call_timeout_s=1)
 
     async def work(world, url):
-        client = WorldClient(url, FACTORY, "factory", retry=quick)
+        store = Store(tmp_path / "s.sqlite3")
+        client = WorldClient(url, FACTORY, "factory", retry=quick, operations=OperationLog(store, "p", "o"))
         await client.tools()
         world.lose_answers = 1
         await client.call("record_add", {"text": "x"}, idempotency_key="k")

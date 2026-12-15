@@ -201,15 +201,18 @@ class Store(_Database):
         if found != str(SCHEMA_VERSION):
             raise StoreError(f"database schema {found} is not supported (expected {SCHEMA_VERSION})")
 
-    # The run a product is working for is the run of its newest accepted order.
-    _RUN = "(SELECT run_id FROM orders WHERE product_id=? AND created_at<=? ORDER BY created_at DESC, rowid DESC LIMIT 1)"
+    # A delivery belongs to the run whose release was live when it arrived. Before the first release that is the
+    # run of the product's first order. An order that is only queued changes nothing.
+    _RUN = """COALESCE(
+        (SELECT run_id FROM releases WHERE product_id=?1 AND live_at<=?2 ORDER BY live_at DESC, rowid DESC LIMIT 1),
+        (SELECT run_id FROM orders WHERE product_id=?1 ORDER BY created_at, rowid LIMIT 1))"""
 
     def _add_run_to_deliveries(self) -> None:
         with self.tx() as db:
             db.execute("ALTER TABLE deliveries ADD COLUMN run_id TEXT")
             for row in db.execute("SELECT product_id, request_id, received_at FROM deliveries").fetchall():
-                db.execute(f"UPDATE deliveries SET run_id={self._RUN} WHERE product_id=? AND request_id=?",
-                           (row["product_id"], row["received_at"], row["product_id"], row["request_id"]))
+                db.execute(f"UPDATE deliveries SET run_id={self._RUN} WHERE product_id=?1 AND request_id=?3",
+                           (row["product_id"], row["received_at"], row["request_id"]))
             db.execute("UPDATE meta SET value='2' WHERE key='schema_version'")
 
     @property
@@ -310,8 +313,8 @@ class Store(_Database):
         with self.tx() as db:
             created = db.execute(
                 f"""INSERT OR IGNORE INTO deliveries (product_id,request_id,run_id,kind,virtual_now,request_json,input_hash,
-                   state,received_at) VALUES (?,?,{self._RUN},?,?,?,?,'processing',?)""",
-                (product_id, request_id, product_id, now, kind, virtual_now, canonical(request), digest(request), now)).rowcount == 1
+                   state,received_at) VALUES (?1,?3,{self._RUN},?4,?5,?6,?7,'processing',?2)""",
+                (product_id, now, request_id, kind, virtual_now, canonical(request), digest(request))).rowcount == 1
             if created:
                 db.execute("INSERT INTO pending_work VALUES ('delivery',?,'waiting',0,?,NULL,?,?)",
                            (canonical([product_id, request_id]), time.time() + retry_after_s, now, now))
@@ -355,8 +358,10 @@ class Store(_Database):
             return db.execute("""UPDATE deliveries SET attempts=attempts+1 WHERE product_id=? AND request_id=?
                                  RETURNING attempts""", (product_id, request_id)).fetchone()["attempts"]
 
-    def fail_delivery(self, product_id: str, request_id: str, error: str) -> None:
+    def fail_delivery(self, product_id: str, request_id: str, error: str, response: dict[str, Any]) -> None:
+        """Stop working on a delivery and keep the reason. The answer is stored in the same step."""
         with self.tx() as db:
+            self._first_answer(db, product_id, request_id, response)
             now = utc_now_iso()
             db.execute("""UPDATE deliveries SET state='failed', completed_at=?
                           WHERE product_id=? AND request_id=? AND state='processing'""", (now, product_id, request_id))
@@ -393,6 +398,12 @@ class Store(_Database):
                              WHERE product_id=? AND idempotency_key=? AND state='started'""",
                           (canonical(result), utc_now_iso(), product_id, key)).rowcount != 1:
                 raise StoreError("no started action for this key")
+
+    def forget_action(self, product_id: str, key: str) -> None:
+        """Only for an action that is known never to have left the harness."""
+        with self.tx() as db:
+            db.execute("DELETE FROM business_actions WHERE product_id=? AND idempotency_key=? AND state='started'",
+                       (product_id, key))
 
     # --- stage ledger ---------------------------------------------------------------------------
     def start_stage(self, *, product_id: str, order_id: str, run_id: str, stage: str, harness: str,

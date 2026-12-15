@@ -1,0 +1,163 @@
+# New tests against the untouched code of commit 4ff6bb2. 2026-12-15T09:57:48Z
+# The two tests that use the new 'reads' option fail there only because the option does not exist.
+FFFF.FFFF.F.                                                             [100%]
+=================================== FAILURES ===================================
+E   Failed: DID NOT RAISE WorldError
+/app/tests/test_final_corrections.py:93: Failed: DID NOT RAISE WorldError
+E   Failed: DID NOT RAISE WorldError
+/app/tests/test_final_corrections.py:93: Failed: DID NOT RAISE WorldError
+E   TypeError: WorldClient.__init__() got an unexpected keyword argument 'reads'
+/app/src/harness/world.py:76: TypeError: WorldClient.__init__() got an unexpected keyword argument 'reads'
+E   TypeError: WorldClient.__init__() got an unexpected keyword argument 'reads'
+/app/src/harness/world.py:76: TypeError: WorldClient.__init__() got an unexpected keyword argument 'reads'
+E   AssertionError: assert ['ask_person', 'ask_person'] == ['ask_person']
+      
+      Left contains one more item: 'ask_person'
+      Use -v to get more diff
+------------------------------ Captured log call -------------------------------
+ERROR    harness.service:service.py:184 order ord-8a34c2f5 failed on attempt 1
+Traceback (most recent call last):
+  File "/app/src/harness/service.py", line 179, in _do_order
+    await self.processor.process(order_id)
+  File "/app/tests/test_final_corrections.py", line 145, in process
+    await client.call("ask_person", {"persona_id": "p", "question": "q?"})
+  File "/app/src/harness/world.py", line 137, in call
+    return await self._with_retry(tool, send, repeatable=lambda: takes_key or read_only or not sent)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/app/src/harness/world.py", line 161, in _with_retry
+    raise WorldOutcomeUnknown(
+harness.world.WorldOutcomeUnknown: ask_person: it may have been carried out, so it cannot be repeated: 503
+/app/tests/test_final_corrections.py:173: AssertionError: assert ['ask_person', 'ask_person'] == ['ask_person']
+E   AssertionError: assert ['ask_person', 'ask_person'] == ['ask_person']
+      
+      Left contains one more item: 'ask_person'
+      Use -v to get more diff
+----------------------------- Captured stderr call -----------------------------
+ERROR:    Cancel 1 running task(s), timeout graceful shutdown exceeded
+ERROR:    Exception in ASGI application
+Traceback (most recent call last):
+  File "/usr/local/lib/python3.12/site-packages/uvicorn/protocols/http/h11_impl.py", line 425, in run_asgi
+    result = await app(  # type: ignore[func-returns-value]
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/local/lib/python3.12/site-packages/uvicorn/middleware/proxy_headers.py", line 63, in __call__
+    return await self.app(scope, receive, send)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/local/lib/python3.12/site-packages/starlette/applications.py", line 96, in __call__
+    await self.middleware_stack(scope, receive, send)
+  File "/usr/local/lib/python3.12/site-packages/starlette/middleware/errors.py", line 164, in __call__
+    await self.app(scope, receive, _send)
+  File "/usr/local/lib/python3.12/site-packages/starlette/middleware/exceptions.py", line 63, in __call__
+    await wrap_app_handling_exceptions(self.app, conn)(scope, receive, send)
+  File "/usr/local/lib/python3.12/site-packages/starlette/_exception_handler.py", line 42, in wrapped_app
+    await app(scope, receive, sender)
+  File "/usr/local/lib/python3.12/site-packages/starlette/routing.py", line 683, in __call__
+    await self.middleware_stack(scope, receive, send)
+  File "/usr/local/lib/python3.12/site-packages/starlette/routing.py", line 704, in app
+    await route.handle(scope, receive, send)
+  File "/usr/local/lib/python3.12/site-packages/starlette/routing.py", line 289, in handle
+    await self.app(scope, receive, send)
+  File "/usr/local/lib/python3.12/site-packages/mcp/server/streamable_http_manager.py", line 427, in __call__
+    await self.session_manager.asgi_app(scope, receive, send)
+  File "/usr/local/lib/python3.12/site-packages/mcp/server/transport_security.py", line 183, in __call__
+    await self.app(scope, replay, send)
+  File "/usr/local/lib/python3.12/site-packages/mcp/server/streamable_http_manager.py", line 195, in _handle_request
+    await handle_modern_request(
+  File "/usr/local/lib/python3.12/site-packages/mcp/server/_streamable_http_modern.py", line 469, in handle_modern_request
+    msg = await _to_jsonrpc_response(
+          ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/local/lib/python3.12/site-packages/mcp/server/_streamable_http_modern.py", line 140, in _to_jsonrpc_response
+    result = await coro
+             ^^^^^^^^^^
+  File "/usr/local/lib/python3.12/site-packages/mcp/server/runner.py", line 836, in serve_one
+    return await runner.on_request(dctx, method, params)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/local/lib/python3.12/site-packages/mcp/server/runner.py", line 230, in _on_request
+    result = _dump_result(await call(ctx))
+                          ^^^^^^^^^^^^^^^
+  File "/usr/local/lib/python3.12/site-packages/mcp/server/_otel.py", line 44, in __call__
+    result = await call_next(ctx)
+             ^^^^^^^^^^^^^^^^^^^^
+  File "/usr/local/lib/python3.12/site-packages/mcp/server/runner.py", line 217, in _inner
+    result = await entry.handler(ctx, typed_params)
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/app/tests/test_final_corrections.py", line 45, in call_tool
+    await asyncio.sleep(30)
+  File "/usr/local/lib/python3.12/asyncio/tasks.py", line 665, in sleep
+    return await future
+           ^^^^^^^^^^^^
+asyncio.exceptions.CancelledError: Task cancelled, timeout graceful shutdown exceeded
+/app/tests/test_final_corrections.py:181: AssertionError: assert ['ask_person', 'ask_person'] == ['ask_person']
+E   AssertionError: assert ['ask_person', 'ask_person'] == ['ask_person']
+      
+      Left contains one more item: 'ask_person'
+      Use -v to get more diff
+------------------------------ Captured log call -------------------------------
+ERROR    harness.service:service.py:184 order ord-3bbc0c58 failed on attempt 1
+Traceback (most recent call last):
+  File "/app/src/harness/service.py", line 179, in _do_order
+    await self.processor.process(order_id)
+  File "/app/tests/test_final_corrections.py", line 147, in process
+    raise RuntimeError("synthetic failure after the question")
+RuntimeError: synthetic failure after the question
+/app/tests/test_final_corrections.py:187: AssertionError: assert ['ask_person', 'ask_person'] == ['ask_person']
+E   AssertionError: assert (3 == 1)
+     +  where 3 = len([Delivery(request=DeliverInput(product_id='prd-1e8032494849', request_id='req-da1b5812', kind='synthetic.note', virtua... 'notes': '', 'created_at': '2026-12-15T09:58:13.591Z', 'live_at': '2026-12-15T09:58:13.598Z'}, duplicate_event=False)])
+     +    where [Delivery(request=DeliverInput(product_id='prd-1e8032494849', request_id='req-da1b5812', kind='synthetic.note', virtua... 'notes': '', 'created_at': '2026-12-15T09:58:13.591Z', 'live_at': '2026-12-15T09:58:13.598Z'}, duplicate_event=False)] = <test_final_corrections.test_a_delivery_with_an_uncertain_outcome_is_kept_but_not_run_again.<locals>.Uncertain object at 0x7048f1870ce0>.seen
+------------------------------ Captured log call -------------------------------
+ERROR    harness.service:service.py:170 delivery req-da1b5812 failed on attempt 1
+Traceback (most recent call last):
+  File "/app/src/harness/service.py", line 165, in _serve
+    result = await self.dispatcher.dispatch(Delivery(request, release, duplicate_event=not first))
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/app/tests/test_final_corrections.py", line 195, in dispatch
+    raise WorldOutcomeUnknown("refund: it may have been carried out")
+harness.world.WorldOutcomeUnknown: refund: it may have been carried out
+ERROR    harness.service:service.py:170 delivery req-da1b5812 failed on attempt 2
+Traceback (most recent call last):
+  File "/app/src/harness/service.py", line 165, in _serve
+    result = await self.dispatcher.dispatch(Delivery(request, release, duplicate_event=not first))
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/app/tests/test_final_corrections.py", line 195, in dispatch
+    raise WorldOutcomeUnknown("refund: it may have been carried out")
+harness.world.WorldOutcomeUnknown: refund: it may have been carried out
+ERROR    harness.service:service.py:170 delivery req-da1b5812 failed on attempt 3
+Traceback (most recent call last):
+  File "/app/src/harness/service.py", line 165, in _serve
+    result = await self.dispatcher.dispatch(Delivery(request, release, duplicate_event=not first))
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/app/tests/test_final_corrections.py", line 195, in dispatch
+    raise WorldOutcomeUnknown("refund: it may have been carried out")
+harness.world.WorldOutcomeUnknown: refund: it may have been carried out
+/app/tests/test_final_corrections.py:211: AssertionError: assert (3 == 1)
+E   AssertionError: assert {'before-any-...t': 'run-two'} == {'before-any-...t': 'run-one'}
+      
+      Omitting 2 identical items, use -vv to show
+      Differing items:
+      {'after-restart': 'run-two'} != {'after-restart': 'run-one'}
+      {'approval': 'run-two'} != {'approval': 'run-one'}
+      Use -v to get more diff
+/app/tests/test_final_corrections.py:273: AssertionError: assert {'before-any-...t': 'run-two'} == {'before-any-...t': 'run-one'}
+=========================== short test summary info ============================
+FAILED tests/test_final_corrections.py::test_a_change_that_cannot_carry_a_key_is_never_sent[refund_unmarked]
+FAILED tests/test_final_corrections.py::test_a_change_that_cannot_carry_a_key_is_never_sent[refund_marked]
+FAILED tests/test_final_corrections.py::test_calling_a_change_a_read_does_not_help
+FAILED tests/test_final_corrections.py::test_reads_work_without_a_key_and_are_repeated
+FAILED tests/test_final_corrections.py::test_an_uncertain_control_operation_is_not_repeated_by_the_worker_or_a_restart
+FAILED tests/test_final_corrections.py::test_a_control_operation_cut_off_by_a_stop_is_not_repeated
+FAILED tests/test_final_corrections.py::test_a_repeated_build_step_reuses_the_answer_it_already_has
+FAILED tests/test_final_corrections.py::test_a_delivery_with_an_uncertain_outcome_is_kept_but_not_run_again
+FAILED tests/test_final_corrections.py::test_a_queued_order_does_not_move_deliveries_to_its_run
+9 failed, 3 passed in 36.16s
+exit 1
+# One more test, added after the planted bugs showed a gap. Untouched code of 4ff6bb2. 2026-12-15T10:26:42Z
+F                                                                        [100%]
+=================================== FAILURES ===================================
+E   AssertionError: assert 'run-two' == 'run-one'
+      
+      - run-one
+      + run-two
+/app/tests/test_final_corrections.py:302: AssertionError: assert 'run-two' == 'run-one'
+=========================== short test summary info ============================
+FAILED tests/test_final_corrections.py::test_a_change_queued_before_the_first_release_does_not_move_deliveries_either
+1 failed, 12 deselected in 2.52s
+exit 1

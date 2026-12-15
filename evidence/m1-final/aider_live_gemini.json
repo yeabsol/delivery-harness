@@ -1,0 +1,14 @@
+[
+  {
+    "live_model": true,
+    "at": "2026-12-15T10:10:23.047Z",
+    "model": "gemini:gemini-3.6-flash",
+    "task": "Write split_bill(total_cents, people) in split_bill.py.\nIt returns a list of whole cents, one per person, that adds up to total_cents exactly.\nShares differ by at most one cent, and the larger shares come first.\nRaise ValueError if people is less than 1 or total_cents is negative. Use only the standard library.",
+    "exit_code": 0,
+    "output_tail": "ll(total_cents, people):                                          \n +    if people < 1 or total_cents < 0:                                         \n +        raise ValueError(\"people must be at least 1 and total_cents must be   \n non-negative.\")                                                                \n +                                                                              \n +    base_share = total_cents // people                                        \n +    remainder = total_cents % people                                          \n +                                                                              \n +    return [base_share + 1] * remainder + [base_share] * (people - remainder) \n                                                                                \n\nTokens: 733 sent, 284 received.\nApplied edit to split_bill.py\nWarning: Input is not a terminal (fd=0).\n",
+    "seconds": 285.4,
+    "code": "def split_bill(total_cents, people):\n    if people < 1 or total_cents < 0:\n        raise ValueError(\"people must be at least 1 and total_cents must be non-negative.\")\n\n    base_share = total_cents // people\n    remainder = total_cents % people\n\n    return [base_share + 1] * remainder + [base_share] * (people - remainder)\n",
+    "checks": "checks passed",
+    "result": "PASS"
+  }
+]

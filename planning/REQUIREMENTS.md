@@ -10,7 +10,7 @@ Status: **Foundation** means M1 built and tested a part of it. **Not started** m
 |---|---|---|---|---|---|
 | R1 | Front door: MCP server with Factory contract v1 | B, T | M1, M3 | Foundation | Four tools over Streamable HTTP. `tests/test_front_door.py`, `evidence/m1/`. The official contract check has not run. |
 | R2 | Discovery through the world's tools, then a mold with marked defaults | B | M2, M5 | Not started | - |
-| R3 | A repository per product, with issues, under the harness's identity; commits name issue and run | B | M1, M2 | Foundation | `tests/test_forge.py`. Live GitHub: BLOCKED. |
+| R3 | A repository per product, with issues, under the harness's identity; commits name issue and run | B | M1, M2 | Foundation | `tests/test_forge.py`, `evidence/m1-final/github.json` |
 | R4 | Routed stages and a ledger of every stage run | B | M2, M5 | Foundation | Ledger table only. `tests/test_store.py` |
 | R5 | Checks by a separate examiner, hidden from builders, and a release gate | B | M2, M5 | Not started | - |
 | R6 | Deployment, health check, known live version | B | M2 | Foundation | Release states and one-live-version rule. `tests/test_store.py` |
@@ -31,7 +31,7 @@ Status: **Foundation** means M1 built and tested a part of it. **Not started** m
 | C6 | The same `order_id` twice is one order | B | Foundation | `test_repeated_orders_are_one_order` |
 | C7 | The same `request_id` twice returns the first result and changes nothing | B | Foundation | `test_repeated_request_returns_the_first_result_and_version`, `test_simultaneous_repeats_run_the_app_once` |
 | C8 | Factory and app tokens are separate, sent as bearer tokens to the world | B, T | Foundation | `tests/test_world.py` |
-| C9 | Every changing call carries an `idempotency_key` | B | Foundation | `test_a_change_without_a_key_never_leaves_the_harness`, `test_an_unkeyed_action_that_reports_an_outage_is_not_repeated` |
+| C9 | Every changing call carries an `idempotency_key` | B | Foundation | `test_a_change_without_a_key_never_leaves_the_harness`, `test_a_change_that_cannot_carry_a_key_is_never_sent`, `test_an_uncertain_control_operation_is_not_repeated_by_the_worker_or_a_restart` |
 | C10 | Up to 60 questions per order | B | Not started | M2 |
 | C11 | `mark_build_complete` and `report_change_live` | B | Not started | M2, M3 |
 | C12 | Date rules use `virtual_now` | B | Foundation | `VirtualTime` type; `test_virtual_time_counts_calendar_days` |
@@ -60,5 +60,5 @@ Status: **Foundation** means M1 built and tested a part of it. **Not started** m
 |---|---|---|---|
 | L1 | No real money and no real customer data | B | Followed: only synthetic data so far |
 | L2 | No personal credentials inside the harness | B | Followed: image and repository contain none |
-| L3 | Reachable at an https address | B, T | Foundation: temporary address tested; fixed address BLOCKED |
+| L3 | Reachable at an https address | B, T | Foundation: fixed address tested from the laptop's network only |
 | L4 | Credit reused work and mark own parts | B | Started in `README.md` |

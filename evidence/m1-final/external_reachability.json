@@ -1,0 +1,30 @@
+{
+  "at": "2026-12-15T10:20:54.904Z",
+  "source": "ngrok's own request log; addresses are compared, not recorded",
+  "requests": [
+    {
+      "start": "2026-12-15T10:20:14Z",
+      "method": "GET",
+      "path": "/healthz",
+      "status": 200,
+      "client": "Claude-User (claude-code/2.1.345; +https://support.anthropic",
+      "same network as the laptop": true
+    },
+    {
+      "start": "2026-12-15T10:20:14Z",
+      "method": "GET",
+      "path": "/mcp",
+      "status": 401,
+      "client": "Claude-User (claude-code/2.1.345; +https://support.anthropic",
+      "same network as the laptop": true
+    },
+    {
+      "start": "2026-12-15T10:20:54Z",
+      "method": "GET",
+      "path": "/healthz",
+      "status": 200,
+      "client": "python-httpx2/2.18.1",
+      "same network as the laptop": true
+    }
+  ]
+}

@@ -1,0 +1,14 @@
+[
+  {
+    "live_model": true,
+    "at": "2026-12-15T10:09:55.605Z",
+    "model": "groq:qwen/qwen3.8-27b",
+    "task": "Write split_bill(total_cents, people) in split_bill.py.\nIt returns a list of whole cents, one per person, that adds up to total_cents exactly.\nShares differ by at most one cent, and the larger shares come first.\nRaise ValueError if people is less than 1 or total_cents is negative. Use only the standard library.",
+    "exit_code": 0,
+    "output_tail": "                                                                  \n +    shares = []                                                               \n +    for i in range(people):                                                   \n +        if i < remainder:                                                     \n +            shares.append(base_share + 1)                                     \n +        else:                                                                 \n +            shares.append(base_share)                                         \n +                                                                              \n +    return shares                                                             \n                                                                                \n\nTokens: 764 sent, 219 received.\nApplied edit to split_bill.py\nWarning: Input is not a terminal (fd=0).\n",
+    "seconds": 25.6,
+    "code": "def split_bill(total_cents, people):\n    if people < 1:\n        raise ValueError(\"people must be at least 1\")\n    if total_cents < 0:\n        raise ValueError(\"total_cents must be non-negative\")\n    \n    base_share = total_cents // people\n    remainder = total_cents % people\n    \n    shares = []\n    for i in range(people):\n        if i < remainder:\n            shares.append(base_share + 1)\n        else:\n            shares.append(base_share)\n            \n    return shares\n",
+    "checks": "checks passed",
+    "result": "PASS"
+  }
+]

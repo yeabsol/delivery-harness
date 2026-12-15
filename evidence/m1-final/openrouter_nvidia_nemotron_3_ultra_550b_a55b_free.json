@@ -1,0 +1,16 @@
+{
+  "live": true,
+  "at": "2026-12-15T10:03:07.397Z",
+  "model": "nvidia/nemotron-3-ultra-550b-a55b:free",
+  "answer": {
+    "text": "ready",
+    "provider": "openrouter",
+    "requested_model": "nvidia/nemotron-3-ultra-550b-a55b:free",
+    "reported_model": "nvidia/nemotron-3-ultra-550b-a55b:free",
+    "input_tokens": 23,
+    "output_tokens": 24,
+    "latency_ms": 2608,
+    "quota": {}
+  },
+  "result": "PASS"
+}

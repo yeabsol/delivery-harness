@@ -14,8 +14,8 @@ Numbers Q1 to Q12 match section 3 of [PLAN.md](PLAN.md). Nothing here may be tre
 | Q16 | What should `deliver` answer for a product with no live release? | `rejected`, with `served_by_version` empty. | Before the contract check |
 | Q17 | How does the world report an outage: HTTP 503, or an error inside the tool result? | Handles both. | First practice call |
 | Q18 | Will orders include `model_gateway`, and is it free for trainees within its budget? | Stores its key safely; does not use it yet. | Tuesday's go/no-go test |
-| Q21 | Do `deliver` calls name their run? May one product appear in two runs? | Uses the run of the product's newest accepted order. | First practice run |
-| Q22 | Which world tools change something but take no `idempotency_key` (for example asking a person)? | Sends them once and never repeats them after an error. | First practice call |
+| Q21 | Do `deliver` calls name their run? May one product appear in two runs, and from which moment does a delivery belong to the second? | Uses the run whose release was live on arrival. | First practice run |
+| Q22 | Does the world mark which services only read? Does every changing service really have an `idempotency_key` field? | Refuses a service that has no key field and is not known to be a read. | First practice call |
 | Q9 | Sandbox: opening time, attempts, limits, models, and whether several Linux users are allowed | Image runs as one unprivileged user. | Thursday 12:00 |
 | Q10 | Sandbox records: several repositories, issues on a plain Git remote, and getting logs back | Keeps issues as files on a separate `issues` branch. | Thursday 12:00 |
 
@@ -23,9 +23,9 @@ Numbers Q1 to Q12 match section 3 of [PLAN.md](PLAN.md). Nothing here may be tre
 
 | # | Question | Needed for |
 |---|---|---|
-| Q6 | Harness GitHub account name and token, entered in `.env` | Finishing M1 |
-| Q3 | Gemini and Groq keys in `.env`, and screenshots of their limits | Finishing M1 |
-| Q19 | ngrok token and fixed address in `.env` | Finishing M1 |
+| Q6 | Answered: machine account `yeabsol-harness`, token limited to `repo`, expires 14 Jan 2027 | - |
+| Q3 | Keys work. Still needed: confirm in Google AI Studio that the Gemini project is on the free tier with no billing | Staying free |
+| Q19 | Open the fixed address's `/healthz` from another network, such as a phone on mobile data | Finishing M1 |
 | Q7 | Must repositories be public? (also for the tutors) | M4 |
 | Q8 | Working hours and interview times | M4 |
 | Q20 | Which name and email should development commits carry? | Before publishing the harness repository |

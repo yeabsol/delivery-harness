@@ -1,0 +1,46 @@
+{
+  "live": true,
+  "at": "2026-12-15T10:16:46.239Z",
+  "providers": [
+    "gemini",
+    "groq",
+    "openrouter"
+  ],
+  "answers": {
+    "builder": {
+      "text": "Ready",
+      "provider": "groq",
+      "requested_model": "qwen/qwen3.8-27b",
+      "reported_model": "qwen/qwen3.8-27b",
+      "input_tokens": 19,
+      "output_tokens": 2,
+      "latency_ms": 232,
+      "quota": {
+        "x-ratelimit-limit-requests": "100",
+        "x-ratelimit-limit-tokens": "8000",
+        "x-ratelimit-remaining-requests": "98",
+        "x-ratelimit-remaining-tokens": "7873",
+        "x-ratelimit-reset-requests": "28m48s",
+        "x-ratelimit-reset-tokens": "952ms"
+      }
+    },
+    "examiner": {
+      "text": "ready",
+      "provider": "groq",
+      "requested_model": "openai/gpt-oss-120b",
+      "reported_model": "openai/gpt-oss-120b",
+      "input_tokens": 78,
+      "output_tokens": 52,
+      "latency_ms": 472,
+      "quota": {
+        "x-ratelimit-limit-requests": "100",
+        "x-ratelimit-limit-tokens": "8000",
+        "x-ratelimit-remaining-requests": "95",
+        "x-ratelimit-remaining-tokens": "7678",
+        "x-ratelimit-reset-requests": "1h12m0s",
+        "x-ratelimit-reset-tokens": "2.415s"
+      }
+    }
+  },
+  "result": "PASS"
+}

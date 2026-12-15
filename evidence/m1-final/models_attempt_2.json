@@ -1,0 +1,35 @@
+{
+  "live": true,
+  "at": "2026-12-15T10:06:58.011Z",
+  "providers": [
+    "gemini",
+    "groq",
+    "openrouter"
+  ],
+  "answers": {
+    "builder": {
+      "model": "gemini:gemini-3.6-flash",
+      "error": "gemini: ReadTimeout",
+      "status": null,
+      "quota": {}
+    },
+    "examiner": {
+      "text": "ready",
+      "provider": "groq",
+      "requested_model": "openai/gpt-oss-120b",
+      "reported_model": "openai/gpt-oss-120b",
+      "input_tokens": 78,
+      "output_tokens": 64,
+      "latency_ms": 448,
+      "quota": {
+        "x-ratelimit-limit-requests": "100",
+        "x-ratelimit-limit-tokens": "8000",
+        "x-ratelimit-remaining-requests": "98",
+        "x-ratelimit-remaining-tokens": "7858",
+        "x-ratelimit-reset-requests": "28m48s",
+        "x-ratelimit-reset-tokens": "1.065s"
+      }
+    }
+  },
+  "result": "FAIL"
+}

@@ -1,0 +1,39 @@
+{
+  "live": true,
+  "at": "2026-12-15T10:16:28.231Z",
+  "providers": [
+    "gemini",
+    "groq",
+    "openrouter"
+  ],
+  "answers": {
+    "builder": {
+      "text": "ready",
+      "provider": "gemini",
+      "requested_model": "gemini-3.6-flash",
+      "reported_model": "gemini-3.6-flash",
+      "input_tokens": 8,
+      "output_tokens": 1,
+      "latency_ms": 15773,
+      "quota": {}
+    },
+    "examiner": {
+      "text": "ready",
+      "provider": "groq",
+      "requested_model": "openai/gpt-oss-120b",
+      "reported_model": "openai/gpt-oss-120b",
+      "input_tokens": 78,
+      "output_tokens": 46,
+      "latency_ms": 481,
+      "quota": {
+        "x-ratelimit-limit-requests": "100",
+        "x-ratelimit-limit-tokens": "8000",
+        "x-ratelimit-remaining-requests": "96",
+        "x-ratelimit-remaining-tokens": "7678",
+        "x-ratelimit-reset-requests": "57m36s",
+        "x-ratelimit-reset-tokens": "2.415s"
+      }
+    }
+  },
+  "result": "PASS"
+}

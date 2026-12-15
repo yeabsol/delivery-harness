@@ -1,0 +1,65 @@
+{
+  "live": true,
+  "calls": [
+    {
+      "at": "2026-12-15T10:03:15.923Z",
+      "model": "gemini-3.8-flash",
+      "answer": {
+        "text": "ready",
+        "provider": "gemini",
+        "requested_model": "gemini-3.8-flash",
+        "reported_model": "gemini-3.8-flash",
+        "input_tokens": 8,
+        "output_tokens": 1,
+        "latency_ms": 85206,
+        "quota": {}
+      }
+    },
+    {
+      "at": "2026-12-15T10:04:41.130Z",
+      "model": "gemini-3.8-flash",
+      "answer": {
+        "error": "gemini: ReadTimeout",
+        "status": null,
+        "quota": {}
+      }
+    },
+    {
+      "at": "2026-12-15T10:06:11.473Z",
+      "model": "gemini-4-hydrogen",
+      "answer": {
+        "error": "gemini answered HTTP 503: [{\n  \"error\": {\n    \"code\": 503,\n    \"message\": \"This model is currently experiencing high demand. Spikes in demand are usually temporary. Please try again later.\",\n    \"status\": \"UNAVAILABLE\"\n  }\n}\n]",
+        "status": 503,
+        "quota": {}
+      }
+    },
+    {
+      "at": "2026-12-15T10:06:16.173Z",
+      "model": "gemini-3.6-flash",
+      "answer": {
+        "text": "ready",
+        "provider": "gemini",
+        "requested_model": "gemini-3.6-flash",
+        "reported_model": "gemini-3.6-flash",
+        "input_tokens": 8,
+        "output_tokens": 1,
+        "latency_ms": 12206,
+        "quota": {}
+      }
+    },
+    {
+      "at": "2026-12-15T10:06:28.380Z",
+      "model": "gemini-3.5-flash-lite",
+      "answer": {
+        "text": "Ready",
+        "provider": "gemini",
+        "requested_model": "gemini-3.5-flash-lite",
+        "reported_model": "gemini-3.5-flash-lite",
+        "input_tokens": 8,
+        "output_tokens": 1,
+        "latency_ms": 6112,
+        "quota": {}
+      }
+    }
+  ]
+}

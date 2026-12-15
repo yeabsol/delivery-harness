@@ -18,7 +18,7 @@ from support import (
 )
 
 from harness.store import CredentialStore, Store
-from harness.world import RetryPolicy, WorldClient, WorldError
+from harness.world import OperationLog, RetryPolicy, WorldClient, WorldError, WorldOutcomeUnknown
 
 unix_only = pytest.mark.skipif(os.name == "nt", reason="uses Unix file modes")
 
@@ -192,7 +192,7 @@ class ActsThenFails:
     def __init__(self, how):
         self.how, self.failures, self.done, self.keys, self.reads = how, 1, [], [], 0
         props = {"text": {"type": "string"}}
-        tools = {"refund_make": props | {"idempotency_key": {"type": "string"}}, "person_ask": props, "case_read": {}}
+        tools = {"refund_make": props | {"idempotency_key": {"type": "string"}}, "ask_person": props, "case_read": {}}
 
         async def list_tools(ctx, params):
             return types.ListToolsResult(tools=[
@@ -234,7 +234,7 @@ class ActsThenFails:
             await send(message)
 
 
-def with_service(how, work):
+def with_service(how, work, **options):
     async def go():
         service, port = ActsThenFails(how), free_port()
         server = uvicorn.Server(uvicorn.Config(service, port=port, log_level="warning", timeout_graceful_shutdown=1))
@@ -243,7 +243,7 @@ def with_service(how, work):
             await asyncio.sleep(0.02)
         try:
             client = WorldClient(f"http://127.0.0.1:{port}/mcp", "synthetic-app-token", "app",
-                                 retry=RetryPolicy(attempts=3, base_delay_s=0.01, max_delay_s=0.02, call_timeout_s=3))
+                                 retry=RetryPolicy(attempts=3, base_delay_s=0.01, max_delay_s=0.02, call_timeout_s=3), **options)
             await client.tools()
             return await work(service, client)
         finally:
@@ -253,12 +253,13 @@ def with_service(how, work):
 
 
 @pytest.mark.parametrize("how", ["tool error", "http"])
-def test_an_unkeyed_action_that_reports_an_outage_is_not_repeated(how):
+def test_an_unkeyed_action_that_reports_an_outage_is_not_repeated(tmp_path, how):
     async def work(service, client):
-        with pytest.raises(WorldError):
-            await client.call("person_ask", {"text": "?"})
+        for _ in range(2):  # not by the client, and not when the caller tries again
+            with pytest.raises(WorldOutcomeUnknown):
+                await client.call("ask_person", {"text": "?"})
         return service.done
-    assert with_service(how, work) == ["person_ask"]
+    assert with_service(how, work, operations=OperationLog(Store(tmp_path / "s.sqlite3"), "p", "o")) == ["ask_person"]
 
 
 @pytest.mark.parametrize("how", ["tool error", "http"])
@@ -269,13 +270,13 @@ def test_a_keyed_action_that_reports_an_outage_is_repeated_with_its_key(how):
     assert with_service(how, work) == (["refund_make"], ["ticket-1:refund"] * 2)
 
 
-def test_only_a_call_declared_read_only_is_repeated_without_a_key():
+def test_only_a_known_read_is_repeated_without_a_key():
     async def work(service, client):
-        assert await client.call("case_read", read_only=True) == {"ok": True}
-        with pytest.raises(WorldError, match="read-only"):
-            await client.call("refund_make", {"text": "x"}, read_only=True)
+        assert await client.call("case_read") == {"ok": True}
+        with pytest.raises(WorldError, match="needs an idempotency key"):
+            await client.call("refund_make", {"text": "x"})
         return service.reads, service.done
-    assert with_service("tool error", work) == (2, [])
+    assert with_service("tool error", work, reads={"case_read"}) == (2, [])
 
 
 # --- 5. Origin, as the MCP transport specification requires ----------------------------------------------

@@ -42,7 +42,9 @@ docker compose run --rm --entrypoint python harness scripts/probe_models.py
 
 ## Coding harnesses and models
 
-None is registered yet. Aider, Gemini and Groq are candidates until a live check is recorded in `evidence/`. `describe` reports empty lists until then.
+Checked live on 15 December 2026 with free tiers, see [planning/M1_FINAL.md](planning/M1_FINAL.md): Aider as coding harness; Gemini, Groq and OpenRouter models. None is connected to a build pipeline yet, so `describe` still reports empty lists.
+
+`scripts/probe_aider_live.py` repeats the Aider check wherever `aider` is installed.
 
 ## Where things are
 

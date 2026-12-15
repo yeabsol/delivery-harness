@@ -3,6 +3,9 @@
 Two separate roles, each built with one token only:
 * factory: questions, the brief and the practice copy of the services
 * app: the live copy of the services
+
+Factory contract v1 names the control operations. Everything else is a scenario service, where
+"every call that changes something takes an idempotency_key".
 """
 
 from __future__ import annotations
@@ -12,7 +15,8 @@ import json
 import logging
 import random
 import re
-from collections.abc import Callable
+from collections.abc import Callable, Set
+from contextlib import contextmanager
 from dataclasses import dataclass
 from typing import Any, Literal
 
@@ -20,12 +24,15 @@ import httpx2
 from mcp import Client
 from mcp.client.streamable_http import streamable_http_client
 
-from .store import CredentialStore, Store
+from .store import CredentialStore, Store, digest
 
 log = logging.getLogger(__name__)
 Role = Literal["factory", "app"]
 RETRY_STATUS = {429, 502, 503, 504}
 # How the world reports an outage inside a tool result is not published yet, so this is a setting.
+# Control operations by name. The first two can be repeated freely; the others take effect once and take no key.
+CONTROL_REPEATABLE = frozenset({"view", "practice_reset"})
+CONTROL_ONCE = frozenset({"ask_person", "mark_build_complete", "report_change_live"})
 DEFAULT_TRANSIENT = re.compile(r"\b(429|502|503|504)\b|temporarily unavailable|service unavailable|timed? ?out", re.I)
 
 
@@ -52,15 +59,48 @@ class RetryPolicy:
         return min(self.base_delay_s * 2 ** (attempt - 1), self.max_delay_s) * random.uniform(0.75, 1.25)
 
 
+@dataclass
+class _Entry:
+    result: dict[str, Any] | None = None
+
+
+@dataclass(frozen=True)
+class OperationLog:
+    """Remembers control operations of one order on disk, because the world takes no key for them."""
+
+    store: Store
+    product_id: str
+    order_id: str
+
+    @contextmanager
+    def record(self, tool: str, arguments: dict[str, Any], was_sent: Callable[[], bool]):
+        key = f"control:{self.order_id}:{digest([tool, arguments])}"
+        known = self.store.begin_action(self.product_id, key, tool, arguments)
+        if known["status"] == "started":
+            raise WorldOutcomeUnknown(f"{tool}: an earlier attempt may have been carried out, so it is not repeated")
+        entry = _Entry(known["result"])
+        try:
+            yield entry
+        except BaseException:
+            if not was_sent():
+                self.store.forget_action(self.product_id, key)
+            raise  # once sent, the entry stays "started" until someone has looked
+        if known["status"] == "new":
+            self.store.finish_action(self.product_id, key, entry.result)
+
+
 class WorldClient:
     """Opens one connection per call. Slower than a kept session, but nothing breaks when the world restarts."""
 
     def __init__(self, url: str, token: str, role: Role, *, retry: RetryPolicy = RetryPolicy(),
-                 transient: re.Pattern[str] = DEFAULT_TRANSIENT, transport: httpx2.AsyncBaseTransport | None = None):
+                 transient: re.Pattern[str] = DEFAULT_TRANSIENT, transport: httpx2.AsyncBaseTransport | None = None,
+                 reads: Set[str] = frozenset(), operations: OperationLog | None = None):
+        """`reads` names services that were checked to change nothing, for a world that does not mark them itself."""
         if not url or not token:
             raise ValueError(f"the {role} client needs the world address and its own token")
         self.url, self.role, self.retry, self.transient = url, role, retry, transient
         self._token, self._transport = token, transport
+        self.reads, self._operations = frozenset(reads), operations
         self._schemas: dict[str, dict[str, Any]] | None = None
 
     def __repr__(self) -> str:
@@ -73,7 +113,8 @@ class WorldClient:
             raise ValueError(f"unknown order {order_id!r}")
         world = json.loads(order["public_json"])["world"]
         token = credentials.get(order_id, f"world.{role}_token")
-        return cls(world.get("mcp_url", ""), token or "", role, **options)
+        return cls(world.get("mcp_url", ""), token or "", role,
+                   operations=OperationLog(store, order["product_id"], order_id), **options)
 
     async def tools(self, refresh: bool = False) -> dict[str, dict[str, Any]]:
         """The world's own description of its tools. Read at run time, never assumed."""
@@ -83,7 +124,9 @@ class WorldClient:
                 while True:
                     page = await client.list_tools(cursor=cursor)
                     for tool in page.tools:
-                        found[tool.name] = {"description": tool.description or "", "input_schema": tool.input_schema}
+                        found[tool.name] = {
+                            "description": tool.description or "", "input_schema": tool.input_schema,
+                            "read_only": tool.annotations.read_only_hint if tool.annotations else None}
                     cursor = page.next_cursor
                     if not cursor:
                         return found
@@ -91,11 +134,12 @@ class WorldClient:
         return self._schemas
 
     async def call(self, tool: str, arguments: dict[str, Any] | None = None, *,
-                   idempotency_key: str | None = None, read_only: bool = False) -> Any:
-        """Call a tool. Every retry sends the same key.
+                   idempotency_key: str | None = None) -> Any:
+        """Call a tool. An error, even a 503, does not prove that the service did nothing. Therefore:
 
-        A tool that takes a key always gets one. Any other call is sent once only, unless the caller declares
-        it read-only: an error, even a 503, does not prove that the service did nothing.
+        * a service that takes a key always gets one, and every retry sends the same key
+        * a service without a key is called only if it is known to be a read; otherwise nothing is sent
+        * a control operation that takes effect once is recorded first and never sent a second time
         """
         schemas = await self.tools()
         if tool not in schemas:
@@ -105,13 +149,14 @@ class WorldClient:
         if "idempotency_key" in arguments:
             raise WorldError("pass idempotency_key as its own argument")
         if takes_key:
-            if read_only:
-                raise WorldError(f"{tool} takes an idempotency key, so it is not read-only")
             if not idempotency_key:
                 raise WorldError(f"{tool} changes something and needs an idempotency key")
             arguments["idempotency_key"] = idempotency_key
         elif idempotency_key:
             raise WorldError(f"{tool} does not accept an idempotency key")
+        once = tool in CONTROL_ONCE and not takes_key
+        if not (takes_key or once or tool in CONTROL_REPEATABLE or self._is_read(tool, schemas[tool]["read_only"])):
+            raise WorldError(f"{tool} may change something but takes no idempotency key, so it was not sent")
 
         sent = False
 
@@ -134,7 +179,21 @@ class WorldClient:
             return data
 
         # A failure before sending, such as no connection, is known to have changed nothing.
-        return await self._with_retry(tool, send, repeatable=lambda: takes_key or read_only or not sent)
+        def perform():
+            return self._with_retry(tool, send, repeatable=lambda: not once or not sent)
+
+        if not once:
+            return await perform()
+        if self._operations is None:
+            raise WorldError(f"{tool} takes effect once, so it needs the operation log of its order")
+        with self._operations.record(tool, arguments, was_sent=lambda: sent) as entry:
+            if entry.result is None:
+                entry.result = {"value": await perform()}
+        return entry.result["value"]
+
+    def _is_read(self, tool: str, marked: bool | None) -> bool:
+        """The world's own marking decides; our list only fills in where the world says nothing."""
+        return tool in self.reads if marked is None else marked
 
     async def _with_retry(self, label: str, action, *, repeatable: Callable[[], bool]) -> Any:
         last = ""

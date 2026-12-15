@@ -17,6 +17,7 @@ from .contracts import (
 from .evidence import Exporter
 from .redact import split_secrets
 from .store import CredentialStore, Store, StoreError, canonical, digest
+from .world import WorldOutcomeUnknown
 
 log = logging.getLogger(__name__)
 MAX_ATTEMPTS = 5
@@ -168,11 +169,17 @@ class FrontDoorService:
             self.store.finish_delivery(*key, result.model_dump())
         except Exception as error:
             log.exception("delivery %s failed on attempt %d", request.request_id, attempt)
-            self.store.answer_delivery(*key, DeliverOutput(
+            uncertain = isinstance(error, WorldOutcomeUnknown)
+            answer = DeliverOutput(
                 request_id=request.request_id, status="deferred", served_by_version=release["version"],
-                summary="Accepted; a temporary problem delayed it.").model_dump())
-            if attempt >= MAX_ATTEMPTS:
-                self.store.fail_delivery(*key, repr(error))
+                summary="Accepted; the result of one action has to be checked first." if uncertain
+                else "Accepted; a temporary problem delayed it.").model_dump()
+            if uncertain:  # running it again could act twice
+                self.store.fail_delivery(*key, f"outcome unknown: {error}", answer)
+            elif attempt >= MAX_ATTEMPTS:
+                self.store.fail_delivery(*key, repr(error), answer)
+            else:
+                self.store.answer_delivery(*key, answer)
 
     async def _do_order(self, order_id: str, attempts: int) -> None:
         try:
@@ -182,11 +189,13 @@ class FrontDoorService:
             raise
         except Exception as error:
             log.exception("order %s failed on attempt %d", order_id, attempts)
-            final = attempts >= MAX_ATTEMPTS
-            self.store.settle_work("order", order_id, "failed" if final else "waiting",
-                                   delay_s=min(2 ** attempts, 60), error=repr(error))
-            if final:
-                self.store.set_order_state(order_id, "failed", note="The build stopped after repeated errors.")
+            uncertain = isinstance(error, WorldOutcomeUnknown)  # running it again could act twice
+            final = uncertain or attempts >= MAX_ATTEMPTS
+            self.store.settle_work("order", order_id, "failed" if final else "waiting", delay_s=min(2 ** attempts, 60),
+                                   error=f"outcome unknown: {error}" if uncertain else repr(error))
+            if final and self.store.order(order_id)["state"] != "live":
+                self.store.set_order_state(order_id, "failed", note="Stopped: the outcome of one operation has to be checked."
+                                           if uncertain else "The build stopped after repeated errors.")
 
     async def run_worker(self, poll_s: float = 1.0) -> None:
         """Carry out pending work, including work left over from before a restart."""
