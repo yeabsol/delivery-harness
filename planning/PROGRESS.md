@@ -2,7 +2,7 @@
 
 Evidence decides status. Times are real; UTC unless marked EAT.
 
-## M1 Foundation: NOT COMPLETE
+## M1 Foundation: COMPLETE, closed by the coordinator on 16 December
 
 Started 15 Dec 00:27 EAT. Local work finished 15 Dec about 01:40 EAT. Target 14:00 EAT.
 The first Codex review of `71d307d` found defects. The corrections the coordinator approved were made on 15 Dec, 07:41 to about 08:10 EAT: [M1_CORRECTIONS.md](M1_CORRECTIONS.md).
