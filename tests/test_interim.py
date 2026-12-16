@@ -17,7 +17,7 @@ from harness.config import Settings
 from harness.contracts import DeliverInput
 from harness.discovery import Findings
 from harness.gateway import Gateway, NotNow, Refusal
-from harness.interim import (InterimHost, UnwrappedWorld, _trusted_world, case, interim_router, interview, policy_at,
+from harness.interim import (with_shipping, InterimHost, UnwrappedWorld, _trusted_world, case, interim_router, interview, policy_at,
                              scenario_mode, staff,
                              unwrap)
 from harness.interim_policy import Decision, TicketFacts, day, decide
@@ -1177,6 +1177,15 @@ def test_inner_status_is_never_reported_as_a_payment(desk, status, outcome):
         run_halden(desk, world, facts())
         assert world.status() == ["with_person"]
     assert not world.did(*MONEY) and not any("sent" in args.get("text", "") for _, args in world.writes.values())
+
+
+def test_only_haldens_own_format_without_a_ship_line_means_no_shipping_fee():
+    line = {"name": "Boots", "paid": 4500}
+    assert with_shipping({"lines": {"L1": line}})["shipping_fee"] == 0  # as order HO-130 in Run 2
+    assert with_shipping({"lines": {"L1": line, "SHIP": {"paid": 595}}})["shipping_fee"] == 595  # as HO-127
+    for unknown in ({"lines": [line | {"line_id": "L1"}]}, {"lines": {}}, {"lines": {"L1": line, "S1": {"kind": "shipping", "paid": 595}}},
+                    {"lines": {"L1": line}, "shipping_line": {"paid": 595}}):
+        assert "shipping_fee" not in with_shipping(unknown)
 
 
 def test_people_are_found_under_personas():

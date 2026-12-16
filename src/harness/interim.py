@@ -149,7 +149,7 @@ def as_records(value, *names: str):
 
 def with_shipping(order: dict) -> dict:
     """The world's `SHIP` line is the shipping fee, not merchandise. Keep it apart from the returnable lines.
-    An order with readable lines and no `SHIP` line has no fee to give back."""
+    An order in Halden's format with no `SHIP` line has no fee to give back."""
     lines = as_records(order.get("lines"), "line_id")
     if not isinstance(lines, list) or not all(isinstance(line, dict) for line in lines):
         return order
@@ -159,7 +159,11 @@ def with_shipping(order: dict) -> dict:
     rest = [line for line in lines if line.get("line_id") != SHIPPING_LINE]
     if len(fees) == 1:
         return order | {"lines": rest, "shipping_fee": fees[0].get("paid"), "shipping_line": fees[0]}
-    return order | {"lines": lines} | ({} if fees or {"shipping_fee", "shipping"} & order.keys() else {"shipping_fee": 0})
+    # Only Halden's own format, a lookup by line id, says this. In any other format a missing fee stays unknown.
+    mentioned = fees or any("ship" in str(key).casefold() for key in order) or any(
+        "ship" in f"{line.get('line_id')} {line.get('kind')} {line.get('type')} {line.get('name')}".casefold() for line in lines)
+    no_fee = isinstance(order.get("lines"), dict) and lines and not mentioned
+    return order | {"lines": lines} | ({"shipping_fee": 0} if no_fee else {})
 
 
 def staff(view) -> list[dict]:
