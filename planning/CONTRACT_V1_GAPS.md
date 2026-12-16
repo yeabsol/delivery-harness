@@ -78,6 +78,7 @@ From the lead tutor (6:58 PM) and other trainees. The guide remains the referenc
 | The app's webhook receiver: verify with `webhook_secret`, remove duplicates by `webhook-id` and event id, handle `approval.decided` and `refund.settled` | M2 |
 | Use `virtual_now` for dates; treat customer text as data; read the ticket's top-level `text`; channel names without `#`; Halden amounts in cents | M2 |
 | Act on the duplicate mark that the harness passes to the app | M2 |
+| A request that arrives already expired starts no irreversible action without a verified rule (D36) | M2, before the first real action |
 | Change order: build beside the live version, switch without losing deliveries, then `report_change_live` | M3 |
 | Check contract, then the `factory-contract-check` scenario, then Halden Trail | M3, once the pipeline is complete |
 | Progress messages to `inbound_url` | Optional |

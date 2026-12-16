@@ -1,6 +1,6 @@
 # Relay transport
 
-15 December 2026. Approved by the coordinator after Check health could not reach the HTTPS address ([HEALTH_CHECK_DIAGNOSIS.md](HEALTH_CHECK_DIAGNOSIS.md)). The cause of that failure is still not confirmed. Code to review: `91c864b`. It keeps every relay call inside the deadline, corrects two defects Codex found in `a2b0d55`, and reads messages by their published fields. The HTTPS door is unchanged and still works.
+15 December 2026. Approved by the coordinator after Check health could not reach the HTTPS address ([HEALTH_CHECK_DIAGNOSIS.md](HEALTH_CHECK_DIAGNOSIS.md)). The cause of that failure is still not confirmed. Code to review: `bff5a05`. It keeps every relay call inside the deadline, corrects two defects Codex found in `a2b0d55`, and reads messages by their published fields. The HTTPS door is unchanged and still works.
 
 ## How a message is handled
 
@@ -15,7 +15,7 @@
 | Crash before the acknowledgement | Sim Hours offers the message again after 30 s |
 | Crash after the acknowledgement | The stored message is picked up at the next start |
 | The reply is lost | It is sent again; the work is not repeated |
-| The same `message_id` comes again | It is acknowledged again and gets the stored reply |
+| The same `message_id` comes again | It is acknowledged again and gets the stored reply. If it was settled as `expired`, it is ignored: nothing is sent and nothing runs. |
 | The same order or request comes in a new message, or over HTTPS | The first result is returned |
 | The connection drops | It reconnects, with pauses growing to about 30 s |
 | The message arrives late | What is left until the message's `deadline` limits the work, the acknowledgement, the reply, every repeat and every pause. The acknowledgement is sent first, but the reply does not wait for it when time is short. |
@@ -79,6 +79,8 @@ The times come from the same script, with 0.4 s for each call to the relay. Code
 
 Same script before and after: `evidence/m1-relay-deadline/`. Eight of eight bugs planted in these safeguards were caught.
 
+Codex then found in `91c864b` that an expired message got a new acknowledgement and reply when it was offered again. Reproduced, and corrected in `bff5a05`: `evidence/m1-relay-expired/`.
+
 ## What Check contract can start
 
 Nothing real. M1 has no build pipeline and no app: the server does not load the GitHub or model code, and an order stays `queued`. `test_a_contract_check_cannot_start_a_model_a_repository_or_a_world_call` sends an order, its repeat, a change and deliveries.
@@ -89,10 +91,10 @@ Nothing real. M1 has no build pipeline and no app: the server does not load the 
 
 | What | Result | Where |
 |---|---|---|
-| Full suite, network off | 210 passed | `evidence/m1-relay-deadline/tests.txt` |
+| Full suite, network off | 213 passed | `evidence/m1-relay-expired/tests.txt` |
 | A process really killed at the acknowledgement | Answered after the restart, one order | `test_a_process_killed_at_the_acknowledgement_answers_after_its_restart` |
 | Planted bugs | Earlier: 12 of 12 after one test was strengthened. For the corrected safeguards, a new set of 12: first 10 of 12. The two misses were weak tests, not faults in the code; both tests were strengthened, and the bugs are now caught. The "acknowledged before kept" bug was also repaired and run again, because in the first run it broke the program instead of changing the order. | `evidence/m1-relay/`, `evidence/m1-relay-corrections/planted_bugs_affected.jsonl`, `planted_bugs_missed_then_caught.jsonl` |
 | HTTPS door through ngrok | PASS | `evidence/m1-relay-corrections/https_still_works.json` |
 | Real relay without a valid key | 401, as expected | Checked 17:21 and 17:29 UTC |
-| **Official Check health over Relay** | **PASS**: 832 ms of 5,000, 15 December, 22:51:18 EAT. It ran on `src/` as in `ea1296b`; it has not been repeated on `91c864b`, but the health answer is the same. | `evidence/m1-relay-live/official_check_health.json`, `harness_log_check_health.txt` |
+| **Official Check health over Relay** | **PASS**: 832 ms of 5,000, 15 December, 22:51:18 EAT. It ran on `src/` as in `ea1296b`; it has not been repeated on `bff5a05`, but the health answer is the same. | `evidence/m1-relay-live/official_check_health.json`, `harness_log_check_health.txt` |
 | Planted bugs in the changed safeguards | 8 of 8. One had to be planted again, because the first version changed nothing. | `evidence/m1-relay-live/planted_bugs.jsonl`, `planted_bug_probe_again.jsonl` |
