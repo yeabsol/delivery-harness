@@ -1,0 +1,4 @@
+## 13 Help desk outage of 45 s through the real front door service (120 s limit)
+  first answer after 0.1 s: deferred Accepted; a temporary problem delayed it.
+  finished after 30 s, attempts 5: failed None
+  world: []

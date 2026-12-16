@@ -1,0 +1,7 @@
+F                                                                        [100%]
+=================================== FAILURES ===================================
+E   harness.models.ModelError: Models cannot return a valid mold
+/tmp/test_baseline_mold.py:22: harness.models.ModelError: Models cannot return a valid mold
+=========================== short test summary info ============================
+FAILED ../tmp/test_baseline_mold.py::test_factory_contract_real_world_shape_reaches_release_and_change[Halden Trail]
+1 failed in 1.85s

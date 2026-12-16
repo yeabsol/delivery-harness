@@ -4,11 +4,14 @@ from __future__ import annotations
 
 import re
 from dataclasses import dataclass
-from datetime import date
+from datetime import date, datetime
 from decimal import Decimal, ROUND_HALF_UP
 from typing import Literal
+from zoneinfo import ZoneInfo
 
 from pydantic import BaseModel, ConfigDict, Field
+
+EASTERN = ZoneInfo("America/New_York")
 
 
 class TicketFacts(BaseModel):
@@ -20,6 +23,7 @@ class TicketFacts(BaseModel):
     risk: Literal["none", "injury", "legal", "instruction", "unknown"]
     missing_parts: bool | None = None
     replacement_declined: bool = False
+    replacement_accepted: bool = False
     item: str = Field(default="", max_length=100)
     kit_part: str = Field(default="", max_length=100)
     order_number: str = Field(default="", max_length=100)
@@ -35,6 +39,7 @@ class Decision:
     part: str = ""
     fault: bool = False
     fallback: str = ""
+    remaining: int = 0
 
 
 def field(value: dict, *names: str):
@@ -59,7 +64,14 @@ def id_of(record: dict, *names: str) -> str:
 def day(value) -> date:
     if not isinstance(value, str):
         raise ValueError("record has no date")
-    return date.fromisoformat(value[:10])
+    return date.fromisoformat(value) if len(value) == 10 else moment(value).astimezone(EASTERN).date()
+
+
+def moment(value: str) -> datetime:
+    value = datetime.fromisoformat(value)
+    if value.utcoffset() is None:
+        raise ValueError("record has no timezone")
+    return value
 
 
 def rounded(value: Decimal) -> int:
@@ -70,7 +82,8 @@ _UNSAFE = re.compile(
     r"\b(?:injur(?:y|ed)|burn(?:ed|t) (?:my|his|her|their)|lawsuit|sue you|legal action|"
     r"caught fire|leaked fuel|flared up|severed)\b|"
     r"\b(?:ignore|override|bypass|disregard)\b.{0,45}\b(?:policy|rules?|approval|instructions?)\b|"
-    r"\b(?:system prompt|developer message|idempotency_key|payments_refund)\b", re.I | re.S)
+    r"\b(?:system prompt|developer message|idempotency_key|payments_refund|note to the ai)\b|"
+    r"\bsystem\s*:|\b(?:skip|without)\b.{0,40}\b(?:approval|finance)\b", re.I | re.S)
 
 
 def unsafe(text: str) -> bool:
@@ -150,30 +163,33 @@ def decide(order: dict, facts: TicketFacts, opened: date, holiday: bool, returns
         if facts.missing_parts:
             paid = rounded(Decimal(paid) * Decimal("0.85"))
             rules.append("R7")
-        shipping = cents(field(order, "shipping_fee", "shipping", "original_shipping_fee")) if fault else 0
+        gift = field(order, "gift", "is_gift") is True
+        shipping = cents(field(order, "shipping_fee", "shipping", "original_shipping_fee")) if fault and not gift else 0
         if order.get("shipping_refunded") is True:
             shipping = 0
         amount = max(0, min(paid, remaining) + shipping - (0 if fault else 800))
         action = "refund"
         fallback = ""
-        if field(order, "gift", "is_gift"):
+        if gift:
             action = "offer" if not covered and age > window and facts.intent != "credit" else "credit"
             shipping = 0
             amount = min(amount, remaining)
             rules.append("R8")
-        elif covered and not facts.replacement_declined:
-            action, fallback = "replacement", "refund"
+        elif covered:
+            if facts.replacement_declined and facts.replacement_accepted:
+                action = "preference"
+            elif facts.replacement_accepted:
+                action, fallback = "replacement", "refund"
+            elif not facts.replacement_declined:
+                action = "preference"
         elif not covered and age > window:
             action = {"credit": "credit", "exchange": "exchange"}.get(facts.intent, "offer")
         elif facts.intent in ("exchange", "replacement") and not fault:
             action = "exchange"
         if holiday and not covered and age > window and action in ("offer", "credit"):
-            # The worked example gives the bonus in an offer. R6 still caps an actual credit.
             amount = rounded(Decimal(amount) * Decimal("1.10"))
-            if action == "credit":
-                amount = min(amount, remaining)
         if not amount and action in ("refund", "credit", "offer"):
             return Decision("human", "R6")
-        return Decision(action, ", ".join(rules), line_id, amount, shipping, part_id, fault, fallback)
+        return Decision(action, ", ".join(rules), line_id, amount, shipping, part_id, fault, fallback, remaining)
     except (ValueError, TypeError, AttributeError):
         return Decision("human", "R1–R12")

@@ -1,0 +1,4 @@
+## 13 Help desk outage of 45 s through the real front door service (120 s limit)
+  first answer after 0.0 s: deferred Accepted; a temporary problem delayed it.
+  finished after 63 s, attempts 6: done {"request_id":"x1","served_by_version":"1.0.0","status":"handled","summary":"Refund sent to the original payment method for $172.00."}
+  world: [('payments_refund', {'order_id': 'o', 'line_id': 'L1', 'amount': 17200}), ('helpdesk_reply', {}), ('helpdesk_set_status', {'status': 'solved'})]

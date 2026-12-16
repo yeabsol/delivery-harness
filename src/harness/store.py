@@ -362,7 +362,8 @@ class Store(_Database):
 
     # --- deliveries ------------------------------------------------------------------------
     def claim_delivery(self, *, product_id: str, request_id: str, kind: str, virtual_now: str,
-                       request: dict[str, Any], retry_after_s: float) -> tuple[dict[str, Any], bool]:
+                       request: dict[str, Any], retry_after_s: float,
+                       interim_deadline: float | None = None) -> tuple[dict[str, Any], bool]:
         """Record a delivery once. The work item lets a restarted harness finish it."""
         now = utc_now_iso()
         with self.tx() as db:
@@ -373,6 +374,8 @@ class Store(_Database):
             if created:
                 db.execute("INSERT INTO pending_work VALUES ('delivery',?,'waiting',0,?,NULL,?,?)",
                            (canonical([product_id, request_id]), time.time() + retry_after_s, now, now))
+                if interim_deadline is not None:
+                    self._put_state(db, product_id, "interim-deadline/" + request_id, interim_deadline, "transport")
             return dict(db.execute("SELECT * FROM deliveries WHERE product_id=? AND request_id=?",
                                    (product_id, request_id)).fetchone()), created
 
@@ -531,12 +534,17 @@ class Store(_Database):
             db.execute("""INSERT OR IGNORE INTO approvals (product_id,approval_id,run_id,request_json,requested_at)
                           VALUES (?,?,?,?,?)""", (product_id, approval_id, run_id, canonical(request), utc_now_iso()))
 
-    def decide_approval(self, product_id: str, approval_id: str, decision: str, data: dict[str, Any]) -> None:
+    def decide_approval(self, product_id: str, approval_id: str, decision: str, data: dict[str, Any], *,
+                        case_state: tuple[str, dict, str] | None = None) -> None:
         """The first decision stands."""
         with self.tx() as db:
-            db.execute("""UPDATE approvals SET decision=?, decided_json=?, decided_at=?
+            changed = db.execute("""UPDATE approvals SET decision=?, decided_json=?, decided_at=?
                           WHERE product_id=? AND approval_id=? AND decision IS NULL""",
-                       (decision, canonical(data), utc_now_iso(), product_id, approval_id))
+                       (decision, canonical(data), utc_now_iso(), product_id, approval_id)).rowcount
+            if case_state is not None:
+                if not changed:
+                    raise StoreError("approval has already been decided or does not exist")
+                self._put_state(db, product_id, *case_state)
 
     def approval(self, product_id: str, approval_id: str) -> dict[str, Any] | None:
         return self.one("SELECT * FROM approvals WHERE product_id=? AND approval_id=?", product_id, approval_id)
@@ -552,13 +560,19 @@ class Store(_Database):
         return row["product_id"] if row else None
 
     def put_state(self, product_id: str, key: str, value: Any, version: str) -> None:
-        self.put_states(product_id, {key: value}, version)
+        with self.tx() as db:
+            self._put_state(db, product_id, key, value, version)
+
+    @staticmethod
+    def _put_state(db, product_id, key, value, version):
+        db.execute("""INSERT INTO app_state VALUES (?,?,?,?,?) ON CONFLICT(product_id,key) DO UPDATE SET
+                   value_json=excluded.value_json, written_by=excluded.written_by, updated_at=excluded.updated_at""",
+                   (product_id, key, canonical(value), version, utc_now_iso()))
 
     def put_states(self, product_id: str, values: dict[str, Any], version: str) -> None:
         with self.tx() as db:
-            db.executemany("""INSERT INTO app_state VALUES (?,?,?,?,?) ON CONFLICT(product_id,key) DO UPDATE SET
-                          value_json=excluded.value_json, written_by=excluded.written_by, updated_at=excluded.updated_at""",
-                           [(product_id, key, canonical(value), version, utc_now_iso()) for key, value in values.items()])
+            for key, value in values.items():
+                self._put_state(db, product_id, key, value, version)
 
     def get_state(self, product_id: str, key: str) -> Any:
         row = self.one("SELECT value_json FROM app_state WHERE product_id=? AND key=?", product_id, key)

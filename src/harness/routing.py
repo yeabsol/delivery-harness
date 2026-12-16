@@ -108,6 +108,7 @@ class Router:
     clock: Callable[[], float] = time.time
     sleep: Callable[[float], Any] = asyncio.sleep
     max_calls_per_run: int = 600
+    transient_cooldown_cap_s: float | None = None
     _health: dict[str, _Health] = field(default_factory=dict)
     _waiting: dict[str, int] = field(default_factory=dict)
 
@@ -243,12 +244,14 @@ class Router:
     def _close(self, name: str, error: ModelError) -> None:
         health = self._health.setdefault(name, _Health())
         health.failures += 1
+        stated = re.search(r"[0-9.]+", error.quota.get("retry-after", ""))
         if error.status in (400, 401, 403, 404):  # this will not get better by itself
             pause = 3600.0
+        elif self.transient_cooldown_cap_s is not None and not stated:
+            pause = min(2.0 ** min(health.failures, 10), self.transient_cooldown_cap_s)
         elif "Timeout" in str(error):  # trying it again at once would cost the same minutes again
-            pause = 900.0
+            pause = float(stated.group()) if stated and self.transient_cooldown_cap_s is not None else 900.0
         else:
-            stated = re.search(r"[0-9.]+", error.quota.get("retry-after", ""))
             pause = float(stated.group()) if stated else min(15.0 * 2 ** (health.failures - 1), 300)
         health.closed_until = self.clock() + pause
 

@@ -22,6 +22,7 @@ from .world import WorldOutcomeUnknown
 
 log = logging.getLogger(__name__)
 MAX_ATTEMPTS = 5
+INTERIM_FOLLOW_UP_S = 300
 
 
 class ContractError(Exception):
@@ -137,11 +138,11 @@ class FrontDoorService:
             # Sim Hours has given up on this call and may send it again. Starting now could act on the world for a
             # request that counts as missed, so nothing is stored and a new call in time is handled as the first one.
             raise ContractError("the deadline had passed before this request could be accepted; nothing was done")
-        row, created = self.store.claim_delivery(
+        row, _ = self.store.claim_delivery(
             product_id=request.product_id, request_id=request.request_id, kind=request.kind,
-            virtual_now=request.virtual_now, request=request.model_dump(), retry_after_s=budget)
-        if created and self.settings.interim_direct:
-            self._interim_deadline(request, time.time() + self.deliver_limit_s(request.product_id) - spent_s)
+            virtual_now=request.virtual_now, request=request.model_dump(), retry_after_s=budget,
+            interim_deadline=(time.time() + self.deliver_limit_s(request.product_id) - spent_s
+                              if self.settings.interim_direct else None))
         if row["input_hash"] != digest(request.model_dump()):
             log.warning("request %s was repeated with different content; the first one stands", request.request_id)
         if row["response_json"]:
@@ -155,7 +156,7 @@ class FrontDoorService:
         # The version working on it, which is no longer the live one if a switch happened meanwhile.
         return DeliverOutput(**self.store.answer_delivery(*key, DeliverOutput(
             request_id=request.request_id, status="deferred", served_by_version=stored["served_by_version"],
-            summary="Accepted; the app will finish this later.").model_dump()))
+            summary="Accepted; work continues from the saved request.").model_dump()))
 
     def accept_webhook(self, run_id: str, webhook_id: str, kind: str, data: dict[str, Any], at: str) -> None:
         """An event of the world for the app, such as a decision on an approval. Kept and started like a delivery;
@@ -165,10 +166,10 @@ class FrontDoorService:
             raise ContractError(f"no product belongs to run {run_id!r}")
         request = DeliverInput(product_id=product_id, request_id=f"webhook:{webhook_id}", kind=kind, virtual_now=at, payload=data)
         key = (product_id, request.request_id)
-        row, created = self.store.claim_delivery(product_id=product_id, request_id=request.request_id, kind=kind, virtual_now=at,
-                                           request=request.model_dump(), retry_after_s=self.answer_budget_s(product_id))
-        if created and self.settings.interim_direct:
-            self._interim_deadline(request, time.time() + self.deliver_limit_s(product_id))
+        row, _ = self.store.claim_delivery(product_id=product_id, request_id=request.request_id, kind=kind, virtual_now=at,
+                                           request=request.model_dump(), retry_after_s=self.answer_budget_s(product_id),
+                                           interim_deadline=(time.time() + self.deliver_limit_s(product_id)
+                                                             if self.settings.interim_direct else None))
         if row["state"] == "processing":
             self._start_delivery(key, DeliverInput(**json.loads(row["request_json"])))
 
@@ -214,6 +215,15 @@ class FrontDoorService:
                 else "Accepted; a temporary problem delayed it.").model_dump()
             if uncertain:  # running it again could act twice
                 self.store.fail_delivery(*key, f"outcome unknown: {error}", answer)
+            elif self.settings.interim_direct:
+                due = self.store.get_state(request.product_id, "interim-deadline/" + request.request_id)
+                if not isinstance(due, (int, float)) or time.time() >= due + INTERIM_FOLLOW_UP_S:
+                    self.store.fail_delivery(*key, repr(error), answer)
+                else:
+                    self.store.answer_delivery(*key, answer)
+                    self.store.settle_work("delivery", canonical(list(key)), "waiting",
+                                           delay_s=min(2 ** min(attempt, 4), 10))
+                    self._wake.set()
             elif attempt >= MAX_ATTEMPTS:
                 self.store.fail_delivery(*key, repr(error), answer)
             else:
@@ -255,7 +265,7 @@ class FrontDoorService:
                             self._start_delivery(key, DeliverInput(**json.loads(row["request_json"])))
                         # Looked at again later; finishing or failing the delivery closes it first.
                         self.store.settle_work("delivery", canonical(list(key)), "waiting",
-                                               delay_s=min(2 ** work["attempts"], 60))
+                                               delay_s=min(2 ** min(work["attempts"], 6), 60))
                 self.exporter.export_if_changed()
                 self._wake.clear()
                 try:
@@ -265,5 +275,3 @@ class FrontDoorService:
         finally:
             for task in [*self._orders, *self._inflight.values()]:
                 task.cancel()
-    def _interim_deadline(self, request: DeliverInput, deadline: float) -> None:
-        self.store.put_state(request.product_id, "interim-deadline/" + request.request_id, deadline, "transport")

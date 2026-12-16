@@ -255,6 +255,8 @@ class Gateway:
             try:
                 left = instance.effects_until - time.time() if instance.effects_until is not None else None
                 if left is not None and left <= 0:
+                    if sent:
+                        raise Refusal("effect_unconfirmed", "The keyed action has no confirmed result and its deadline passed")
                     raise Refusal("deadline_passed", "No action was sent on this attempt")
                 if reason := store.stopped(instance.run_id):
                     raise NotNow(f"the run is stopped: {reason}")

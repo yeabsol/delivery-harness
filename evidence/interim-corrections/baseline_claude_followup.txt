@@ -1,0 +1,15 @@
+## 10b Payment accepted, deadline passes before the reply; then the ticket comes again
+('rejected', 'Interim service refused the requested operation (deadline_passed)')
+  [('payments_refund', {'order_id': 'o', 'line_id': 'L1', 'amount': 17200})]
+ again: ('handled', 'Refund sent to the original payment method for $172.00.')
+  [('payments_refund', {'order_id': 'o', 'line_id': 'L1', 'amount': 17200}), ('helpdesk_reply', {}), ('helpdesk_set_status', {'status': 'solved'})]
+
+## 14 Names under which the practice check is recognised
+   Factory contract check {} -> True
+   Contract Check Co {'name': 'contract-check'} -> False
+   Contract Check {'scenario': 'factory-contract-check'} -> True
+   Acme Deliveries {'title': 'Smoke test'} -> False
+
+## 15 Replacement refused for another reason, unknown field names
+  delivery date called 'delivered': ('handled', 'I’m passing this to our support team to review.')
+  defective, no shipping fee: ('handled', 'Refund sent to the original payment method for $45.00.')
