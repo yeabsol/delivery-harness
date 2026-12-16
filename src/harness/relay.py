@@ -172,6 +172,9 @@ class Relay:
             log.error("relay item without a message_id, so it cannot be answered: %s", shape(item))
             return
         self.inbox.keep(message_id, str(kind), item)  # before the acknowledgement; see the top of this file
+        if self.inbox.message(message_id)["settled_as"] == "expired":  # final, so nothing is sent or done again
+            log.info("relay message %s has already expired; the new offer is ignored", message_id)
+            return
         self._start(message_id)
 
     def _start(self, message_id: str) -> None:

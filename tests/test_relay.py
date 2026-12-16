@@ -616,6 +616,24 @@ def test_after_the_deadline_only_the_stored_reply_is_sent_by_the_recovery(tmp_pa
     assert worker.inbox.message("m1")["settled_as"] == "expired"
 
 
+@pytest.mark.parametrize("settled_as,calls", [("expired", 0), ("accepted", 2), ("duplicate", 2)])
+def test_only_an_expired_message_is_left_alone_when_it_is_offered_again(tmp_path, settled_as, calls):
+    """Codex on 91c864b: the new offer of an expired message got an acknowledgement and a reply with fresh time."""
+    worker = Clocked(tmp_path, -1 if settled_as == "expired" else 3, [settled_as, "duplicate"])
+    worker.relay._answer = None  # would fail if a tool were run
+    worker.run()
+    before, worker.calls = worker.inbox.message("m1"), []
+
+    async def offer_again():
+        worker.relay._receive({"message_id": "m1", "kind": "health", "deadline": when(time.time() + 5)} | call("describe", {}))
+        await asyncio.gather(*worker.relay._tasks.values())
+    asyncio.run(offer_again())
+    assert before["settled_as"] == settled_as and len(worker.calls) == calls
+    assert worker.inbox.message("m1")["reply_json"] == before["reply_json"]
+    if settled_as == "expired":
+        assert worker.inbox.message("m1") == before
+
+
 @pytest.mark.parametrize("answers", [["silent"], ["refused", "refused", "silent"]])
 def test_repeats_stay_inside_the_deadline_and_the_recovery_starts_after_it(tmp_path, answers):
     worker = Clocked(tmp_path, 0.4, [*answers, "expired"])

@@ -1,0 +1,5 @@
+WARNING  harness.relay:relay.py:256 relay health m1: reply expired -1.0 s before its deadline
+WARNING  harness.relay:relay.py:219 relay message None has no readable deadline; counting from its arrival
+=========================== short test summary info ============================
+FAILED tests/test_relay.py::test_only_an_expired_message_is_left_alone_when_it_is_offered_again[expired-0]
+1 failed, 2 passed, 63 deselected in 1.60s

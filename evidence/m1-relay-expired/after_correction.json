@@ -1,0 +1,15 @@
+{
+ "first offer": {
+  "relay calls": [
+   {
+    "call": "endpoint_reply",
+    "timeout": 5.0
+   }
+  ],
+  "settled as": "expired"
+ },
+ "offered again": {
+  "relay calls": [],
+  "settled as": "expired"
+ }
+}
