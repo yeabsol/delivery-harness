@@ -1208,3 +1208,32 @@ def test_interviews_have_a_time_limit_and_never_raise(behaviour):
     asyncio.run(interview(Discovery(), Findings(view=view), "halden", .2))
     assert time.monotonic() - started < 2
     assert asked[0] == ("rosa", "How do you measure success?") and len(asked) == (1 if behaviour == "slow" else 3)
+
+
+def test_the_outage_answer_seen_in_run_1_is_retried_and_paid_once(desk):
+    """Copied from Run 1 at 16:24 UTC, when it was wrongly stored as a delivered reply."""
+    def outage(tool):
+        return {"data": {"replayed": False, "response": {"error": "service_unavailable", "status": 503}, "status": "unavailable",
+                         "tool": tool}, "error": None, "grade": None, "ok": True}
+    down = {"helpdesk_get_ticket": 1, "payments_refund": 1, "helpdesk_reply": 1, "helpdesk_set_status": 1}
+
+    def refuse(name):
+        if down.get(name):
+            down[name] -= 1
+            return outage(name)
+        return None
+    world = HaldenWorld(halden_order(18000, "2030-12-01"), "Too big, tags on.", refuse=refuse)
+    for _ in range(4):
+        with pytest.raises(NotNow):
+            run_halden(desk, world, facts())
+    assert run_halden(desk, world, facts())[0].status == "handled"
+    assert world.did(*MONEY) == [("refund", "L1", 17200)] and world.status() == ["solved"]
+
+
+def test_a_refusal_in_the_same_format_keeps_its_code(desk):
+    body = {"data": {"replayed": False, "response": {"error": "out_of_stock", "status": 409}, "status": "error",
+                     "tool": "payments_replacement"}, "error": None, "grade": None, "ok": True}
+    world = HaldenWorld(halden_order(4500, "2030-12-10"), "It arrived cracked.",
+                        refuse=lambda name: body if name == "payments_replacement" else None)
+    run_halden(desk, world, facts(condition="defective"))
+    assert world.did(*MONEY) == [("refund", "L1", 4500), ("refund", "SHIP", 695)]
