@@ -4,5 +4,5 @@
 
 ## Only for Claude Code
 
-- You implement; Codex reviews. Do not declare a milestone complete: the coordinator does that after the review.
+- Since 16 December 2026 Codex implements and you review its new work when asked. Do not change code unless asked. Do not declare a milestone complete: the coordinator does that.
 - End every milestone report with a short interview preparation section: what was built, why it matters, how it works, and which official requirements it meets.

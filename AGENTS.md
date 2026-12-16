@@ -8,8 +8,8 @@ Read by Codex directly, and by Claude Code through `CLAUDE.md`. Keep shared rule
 |---|---|
 | Owner | Final decisions, accounts, keys, registration |
 | ChatGPT | Coordinator: approves milestones and scope |
-| Claude Code | Implementation |
-| Codex | Independent review. It does not rely on the implementer's claims. |
+| Codex | Implementation since 16 December 2026, afternoon: `planning/HANDOVER_TO_CODEX.md` |
+| Claude Code | Independent review of Codex's new work, when asked. It does not rely on the implementer's claims. Until then it implemented M1 and M2. |
 
 ## Before any implementation decision
 

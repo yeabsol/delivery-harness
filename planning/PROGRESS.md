@@ -61,4 +61,4 @@ Tests: 213 passed, 0 failed, 0 skipped, with the network off (`evidence/m1-relay
 
 ## Later milestones
 
-M2: **in progress, not passed**. State, rehearsals a to k and what is open: [M2_STATUS.md](M2_STATUS.md). M3: the live-change path is written and passes scripted tests only. M4 to M9: not started.
+M2: **in progress, not passed**. State, rehearsals a to k and what is open: [M2_STATUS.md](M2_STATUS.md). Development passed to Codex on 16 December: [HANDOVER_TO_CODEX.md](HANDOVER_TO_CODEX.md). M3: the live-change path is written and passes scripted tests only. M4 to M9: not started.

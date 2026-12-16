@@ -41,3 +41,4 @@ Newest last. A decision that changes section 2 of [PLAN.md](PLAN.md) needs the o
 | D35 | `deliver` answers `rejected` when no product is live | It fits the schema, and a successful answer would be false. Coordinator, 16 Dec. | Check contract refuses it |
 | D36 | A request that arrives already expired must not start an irreversible action until M2 has a verified rule for it. Late recovery never runs the tool again. | Coordinator, 16 Dec. M1 has no real actions, so **M2 must build this before it connects any.** | M2 defines the rule |
 | D37 | M1 is closed. Its history is pushed with its authors and commit ids unchanged, and M2 starts. | Coordinator, 16 Dec, after 9 of 9 contract checks | - |
+| D38 | Codex develops and Claude Code reviews Codex's new work: [HANDOVER_TO_CODEX.md](HANDOVER_TO_CODEX.md) | Coordinator, 16 Dec, because of the interim deadline. | The coordinator decides otherwise |
