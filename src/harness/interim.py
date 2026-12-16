@@ -94,6 +94,10 @@ def unwrap(tool: str, answer):
     data = answer.get("data")
     inner = data.get("response") if isinstance(data, dict) and "response" in data else data
     error = answer.get("error")
+    # A service answer carries its own status. Anything but "ok" is not a success, whatever the outer flag says.
+    status = data.get("status", "ok") if isinstance(data, dict) and "response" in data else "ok"
+    if not error and status != "ok":
+        error = inner if isinstance(inner, dict) and field(inner, "code", "error") else {"code": str(status)}
     if not answer["ok"] or error:
         error = error or inner
         code = field(error, "code", "error", "status") if isinstance(error, dict) else error

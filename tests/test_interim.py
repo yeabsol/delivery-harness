@@ -1137,6 +1137,9 @@ def test_ticket_from_before_the_change_keeps_its_limit(desk):
     ({"ok": False, "data": None, "error": {"code": "exceeds_remaining"}}, Refusal, "exceeds_remaining"),
     ({"ok": False, "data": None, "error": "not_found"}, Refusal, "not_found"),
     ({"ok": False, "data": None, "error": {"code": "unavailable", "message": "503"}}, NotNow, None),
+    ({"ok": True, "data": {"status": "unavailable", "response": {}}, "error": None}, NotNow, None),
+    ({"ok": True, "data": {"status": "error", "response": {"code": "exceeds_remaining"}}, "error": None}, Refusal, "exceeds_remaining"),
+    ({"ok": True, "data": {"status": "refused", "response": None}, "error": None}, Refusal, "refused"),
 ])
 def test_envelope_errors_are_never_successes(answer, error, code):
     with pytest.raises(error) as caught:
@@ -1154,6 +1157,21 @@ def test_outage_inside_the_envelope_retries_with_the_same_key(desk):
         run_halden(desk, world, facts())
     run_halden(desk, world, facts())
     assert world.did(*MONEY) == [("refund", "L1", 17200)] and world.status() == ["solved"]
+
+
+@pytest.mark.parametrize("status,outcome", [("unavailable", "retry"), ("error", "with_person")])
+def test_inner_status_is_never_reported_as_a_payment(desk, status, outcome):
+    body = {"ok": True, "data": {"status": status, "response": {}, "tool": "payments_refund"}, "error": None, "grade": None}
+    world = HaldenWorld(halden_order(18000, "2030-12-01"), "Too big, tags on.",
+                        refuse=lambda name: body if name == "payments_refund" else None)
+    if outcome == "retry":
+        with pytest.raises(NotNow):
+            run_halden(desk, world, facts())
+        assert not world.writes
+    else:
+        run_halden(desk, world, facts())
+        assert world.status() == ["with_person"]
+    assert not world.did(*MONEY) and not any("sent" in args.get("text", "") for _, args in world.writes.values())
 
 
 def test_people_are_found_under_personas():
