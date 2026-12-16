@@ -16,6 +16,7 @@ starts after it. A reply that missed it is sent by a separate recovery step, whi
 from __future__ import annotations
 
 import asyncio
+import contextlib
 import json
 import logging
 import random
@@ -43,6 +44,8 @@ CALL_TIMEOUT_S = 10.0
 MAX_OUTPUT_BYTES = 64 * 1024
 MAX_REFUSALS = 5
 REPLY_RESERVE_S = 1.5  # kept free for sending the reply
+SHORT_LIMIT_S = 5.0  # for such a call there is no time to open a new connection
+WARM_EVERY_S = 10.0  # keeps two connections open beside the poll, for an acknowledgement and a reply
 RECOVERY_TIMEOUT_S = 5.0  # for each late reply; never used while a reply can still be on time
 LIMITS_S = {"describe": 5.0, "submit_order": 10.0, "order_status": 5.0}  # published; `deliver` depends on the product
 SETTLED = frozenset({"accepted", "duplicate", "expired", "unknown"})
@@ -127,7 +130,8 @@ class Relay:
                         log.info("relay message %s is picked up again after a restart", message_id)
                         self._start(message_id)
                 try:
-                    async with _Session(self.url, self._key()) as client:
+                    session = _Session(self.url, self._key())
+                    async with session as client, _background(session.keep_warm()):
                         self._client = client
                         log.info("relay connected")
                         while True:
@@ -199,7 +203,8 @@ class Relay:
                 if row["reply_json"] is None:
                     self.inbox.keep_reply(message_id, await self._answer_safely(kind, item, call, deadline))
                 # The acknowledgement was sent first. It is waited for only as long as the reply can spare.
-                await asyncio.wait({acknowledged}, timeout=max(0.0, deadline.left() - REPLY_RESERVE_S))
+                spare = 0.0 if deadline.limit_s <= SHORT_LIMIT_S else max(0.0, deadline.left() - REPLY_RESERVE_S)
+                await asyncio.wait({acknowledged}, timeout=spare)
                 reply = json.loads(self.inbox.message(message_id)["reply_json"])
                 settled = await self._reply(message_id, kind, reply, deadline)
                 await acknowledged
@@ -250,7 +255,7 @@ class Relay:
                 timeout = (RECOVERY_TIMEOUT_S if late else
                            deadline.share(CALL_TIMEOUT_S, 0.5 if deadline.left() > REPLY_RESERVE_S else 1.0))
                 status = (await self._send("endpoint_reply", {"message_id": message_id} | reply, timeout,
-                                           fresh=late or attempt > 1)).get("status")
+                                           fresh=late or (attempt > 1 and deadline.limit_s > SHORT_LIMIT_S))).get("status")
                 if status not in SETTLED:
                     raise RelayRefused(f"unexpected status {status!r}")
                 self.inbox.settle(message_id, status)
@@ -376,7 +381,9 @@ class _Session:
 
         async def note(response: httpx2.Response) -> None:
             self.statuses.append(response.status_code)
+        self._url = url
         self._http = httpx2.AsyncClient(headers={"Authorization": f"Bearer {key}"}, timeout=WAIT_S + 15,
+                                        limits=httpx2.Limits(max_connections=100, max_keepalive_connections=20, keepalive_expiry=120),
                                         event_hooks={"response": [note]})
         self._client = Client(streamable_http_client(url, http_client=self._http))
 
@@ -396,6 +403,28 @@ class _Session:
             await self._client.__aexit__(*error)
         finally:
             await self._http.__aexit__(None, None, None)
+
+
+    async def keep_warm(self) -> None:
+        """Opening a connection can take seconds, and a health check has five in all."""
+        async def touch() -> None:
+            try:
+                await self._http.get(httpx2.URL(self._url).join("/robots.txt"), timeout=CALL_TIMEOUT_S)
+            except httpx2.HTTPError:
+                pass  # the poll notices a lost connection
+        while True:
+            await asyncio.gather(touch(), touch())
+            await asyncio.sleep(WARM_EVERY_S)
+
+
+@contextlib.asynccontextmanager
+async def _background(work):
+    task = asyncio.create_task(work)
+    try:
+        yield
+    finally:
+        task.cancel()
+        await asyncio.gather(task, return_exceptions=True)
 
 
 async def _call(client: Client, tool: str, arguments: dict[str, Any], timeout_s: float) -> dict[str, Any]:

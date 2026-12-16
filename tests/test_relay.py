@@ -571,6 +571,54 @@ def test_a_silent_relay_call_leaves_time_for_a_second_try(tmp_path):
     assert asyncio.run(go()) < 5
 
 
+def test_health_is_answered_within_a_second_when_new_connections_are_slow(tmp_path, monkeypatch):
+    """16 December 2026: opening a connection took 2.4 s, so every answer to a health check came too late."""
+    monkeypatch.setattr("harness.relay.WARM_EVERY_S", 0.5)
+
+    async def go():
+        relay, app, opened = FakeRelay(), FakeRelay.app, {}
+
+        def slow_to_open():
+            inner = app(relay)
+
+            async def door(scope, receive, send):
+                if scope["type"] == "http" and tuple(scope["client"]) not in opened:
+                    opened[tuple(scope["client"])] = True
+                    await asyncio.sleep(2.4)
+                return await inner(scope, receive, send)
+            return door
+        relay.app = slow_to_open
+        async with relay.running(), harness_on(relay, tmp_path):
+            await until(lambda: relay.polls > 2, 20)
+            await asyncio.sleep(3.5)
+            times = []
+            for number in range(3):
+                started = time.monotonic()
+                relay.offer(f"h{number}", kind="health")
+                await relay.answer(f"h{number}")
+                times.append(time.monotonic() - started)
+                await asyncio.sleep(0.5)
+            return times
+    assert max(asyncio.run(go())) < 1
+
+
+def test_a_silent_acknowledgement_does_not_hold_up_a_health_answer(tmp_path):
+    async def go():
+        relay, real = FakeRelay(), FakeRelay._tool
+
+        async def tool(name, arguments):
+            if name == "endpoint_inbox_ack":
+                await asyncio.sleep(30)
+            return await real(relay, name, arguments)
+        relay._tool = tool
+        async with relay.running(), harness_on(relay, tmp_path):
+            started = time.monotonic()
+            relay.offer("m1", kind="health")
+            await relay.answer("m1")
+            return time.monotonic() - started
+    assert asyncio.run(go()) < 1
+
+
 class Clocked:
     """A relay worker whose calls are noted, with the time that was left. `answers` says what each call meets."""
 
