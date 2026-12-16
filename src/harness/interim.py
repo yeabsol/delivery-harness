@@ -11,13 +11,14 @@ from dataclasses import asdict, replace
 from pathlib import Path
 from urllib.parse import urlsplit
 
+import httpx2
 from jsonschema import ValidationError, validate
 
 from .contracts import DeliverOutput
 from .discovery import Findings, people
 from .forge import Repository
 from .gateway import ApprovalGroup, Instance, LiveWorld, NotNow, Refusal, approval_id_in, takes_key
-from .interim_policy import Decision, TicketFacts, day, decide, field, id_of, moment, unsafe
+from .interim_policy import Decision, TicketFacts, _line_balance, day, decide, field, id_of, moment, unsafe
 from .models import ModelError
 from .mold import Guard
 from .pipeline import Folder, GateRefused, Pipeline, _next_version
@@ -25,7 +26,7 @@ from .redact import split_secrets
 from .routing import For, LIGHT, ROUTES, Router, RunStopped
 from .service import INTERIM_FOLLOW_UP_S
 from .store import digest
-from .world import WorldClient
+from .world import DEFAULT_TRANSIENT, WorldClient
 
 DISCLOSURE = "Wednesday interim contingency: direct model interpretation with coded policy checks. No application was generated or examined."
 READS = frozenset({
@@ -37,6 +38,12 @@ PRACTICE_JOB_QUESTION = (
     "What scheduled job will the Factory practice run send? Please confirm its exact event and payload, required contents, "
     "the tool and destination if any, and how the run checks completion."
 )
+
+
+SHIPPING_LINE = "SHIP"  # payments_get_order: "the shipping fee is the line SHIP"
+READ_BUDGET_S = 30  # room for a slow answer and one repeat; live answers took up to 18 s
+SCHEMA_BUDGET_S = 25
+MODEL_RETRY_S = 60  # with less time left, a message that could not be read goes to a person
 
 
 def interim_router(settings, store) -> Router:
@@ -74,6 +81,64 @@ def scenario_mode(client_name: str, view: dict) -> str | None:
     modes = {mode for slug, mode in (("halden-trail", "halden"), ("factory-contract-check", "smoke"),
                                      ("contract-check", "smoke"), ("contract-check-shop", "smoke")) if slug in identities}
     return next(iter(modes)) if len(modes) == 1 else None
+
+
+def unwrap(tool: str, answer):
+    """The service's own answer inside the world's envelope {ok, data: {status, response}, error}. Other shapes pass as they are."""
+    if not (isinstance(answer, dict) and type(answer.get("ok")) is bool and {"data", "error"} & answer.keys()):
+        return answer
+    data = answer.get("data")
+    inner = data.get("response") if isinstance(data, dict) and "response" in data else data
+    error = answer.get("error")
+    if not answer["ok"] or error:
+        error = error or inner
+        code = field(error, "code", "error", "status") if isinstance(error, dict) else error
+        text = json.dumps(error, ensure_ascii=False)
+        if DEFAULT_TRANSIENT.search(text) or code in ("unavailable", "timeout", "rate_limited"):
+            raise NotNow(f"{tool}: {text[:200]}")
+        raise Refusal(str(code or "refused"), f"{tool}: {text[:200]}")
+    return inner
+
+
+class UnwrappedWorld(LiveWorld):
+    """Opens the envelope before the gateway records the result, so a refusal is never stored as a success."""
+
+    async def _send(self, tool, arguments, key):
+        return unwrap(tool, await super()._send(tool, arguments, key))
+
+
+class KeptOpen(httpx2.AsyncBaseTransport):
+    """One connection pool for the many short sessions of a run, so each call does not set up TLS again."""
+
+    def __init__(self):
+        self._inner = httpx2.AsyncHTTPTransport()
+
+    async def handle_async_request(self, request):
+        return await self._inner.handle_async_request(request)
+
+    async def aclose(self):
+        return None  # a session ends; the pool stays until the harness does
+
+    async def close(self):
+        await self._inner.aclose()
+
+
+def with_shipping(order: dict) -> dict:
+    """The world's `SHIP` line is the shipping fee, not merchandise. Keep it apart from the returnable lines."""
+    lines = order.get("lines")
+    if not isinstance(lines, list):
+        return order
+    fees = [line for line in lines if isinstance(line, dict) and line.get("line_id") == SHIPPING_LINE]
+    if len(fees) != 1:
+        return order
+    return order | {"lines": [line for line in lines if line is not fees[0]], "shipping_fee": fees[0].get("paid"),
+                    "shipping_line": fees[0]}
+
+
+def staff(view) -> list[dict]:
+    """The world lists its people under data.personas."""
+    inner = view.get("data") if isinstance(view, dict) and isinstance(view.get("data"), dict) else view
+    return people(inner) or (people({"people": inner.get("personas")}) if isinstance(inner, dict) else [])
 
 
 def customer_identity(record: dict, prefix: str = "customer") -> dict:
@@ -171,13 +236,13 @@ class InterimPipeline(Pipeline):
             async with self._stage(order, "mold", route="mold" if mode == "halden" else None) as entry:
                 discovery = self._discovery(order, folder, client, found, entry)
                 if mode == "smoke":
-                    sam = next((person for person in people(found.view) if str(person["id"]).casefold() == "sam"
+                    sam = next((person for person in staff(found.view) if str(person["id"]).casefold() == "sam"
                                 or str(person.get("display_name") or person.get("name") or "").casefold().split()[:1] == ["sam"]), None)
                     if sam:
                         await discovery._ask(sam["id"], PRACTICE_JOB_QUESTION, "Confirm the scheduled practice delivery before any effects")
                 await discovery.survey()
                 if not self.store.conversation(order_id):
-                    for person in people(found.view)[:5]:
+                    for person in staff(found.view)[:5]:
                         question = (
                             "Which rule, limit, or exception should this desk take from your area, and has it changed?"
                             if mode == "halden" else "What should the Factory practice run do, and how is success checked?"
@@ -261,15 +326,16 @@ class InterimHost:
         self.store, self.credentials, self.router, self.gateway, self.releases = store, credentials, router, gateway, releases
         self._cases: dict[tuple[str, str], asyncio.Lock] = {}
         self._worlds = {}
+        self._transport = KeptOpen()
 
     async def close(self) -> None:
-        return None
+        await self._transport.close()
 
     def _world(self, release):
         order_id = release["order_id"]
         if order_id not in self._worlds:
-            self._worlds[order_id] = LiveWorld(
-                WorldClient.for_order(self.store, self.credentials, order_id, "app", reads=READS), None)
+            self._worlds[order_id] = UnwrappedWorld(
+                WorldClient.for_order(self.store, self.credentials, order_id, "app", reads=READS, transport=self._transport), None)
         return self._worlds[order_id]
 
     async def dispatch(self, delivery):
@@ -365,7 +431,11 @@ class InterimHost:
             facts = await self.router.complete_json("read", interpretation_prompt(message), TicketFacts.model_validate,
                 tries=1, call=For(calls.instance.run_id, request.product_id, request_id=request.request_id),
                 max_tokens=420, patience_s=min(25, max(.1, calls.left() - 30)), timeout_s=10)
-        except (ModelError, ValueError):
+        except ModelError as error:
+            if calls.left() > MODEL_RETRY_S:
+                raise NotNow("The message could not be read yet") from error
+            return case(Decision("human", "R1–R12"))
+        except ValueError:
             return case(Decision("human", "R1–R12"))
         if facts.risk != "none":
             return case(Decision("human", "R11"))
@@ -403,16 +473,30 @@ class InterimHost:
         if type(count) is not int or count < 0:
             return case(Decision("human", "R11"))
         try:
-            opened = field(item, "opened_at", "created_at", "created", "opened")
+            # The world's ticket carries no opening time. Its first ticket.created event says when it arrived.
+            opened = field(item, "opened_at", "created_at", "created", "opened") or self._arrived(request)
             policy = policy_at(store=self.store, product=request.product_id, run=calls.instance.run_id,
                                opened=opened, event_time=request.virtual_now)
             when = day(opened or request.virtual_now)
         except (ValueError, TypeError):
             return case(Decision("human", "R10, R11"))
         decision = decide(order, facts, when, policy == 15000, count, message=message)
+        if decision.shipping and isinstance(fee := order.get("shipping_line"), dict):
+            try:
+                decision = replace(decision, shipping_line=SHIPPING_LINE, shipping_remaining=_line_balance(fee)[2])
+            except ValueError:
+                pass  # its balance is unknown, so a refund of it stays with a person
         if decision.action == "credit" and not recipient_verified:
             return case(Decision("identify", "R8, R9" if gift else "R9"))
         return case(decision, policy, order_id, customer)
+
+    def _arrived(self, request) -> str:
+        times = [request.virtual_now]
+        for row in self.store.all("SELECT virtual_now,request_json FROM deliveries WHERE product_id=? AND kind='ticket.created'",
+                                  request.product_id):
+            if json.loads(row["request_json"])["payload"].get("ticket_id") == request.payload.get("ticket_id"):
+                times.append(row["virtual_now"])
+        return min(times, key=moment)
 
     async def _read_order(self, calls, order_id):
         try:
@@ -422,7 +506,7 @@ class InterimHost:
                 raise
             return None
         order = result.get("order", result) if isinstance(result, dict) else None
-        return order if isinstance(order, dict) and order else None
+        return with_shipping(order) if isinstance(order, dict) and order else None
 
     async def _approval(self, calls, approval, pending):
         request, product = calls.delivery.request, calls.instance.product_id
@@ -701,7 +785,7 @@ class CaseTools:
     async def schemas(self):
         if self._offered is None:
             try:
-                async with asyncio.timeout(min(8, max(0.05, self.follow_up_until - time.time()))):
+                async with asyncio.timeout(min(SCHEMA_BUDGET_S, max(0.05, self.follow_up_until - time.time()))):
                     self._offered = await self.world.schemas()
             except TimeoutError as error:
                 raise NotNow("Could not read the world schema in time") from error
@@ -748,7 +832,7 @@ class CaseTools:
         if self.left() <= 0:
             raise Refusal("deadline_passed")
         try:
-            async with asyncio.timeout(min(12, self.left())):
+            async with asyncio.timeout(min(READ_BUDGET_S, self.left())):
                 return await self.gateway.perform(self.instance, "look", {"tool": tool, "arguments": args},
                                                   self.delivery.request.request_id)
         except TimeoutError as error:

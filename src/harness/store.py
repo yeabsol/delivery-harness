@@ -596,6 +596,13 @@ class Store(_Database):
                                ORDER BY not_before LIMIT 1) RETURNING *""", (utc_now_iso(), time.time())).fetchone()
             return dict(row) if row else None
 
+    def postpone_delivery(self, product_id: str, request_id: str, delay_s: float) -> None:
+        """Try an open delivery again soon. Its first attempt runs beside the work item, which is then still waiting."""
+        with self.tx() as db:
+            db.execute("""UPDATE pending_work SET state='waiting', not_before=?, updated_at=?
+                          WHERE kind='delivery' AND ref=? AND state IN ('waiting','running')""",
+                       (time.time() + delay_s, utc_now_iso(), canonical([product_id, request_id])))
+
     def settle_work(self, kind: str, ref: str, state: str, *, delay_s: float = 0, error: str | None = None) -> None:
         """Finish, fail or postpone a claimed item. An item already closed elsewhere stays closed."""
         with self.tx() as db:

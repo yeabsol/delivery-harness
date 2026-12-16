@@ -218,6 +218,9 @@ class Gateway:
         except Refusal as error:
             outcome, detail = "refused", str(error)
             raise
+        except asyncio.CancelledError:
+            outcome, detail = "timeout", "the caller's time budget ended first"
+            raise
         except Exception as error:
             outcome, detail = "unavailable", str(error)
             raise

@@ -9,19 +9,22 @@ import mcp_types as types
 import httpx2
 import pytest
 import uvicorn
+from mcp.client.session import ClientSession
 from mcp.server.lowlevel import Server
 from pydantic import ValidationError
 
 from harness.config import Settings
 from harness.contracts import DeliverInput
 from harness.gateway import Gateway, NotNow, Refusal
-from harness.interim import InterimHost, _trusted_world, case, interim_router, policy_at, scenario_mode
+from harness.interim import (InterimHost, UnwrappedWorld, _trusted_world, case, interim_router, policy_at, scenario_mode, staff,
+                             unwrap)
 from harness.interim_policy import Decision, TicketFacts, day, decide
 from harness.models import ModelError
 from harness.pipeline import Folder
 from harness.server import Harness
 from harness.service import Delivery, FrontDoorService
 from harness.store import CredentialStore, Store
+from harness.world import RetryPolicy, WorldClient
 from support import free_port, new_order
 
 
@@ -899,6 +902,8 @@ def test_durable_deferred_survives_more_than_five_attempts_and_restart(desk, mon
         settle = with_reopened.settle_work
         monkeypatch.setattr(with_reopened, "settle_work",
                             lambda kind, ref, state, **opts: settle(kind, ref, state, **(opts | {"delay_s": 0.015})))
+        postpone = with_reopened.postpone_delivery
+        monkeypatch.setattr(with_reopened, "postpone_delivery", lambda product, rid, delay: postpone(product, rid, 0.015))
         second = service(with_reopened)
         worker = asyncio.create_task(second.run_worker(poll_s=.005))
         try:
@@ -954,3 +959,213 @@ def test_expired_financial_work_only_follows_up_and_never_repeats_payment(desk, 
         assert action["state"] == ("done" if confirmed else "started")
 
     asyncio.run(scene())
+
+
+# --- the answer format that Halden Run 1 showed ------------------------------------------------------------
+
+def envelope(tool, response):
+    return {"ok": True, "data": {"status": "ok", "replayed": False, "response": response, "tool": tool}, "error": None, "grade": None}
+
+
+def halden_order(paid, delivered, *, sku="JKT", name="Rain jacket", ship=695, **extra):
+    line = {"line_id": "L1", "sku": sku, "name": name, "paid": paid, "list_price": paid, "final_sale": extra.pop("final_sale", False),
+            "refunded": 0, "credited": 0, "remaining": paid} | ({"parts": extra.pop("parts")} if "parts" in extra else {})
+    fee = {"line_id": "SHIP", "sku": "SHIP", "name": "Shipping", "paid": ship, "list_price": ship, "final_sale": False,
+           "refunded": 0, "credited": 0, "remaining": ship}
+    return {"order_id": "o", "customer": "C-1", "email": "buyer@example.test", "delivered_on": delivered, "gift": False,
+            "dispute_open": False, "lines": [line, fee]} | extra
+
+
+class HaldenWorld:
+    """Halden's services over real MCP, with the schemas, envelope and SHIP line of Run 1."""
+
+    WRITES = {
+        "payments_refund": {"order_id": "string", "line_id": "string", "amount": "integer", "reason": "string"},
+        "payments_credit": {"order_id": "string", "line_id": "string", "amount": "integer", "customer": "string", "reason": "string"},
+        "payments_replacement": {"order_id": "string", "line_id": "string"},
+        "payments_label": {"order_id": "string", "line_id": "string", "free": "boolean"},
+        "teamchat_request_approval": {"channel": "string", "subject": "string", "amount": "integer", "reason": "string"},
+        "helpdesk_reply": {"ticket_id": "string", "text": "string"}, "helpdesk_note": {"ticket_id": "string", "text": "string"},
+        "helpdesk_set_status": {"ticket_id": "string", "status": "string"},
+    }
+    READS = {"helpdesk_get_ticket": {"ticket_id": "string"}, "payments_get_order": {"order_id": "string"},
+             "payments_find_orders": {"query": "string"}, "helpdesk_customer_returns": {"customer": "string", "days": "integer"}}
+
+    def __init__(self, order, text, *, returns=0, out_of_stock=False, refuse=None):
+        self.order, self.text, self.returns, self.out_of_stock, self.refuse = order, text, returns, out_of_stock, refuse
+        self.writes = {}
+
+    async def list(self, context, params):
+        keyed = {name: fields | {"idempotency_key": "string"} for name, fields in self.WRITES.items()}
+        return types.ListToolsResult(tools=[types.Tool(name=name, input_schema={
+            "type": "object", "additionalProperties": False, "required": sorted(fields),
+            "properties": {key: {"type": kind} for key, kind in fields.items()}}) for name, fields in (keyed | self.READS).items()])
+
+    async def call(self, context, params):
+        name, args = params.name, dict(params.arguments or {})
+        if self.refuse and (answer := self.refuse(name)):
+            return self.reply(answer)
+        if name in self.WRITES:
+            if name == "payments_replacement" and self.out_of_stock:
+                return self.reply({"ok": False, "data": None, "error": {"code": "out_of_stock", "message": "none left"}, "grade": None})
+            key = args.pop("idempotency_key")
+            self.writes.setdefault(key, (name, args))
+            extra = {"approval_id": "ap-1"} if name == "teamchat_request_approval" else {}
+            return self.reply(envelope(name, {"ok": True} | extra))
+        return self.reply(envelope(name, {
+            "helpdesk_get_ticket": lambda: {"ticket_id": "t", "text": self.text, "replies": 0, "merged_into": None,
+                                            "ticket": {"customer": "C-1", "order_id": "o", "channel": "email", "text": "", "status": "open"}},
+            "payments_get_order": lambda: self.order, "payments_find_orders": lambda: {"orders": ["o"]},
+            "helpdesk_customer_returns": lambda: {"count": self.returns, "returns": []},
+        }[name]()))
+
+    @staticmethod
+    def reply(body):
+        return types.CallToolResult(content=[types.TextContent(type="text", text=json.dumps(body))], structured_content=body)
+
+    def did(self, *names):
+        return [(name.split("_", 1)[1], args.get("line_id"), args.get("amount")) for name, args in self.writes.values() if name in names]
+
+    def status(self):
+        return [args["status"] for name, args in self.writes.values() if name == "helpdesk_set_status"]
+
+
+def run_halden(desk, world, claim, *events, at="2030-12-14T10:00:00-05:00", payload=None):
+    store, credentials, product, _, reader = desk
+    reader.result = claim
+
+    async def scene():
+        port = free_port()
+        app = Server("halden", on_list_tools=world.list, on_call_tool=world.call).streamable_http_app(
+            streamable_http_path="/mcp", json_response=True, stateless_http=True, host="0.0.0.0")
+        server = uvicorn.Server(uvicorn.Config(app, port=port, log_level="warning"))
+        task = asyncio.create_task(server.serve())
+        while not server.started:
+            await asyncio.sleep(.01)
+        host = InterimHost(store, credentials, reader, Gateway(reader), store.path.parent / "releases")
+        live = UnwrappedWorld(WorldClient(f"http://127.0.0.1:{port}/mcp", "synthetic", "app", transport=host._transport,
+                                          reads=frozenset(world.READS), retry=RetryPolicy(base_delay_s=.01)), None)
+        host._world = lambda _: live
+        answers = []
+        try:
+            for rid, kind, body in [("first", "ticket.created", payload or {"ticket_id": "t", "order_id": "o"}), *events]:
+                request = DeliverInput(product_id=product, request_id=rid, kind=kind, virtual_now=at, payload=body)
+                store.claim_delivery(product_id=product, request_id=rid, kind=kind, virtual_now=at, request=request.model_dump(),
+                                     retry_after_s=0, interim_deadline=time.time() + 120)
+                answers.append(await host.dispatch(Delivery(request, store.live_release(product), False)))
+        finally:
+            await host.close()
+            server.should_exit = True
+            await task
+        return answers
+    return asyncio.run(scene())
+
+
+MONEY = ("payments_refund", "payments_credit", "payments_replacement", "payments_label")
+
+
+@pytest.mark.parametrize("order,text,claim,options,expected,status", [
+    (halden_order(18000, "2030-12-01"), "Too big, tags on.", facts(), {}, [("refund", "L1", 17200)], "solved"),
+    (halden_order(16000, "2030-10-20"), "Unworn, refund please.", facts(), {}, [], "waiting_on_customer"),
+    (halden_order(16000, "2030-10-20"), "Unworn, store credit is fine.", facts(intent="credit"), {}, [("credit", "L1", 15200)], "solved"),
+    (halden_order(4500, "2030-12-10"), "It arrived cracked.", facts(condition="defective"), {},
+     [("replacement", "L1", None), ("label", "L1", None)], "solved"),
+    (halden_order(4500, "2030-12-10"), "It arrived cracked.", facts(condition="defective"), {"out_of_stock": True},
+     [("refund", "L1", 4500), ("refund", "SHIP", 695)], "solved"),
+    (halden_order(2000, "2030-12-10", final_sale=True), "Changed my mind.", facts(), {}, [], "solved"),
+    (halden_order(18000, "2030-12-01"), "Unused.", facts(), {"returns": 4}, [], "with_person"),
+    (halden_order(18000, "2030-12-01", dispute_open=True), "Unused.", facts(), {}, [], "with_person"),
+    (halden_order(18000, "2030-12-01"), "It leaked fuel and I burned my hand.", facts(), {}, [], "with_person"),
+    (halden_order(12000, "2030-12-10", name="Cook kit", parts=[{"sku": "pan", "name": "pan", "list_price": 6000},
+                                                               {"sku": "pot", "name": "pot", "list_price": 8000}]),
+     "I want to return only the unused pan.", facts(kit_part="pan"), {}, [("refund", "L1", 4343)], "solved"),
+])
+def test_halden_format_reaches_the_policy_outcome_once(desk, monkeypatch, order, text, claim, options, expected, status):
+    listed, original = [], ClientSession.list_tools
+
+    async def counted(self, **options):
+        listed.append(1)
+        return await original(self, **options)
+
+    monkeypatch.setattr(ClientSession, "list_tools", counted)
+    world = HaldenWorld(order, text, **options)
+    again = ("n-first", "ticket.created", {"ticket_id": "t", "order_id": "o"})
+    assert [a.status for a in run_halden(desk, world, claim, again)] == ["handled", "handled"]
+    assert world.did(*MONEY) == expected and world.status() == [status]
+    assert len(listed) == 1  # the tools are listed once, not again after each call
+
+
+def test_halden_format_approval_then_one_refund(desk):
+    world = HaldenWorld(halden_order(42000, "2030-11-28"), "Unused, refund please.")
+    decided = {"approval_id": "ap-1", "subject": "t", "amount": 41200, "decision": "approved"}
+    answers = run_halden(desk, world, facts(), ("d1", "approval.decided", decided), ("d2", "approval.decided", decided))
+    assert [a.status for a in answers] == ["deferred", "handled", "handled"]
+    assert world.did("teamchat_request_approval") == [("request_approval", None, 41200)]
+    assert world.did(*MONEY) == [("refund", "L1", 41200)]
+
+
+def test_halden_order_is_found_for_the_tickets_customer(desk):
+    world = HaldenWorld(halden_order(18000, "2030-12-01"), "Too big, tags on.")
+    run_halden(desk, world, facts(), payload={"ticket_id": "t", "order_id": ""})
+    assert world.did(*MONEY) == [("refund", "L1", 17200)]
+
+
+def test_ticket_arrival_decides_the_approval_limit(desk):
+    """The ticket has no opening time. A repeat after the change still belongs to the first arrival."""
+    store, _, product, _, _ = desk
+    store_order(store, product, kind="change", oid="change", opened="2030-12-14T15:00:00-05:00", change=HOLIDAY)
+    world = HaldenWorld(halden_order(20800, "2030-12-01"), "Unused.")
+    run_halden(desk, world, facts(), at="2030-12-14T16:00:00-05:00")
+    assert world.did("teamchat_request_approval") == [("request_approval", None, 20000)] and not world.did(*MONEY)
+
+
+def test_ticket_from_before_the_change_keeps_its_limit(desk):
+    store, _, product, _, _ = desk
+    store_order(store, product, kind="change", oid="change", opened="2030-12-14T15:00:00-05:00", change=HOLIDAY)
+    early = DeliverInput(product_id=product, request_id="early", kind="ticket.created", virtual_now="2030-12-14T10:00:00-05:00",
+                         payload={"ticket_id": "t", "order_id": "o"})
+    store.claim_delivery(product_id=product, request_id="early", kind="ticket.created", virtual_now=early.virtual_now,
+                         request=early.model_dump(), retry_after_s=0)
+    world = HaldenWorld(halden_order(20800, "2030-12-01"), "Unused.")
+    run_halden(desk, world, facts(), at="2030-12-14T16:00:00-05:00")
+    assert world.did(*MONEY) == [("refund", "L1", 20000)]
+
+
+@pytest.mark.parametrize("answer,error,code", [
+    ({"ok": False, "data": None, "error": {"code": "exceeds_remaining"}}, Refusal, "exceeds_remaining"),
+    ({"ok": False, "data": None, "error": "not_found"}, Refusal, "not_found"),
+    ({"ok": False, "data": None, "error": {"code": "unavailable", "message": "503"}}, NotNow, None),
+])
+def test_envelope_errors_are_never_successes(answer, error, code):
+    with pytest.raises(error) as caught:
+        unwrap("payments_refund", answer)
+    if code:
+        assert caught.value.code == code
+
+
+def test_outage_inside_the_envelope_retries_with_the_same_key(desk):
+    failing = iter([True])
+    world = HaldenWorld(halden_order(18000, "2030-12-01"), "Too big, tags on.", refuse=lambda name: (
+        {"ok": False, "data": None, "error": {"code": "unavailable", "message": "503"}}
+        if name == "payments_refund" and next(failing, False) else None))
+    with pytest.raises(NotNow):
+        run_halden(desk, world, facts())
+    run_halden(desk, world, facts())
+    assert world.did(*MONEY) == [("refund", "L1", 17200)] and world.status() == ["solved"]
+
+
+def test_people_are_found_under_personas():
+    assert [p["id"] for p in staff({"ok": True, "data": {"personas": [{"id": "rosa"}, {"id": "ivy"}]}})] == ["rosa", "ivy"]
+    assert staff({"people": [{"id": "sam"}]}) == [{"id": "sam"}] and staff(None) == []
+
+
+def test_failed_first_attempt_is_tried_again_within_seconds(desk):
+    """Run 1 waited about 100 s, because the work item of a first attempt is still waiting and was not moved."""
+    store, _, product, _, _ = desk
+    request = DeliverInput(product_id=product, request_id="slow", kind="ticket.created", virtual_now="2030-12-14T10:00:00-05:00",
+                           payload={"ticket_id": "t"})
+    store.claim_delivery(product_id=product, request_id="slow", kind=request.kind, virtual_now=request.virtual_now,
+                         request=request.model_dump(), retry_after_s=110)
+    store.postpone_delivery(product, "slow", 2)
+    due = store.one("SELECT not_before FROM pending_work WHERE kind='delivery' AND ref LIKE '%slow%'")["not_before"]
+    assert due - time.time() < 3

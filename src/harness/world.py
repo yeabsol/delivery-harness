@@ -165,6 +165,8 @@ class WorldClient:
         async def send(client: Client):
             nonlocal sent
             sent = True
+            # Each call opens a new session, and the SDK would list every tool again to check the answer's schema.
+            client.session._tool_output_schemas.setdefault(tool, schemas[tool]["output_schema"])
             result = await client.call_tool(tool, arguments)
             data = result.structured_content
             if data is None:

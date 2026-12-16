@@ -221,8 +221,7 @@ class FrontDoorService:
                     self.store.fail_delivery(*key, repr(error), answer)
                 else:
                     self.store.answer_delivery(*key, answer)
-                    self.store.settle_work("delivery", canonical(list(key)), "waiting",
-                                           delay_s=min(2 ** min(attempt, 4), 10))
+                    self.store.postpone_delivery(*key, min(2 ** min(attempt, 4), 10))
                     self._wake.set()
             elif attempt >= MAX_ATTEMPTS:
                 self.store.fail_delivery(*key, repr(error), answer)
