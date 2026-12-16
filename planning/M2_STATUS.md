@@ -43,7 +43,7 @@ K's defects did not come back: facts were stated, the damage rule came first, an
 
 All three make the gate stricter about its own checks; none lets a product through that fails a check.
 
-**Also found:** Kaspersky Endpoint Security on this computer sometimes replaces OpenRouter's certificate. The harness then refuses the connection, which is right. This explains the connection errors of today; nothing was changed.
+**Also found:** Kaspersky Endpoint Security on this computer sometimes replaces OpenRouter's certificate. The harness then refuses the connection, which is right. I saw this once directly; it probably explains today's other connection errors too. Nothing was changed.
 
 ## Why K failed
 
