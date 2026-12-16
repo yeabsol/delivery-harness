@@ -15,8 +15,10 @@ from pydantic import ValidationError
 
 from harness.config import Settings
 from harness.contracts import DeliverInput
+from harness.discovery import Findings
 from harness.gateway import Gateway, NotNow, Refusal
-from harness.interim import (InterimHost, UnwrappedWorld, _trusted_world, case, interim_router, policy_at, scenario_mode, staff,
+from harness.interim import (InterimHost, UnwrappedWorld, _trusted_world, case, interim_router, interview, policy_at,
+                             scenario_mode, staff,
                              unwrap)
 from harness.interim_policy import Decision, TicketFacts, day, decide
 from harness.models import ModelError
@@ -1169,3 +1171,22 @@ def test_failed_first_attempt_is_tried_again_within_seconds(desk):
     store.postpone_delivery(product, "slow", 2)
     due = store.one("SELECT not_before FROM pending_work WHERE kind='delivery' AND ref LIKE '%slow%'")["not_before"]
     assert due - time.time() < 3
+
+
+@pytest.mark.parametrize("behaviour", ["slow", "error", "answers"])
+def test_interviews_have_a_time_limit_and_never_raise(behaviour):
+    asked = []
+
+    class Discovery:
+        async def _ask(self, person, question, why):
+            asked.append((person, question))
+            if behaviour == "slow":
+                await asyncio.sleep(60)
+            if behaviour == "error":
+                raise RuntimeError("outage")
+
+    view = {"ok": True, "data": {"personas": [{"id": "rosa", "suggested_questions": ["How do you measure success?"]}, {"id": "ivy"}]}}
+    started = time.monotonic()
+    asyncio.run(interview(Discovery(), Findings(view=view), "halden", .2))
+    assert time.monotonic() - started < 2
+    assert asked[0] == ("rosa", "How do you measure success?") and len(asked) == (1 if behaviour == "slow" else 3)

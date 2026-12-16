@@ -171,7 +171,7 @@ class Discovery:
         self.findings, self._save, self.max_rounds, self.reserve = findings, save, max_rounds, reserve
 
     # --- looking and asking ---------------------------------------------------------------------
-    async def survey(self) -> None:
+    async def survey(self, *, ask: bool = True) -> None:
         """What needs no model: the brief, the tools, every document, and the questions the world suggests."""
         found = self.findings
         if found.view is None:
@@ -189,7 +189,7 @@ class Discovery:
                     if content is not None:
                         found.documents[str(name)] = content
         self._save(found)
-        for person in people(found.view):
+        for person in people(found.view) if ask else []:
             for question in person.get("suggested_questions") or []:
                 await self._ask(person["id"], str(question), "suggested by the client's world")
 
@@ -208,6 +208,7 @@ class Discovery:
         except WorldError as error:
             answer = f"(refused: {error})"
         if isinstance(answer, dict):
+            answer = answer["data"] if isinstance(answer.get("data"), dict) else answer
             answer = answer.get("answer") or answer.get("text") or json.dumps(answer, ensure_ascii=False)
         self.store.add_answer(self.order, person, question, str(answer), why)
 

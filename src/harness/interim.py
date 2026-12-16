@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import asyncio
 import json
+import logging
 import re
 import shutil
 import time
@@ -40,9 +41,12 @@ PRACTICE_JOB_QUESTION = (
 )
 
 
+log = logging.getLogger(__name__)
+
 SHIPPING_LINE = "SHIP"  # payments_get_order: "the shipping fee is the line SHIP"
 READ_BUDGET_S = 30  # room for a slow answer and one repeat; live answers took up to 18 s
 SCHEMA_BUDGET_S = 25
+INTERVIEW_S, CHANGE_INTERVIEW_S = 180, 60  # for all questions of one order together
 MODEL_RETRY_S = 60  # with less time left, a message that could not be read goes to a person
 
 
@@ -103,8 +107,16 @@ def unwrap(tool: str, answer):
 class UnwrappedWorld(LiveWorld):
     """Opens the envelope before the gateway records the result, so a refusal is never stored as a success."""
 
+    def __init__(self, client, reader):
+        super().__init__(client, reader)
+        self._seen: set[str] = set()
+
     async def _send(self, tool, arguments, key):
-        return unwrap(tool, await super()._send(tool, arguments, key))
+        answer = await super()._send(tool, arguments, key)
+        if key is None and tool not in self._seen:
+            self._seen.add(tool)
+            log.info("first answer of %s has the fields %s", tool, json.dumps(field_names(answer))[:1500])
+        return unwrap(tool, answer)
 
 
 class KeptOpen(httpx2.AsyncBaseTransport):
@@ -139,6 +151,35 @@ def staff(view) -> list[dict]:
     """The world lists its people under data.personas."""
     inner = view.get("data") if isinstance(view, dict) and isinstance(view.get("data"), dict) else view
     return people(inner) or (people({"people": inner.get("personas")}) if isinstance(inner, dict) else [])
+
+
+async def interview(discovery, found, mode: str, limit_s: float) -> None:
+    """Ask the client's people. The answers are records only: coded policy decides. Time or errors never stop the release."""
+    team = staff(found.view)[:5]
+    if mode == "smoke":
+        team = [p for p in team if str(p["id"]).casefold() == "sam"
+                or str(p.get("display_name") or p.get("name") or "").casefold().split()[:1] == ["sam"]] or team
+    general = ("Which rule, limit, or exception should this desk take from your area, and has it changed?"
+               if mode == "halden" else PRACTICE_JOB_QUESTION)
+    questions = [(p["id"], str(q)) for p in team for q in p.get("suggested_questions") or []] + [(p["id"], general) for p in team]
+    try:
+        async with asyncio.timeout(limit_s):
+            for person, question in questions:
+                try:
+                    await discovery._ask(person, question, "Confirm the scope of the interim policy")
+                except Exception as error:
+                    log.warning("question to %s was not answered: %s", person, type(error).__name__)
+    except TimeoutError:
+        log.warning("the interviews stopped at their %d s limit; the release continues", limit_s)
+
+
+def field_names(value, depth: int = 4):
+    """The shape of an answer without any of its values."""
+    if isinstance(value, dict):
+        return {key: field_names(inner, depth - 1) if depth else "..." for key, inner in value.items()}
+    if isinstance(value, list):
+        return [field_names(value[0], depth - 1)] if value and depth else []
+    return type(value).__name__
 
 
 def customer_identity(record: dict, prefix: str = "customer") -> dict:
@@ -235,19 +276,8 @@ class InterimPipeline(Pipeline):
         if mold is None:
             async with self._stage(order, "mold", route="mold" if mode == "halden" else None) as entry:
                 discovery = self._discovery(order, folder, client, found, entry)
-                if mode == "smoke":
-                    sam = next((person for person in staff(found.view) if str(person["id"]).casefold() == "sam"
-                                or str(person.get("display_name") or person.get("name") or "").casefold().split()[:1] == ["sam"]), None)
-                    if sam:
-                        await discovery._ask(sam["id"], PRACTICE_JOB_QUESTION, "Confirm the scheduled practice delivery before any effects")
-                await discovery.survey()
-                if not self.store.conversation(order_id):
-                    for person in staff(found.view)[:5]:
-                        question = (
-                            "Which rule, limit, or exception should this desk take from your area, and has it changed?"
-                            if mode == "halden" else "What should the Factory practice run do, and how is success checked?"
-                        )
-                        await discovery._ask(person["id"], question, "Confirm the scope of the interim policy")
+                await discovery.survey(ask=False)
+                await interview(discovery, found, mode, CHANGE_INTERVIEW_S if base else INTERVIEW_S)
                 if mode == "halden":
                     previous = before.read("mold") if before else None
                     folder.write("findings", asdict(found))
@@ -255,7 +285,7 @@ class InterimPipeline(Pipeline):
                         async with asyncio.timeout(30):
                             mold = (await discovery.change_mold(previous, version) if previous else
                                     await discovery.make_mold(version))
-                    except (ModelError, TimeoutError):
+                    except (ModelError, TimeoutError, ValueError, KeyError, TypeError):
                         mold = defaults_mold(order, version, previous)
                         entry["note"] = "Model mold unavailable; using documented Halden rules. Discovery preserved."
                 else:
