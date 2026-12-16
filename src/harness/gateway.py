@@ -103,6 +103,14 @@ def takes_key(schema: dict[str, Any]) -> bool:
     return "idempotency_key" in (schema["input_schema"].get("properties") or {})
 
 
+@dataclass(frozen=True)
+class ApprovalGroup:
+    """One internally planned payment with fixed amounts and distinct business keys."""
+
+    key: str
+    amounts: dict[str, int]
+
+
 @dataclass
 class Instance:
     """One running version of one product, as the gateway knows it."""
@@ -115,6 +123,7 @@ class Instance:
     run_id: str | None = None
     token: str = field(default_factory=lambda: secrets.token_urlsafe(32), repr=False)
     effects_until: float | None = None
+    approval_group: ApprovalGroup | None = None
 
 
 class Gateway:
@@ -288,6 +297,12 @@ class Gateway:
             amount = arguments.get(guard.amount_field)
             if not isinstance(amount, (int, float)) or isinstance(amount, bool):
                 raise Refusal("approval_required", f"{tool} has no readable {guard.amount_field}")
+            approval_key = key
+            if (group := instance.approval_group) and key in group.amounts:
+                if amount != group.amounts[key]:
+                    raise Refusal("approval_required", "The payment differs from the approved split")
+                amount = sum(group.amounts.values())
+                approval_key = group.key
             if amount <= guard.limit:
                 continue
             row = instance.store.approval(instance.product_id, str(approval_id)) if approval_id else None
@@ -296,7 +311,7 @@ class Gateway:
             asked = json.loads(row["request_json"]).get(guard.approval_amount_field)
             if not isinstance(asked, (int, float)) or amount > asked:
                 raise Refusal("approval_required", f"{amount} is more than the approved {asked}")
-            if not instance.store.use_approval(instance.product_id, str(approval_id), key):
+            if not instance.store.use_approval(instance.product_id, str(approval_id), approval_key):
                 raise Refusal("approval_used", "this approval was already used for another action")
 
     # --- builder --------------------------------------------------------------------------------------------

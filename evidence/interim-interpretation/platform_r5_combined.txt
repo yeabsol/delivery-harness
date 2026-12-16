@@ -1,0 +1,28 @@
+
+## guide tool names, reason optional
+   E1 handled | Refund sent to the original payment method for $172.00. | ['refund', 'reply', 'set_status']
+   E4 handled | A replacement and a free return label were arranged. | ['replacement', 'label', 'reply', 'set_status']
+   late credit handled | Please share the order number or the email on the order. | ['reply', 'set_status']
+   exchange handled | Which item or SKU would you like in exchange? | ['reply', 'set_status']
+   email only, empty order_id handled | Please share the order number or the email on the order. | ['reply', 'set_status']
+   E2 deferred | Waiting for finance approval under R10 | ['request_approval', 'note']
+
+## guide tool names, reason REQUIRED
+   E1 handled | Refund sent to the original payment method for $172.00. | ['refund', 'reply', 'set_status']
+   E4 handled | A replacement and a free return label were arranged. | ['replacement', 'label', 'reply', 'set_status']
+   late credit handled | Please share the order number or the email on the order. | ['reply', 'set_status']
+   exchange handled | Which item or SKU would you like in exchange? | ['reply', 'set_status']
+   email only, empty order_id handled | Please share the order number or the email on the order. | ['reply', 'set_status']
+   E2 deferred | Waiting for finance approval under R10 | ['request_approval', 'note']
+
+## tool names as shown in the world viewer
+   E1 handled | Refund sent to the original payment method for $172.00. | ['reply']
+   E4 handled | A replacement and a free return label were arranged. | ['replacement', 'label', 'reply']
+   late credit handled | Please share the order number or the email on the order. | ['reply']
+   exchange handled | Which item or SKU would you like in exchange? | ['reply']
+   email only, empty order_id handled | Please share the order number or the email on the order. | ['reply']
+   E2 deferred | Waiting for finance approval under R10 | ['request_approval', 'note']
+
+## contract check
+{('Contract check shop', '{}'): 'smoke', ('Contract check', "{'name': 'Contract check'}"): 'smoke', ('Contract check shop', "{'title': 'Factory contract check'}"): 'smoke'}
+  scheduled job: ('deferred', 'Practice scheduled job recorded; execution awaits confirmed requirements')

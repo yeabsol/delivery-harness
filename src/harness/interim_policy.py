@@ -45,6 +45,8 @@ class Decision:
     fault: bool = False
     fallback: str = ""
     remaining: int = 0
+    shipping_line: str = ""
+    shipping_remaining: int = 0
 
 
 def field(value: dict, *names: str):
@@ -99,29 +101,68 @@ def _name(record: dict) -> str:
     return str(field(record, "name", "title", "sku", "product") or "").casefold().strip()
 
 
-def _choose(records: list[dict], hint: str) -> dict:
+def _contains(text: str, phrase: str) -> bool:
+    return bool(phrase and re.search(r"(?<!\w)" + re.escape(phrase) + r"(?!\w)", text, re.I))
+
+
+def _choose(records: list[dict], hint: str, message: str) -> dict:
     if len(records) == 1:
         return records[0]
-    query = hint.casefold().strip()
-    matches = [r for r in records if query and _name(r) and (query == _name(r) or _name(r) in query)]
+    matches = [r for r in records if _contains(message, _name(r))]
+    if not matches and _contains(message, hint.strip()):
+        matches = [r for r in records if _contains(_name(r), hint.strip())]
     if len(matches) != 1:
         raise ValueError("one returned line must be identified")
     return matches[0]
 
 
-def decide(order: dict, facts: TicketFacts, opened: date, holiday: bool, returns: int) -> Decision:
+def _kit_part(line: dict, facts: TicketFacts, message: str) -> dict | None:
+    parts = line.get("parts") or []
+    part_hint = facts.kit_part.strip()
+    if not parts:
+        if _contains(message, part_hint) and not _contains(part_hint, _name(line)):
+            raise ValueError("the requested component has no verified kit record")
+        return None
+    if not isinstance(parts, list) or any(not isinstance(part, dict) or not _name(part) for part in parts):
+        raise ValueError("the kit contents are not known")
+    named = [part for part in parts if _contains(message, _name(part))]
+    if len(named) == 1:
+        name = _name(named[0])
+        if _contains(part_hint, name):
+            return named[0]
+        # A model can swap the part and parent names. Require explicit partial-return wording to repair that.
+        if (_contains(facts.item, name) and _contains(part_hint, _name(line))
+                and re.search(r"\b(?:only|just)\b", message, re.I)):
+            return named[0]
+    if named or part_hint or facts.missing_parts is None:
+        raise ValueError("whether a specific kit part or the whole kit is returned is unclear")
+    return None
+
+
+def _line_balance(line: dict) -> tuple[int, int, int]:
+    paid = cents(field(line, "paid", "amount_paid", "price_paid"))
+    refund_value = field(line, "refunded", "amount_refunded")
+    remaining_value = field(line, "remaining", "remaining_paid")
+    if remaining_value is None and refund_value is None:
+        raise ValueError("the refundable balance is unknown")
+    refunded = cents(refund_value) if refund_value is not None else max(0, paid - cents(remaining_value))
+    remaining = min(paid - refunded, cents(remaining_value)) if remaining_value is not None else paid - refunded
+    if remaining < 0:
+        raise ValueError("the recorded balance is inconsistent")
+    return paid, refunded, remaining
+
+
+def decide(order: dict, facts: TicketFacts, opened: date, holiday: bool, returns: int, *, message: str = "") -> Decision:
     """Apply the worked policy in cents. Uncertain or unsupported facts yield a human handoff."""
     if facts.risk != "none" or returns > 3 or field(order, "dispute_open", "open_dispute") is True:
         return Decision("human", "R11")
-    if facts.condition in ("unknown", "other") or (facts.intent == "other" and facts.condition != "defective"):
-        return Decision("human", "R1–R3")
     try:
         if field(order, "dispute_open", "open_dispute") is not False or type(field(order, "gift", "is_gift")) is not bool:
             raise ValueError("dispute and gift status must be known")
         currency = field(order, "currency")
         if currency is not None and str(currency).upper() != "USD":
             raise ValueError("unknown currency")
-        line = _choose(field(order, "lines", "items") or [], facts.item)
+        line = _choose(field(order, "lines", "items") or [], facts.item, message)
         line_id = id_of(line, "line_id", "id", "order_line_id", "item_id")
         if type(line.get("final_sale")) is not bool:
             raise ValueError("final-sale status must be known")
@@ -138,33 +179,26 @@ def decide(order: dict, facts: TicketFacts, opened: date, holiday: bool, returns
         covered = (defect and opened <= anniversary) or (facts.condition == "wrong_item" and age <= 30)
         if line["final_sale"] and not (defect and covered):
             return Decision("decline", "R4")
+        if facts.condition == "unknown":
+            return Decision("clarify_condition", "R1–R3")
+        if facts.condition == "other" or (facts.intent == "other" and not defect):
+            return Decision("human", "R1–R3")
         if fault and not covered:
             return Decision("decline", "R3")
         window = 45 if holiday and (11, 15) <= (delivered.month, delivered.day) <= (12, 31) else 30
         if not covered and age > 60:
             return Decision("decline", "R2")
-        paid = cents(field(line, "paid", "amount_paid", "price_paid"))
-        refund_value = field(line, "refunded", "amount_refunded")
-        remaining_value = field(line, "remaining", "remaining_paid")
-        if remaining_value is None and refund_value is None:
-            raise ValueError("the refundable balance is unknown")
-        refunded = cents(refund_value) if refund_value is not None else max(0, paid-cents(remaining_value))
-        remaining = min(paid-refunded, cents(remaining_value)) if remaining_value is not None else paid-refunded
-        if remaining < 0:
-            raise ValueError("the recorded balance is inconsistent")
+        paid, refunded, remaining = _line_balance(line)
         rules = ["R3" if covered else "R1" if age <= window else "R2", "R5", "R6"]
         part_id = ""
-        if facts.kit_part:
-            parts = line.get("parts") or []
-            selected = _choose(parts, facts.kit_part)
+        if selected := _kit_part(line, facts, message):
+            parts = line["parts"]
             part_id = id_of(selected, "part_id", "id", "sku")
             total = sum(cents(p.get("list_price")) for p in parts)
             if not total:
                 raise ValueError("kit list prices are missing")
             paid = max(0, rounded(Decimal(paid) * cents(selected.get("list_price")) / total) - refunded)
             rules.append("R12")
-        elif line.get("parts") and facts.missing_parts is None:
-            raise ValueError("whether the whole kit is returned is unclear")
         if facts.missing_parts:
             paid = rounded(Decimal(paid) * Decimal("0.85"))
             rules.append("R7")

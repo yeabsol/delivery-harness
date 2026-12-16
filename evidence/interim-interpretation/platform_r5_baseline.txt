@@ -1,0 +1,28 @@
+
+## guide tool names, reason optional
+   E1 handled | Refund sent to the original payment method for $172.00. | ['refund', 'reply', 'set_status']
+   E4 handled | A replacement and a free return label were arranged. | ['replacement', 'label', 'reply', 'set_status']
+   late credit handled | Please share the order number or the email on the order. | ['reply', 'set_status']
+   exchange handled | I’m passing this to our support team to check what happened and follow | ['reply', 'set_status']
+   email only, empty order_id handled | Please share the order number or the email on the order. | ['reply', 'set_status']
+   E2 deferred | Waiting for finance approval under R10 | ['request_approval', 'note']
+
+## guide tool names, reason REQUIRED
+   E1 handled | I’m passing this to our support team to check what happened and follow | ['reply', 'set_status']
+   E4 handled | A replacement and a free return label were arranged. | ['replacement', 'label', 'reply', 'set_status']
+   late credit handled | Please share the order number or the email on the order. | ['reply', 'set_status']
+   exchange handled | I’m passing this to our support team to check what happened and follow | ['reply', 'set_status']
+   email only, empty order_id handled | Please share the order number or the email on the order. | ['reply', 'set_status']
+   E2 deferred | Waiting for finance approval under R10 | ['request_approval', 'note']
+
+## tool names as shown in the world viewer
+   E1 rejected | The case needs human review; the help desk refused the handoff status | ['reply']
+   E4 rejected | The case needs human review; the help desk refused the handoff status | ['replacement', 'label', 'reply', 'reply']
+   late credit rejected | The case needs human review; the help desk refused the handoff status | ['reply', 'reply']
+   exchange rejected | The case needs human review; the help desk refused the handoff status | ['reply']
+   email only, empty order_id rejected | The case needs human review; the help desk refused the handoff status | ['reply', 'reply']
+   E2 deferred | Waiting for finance approval under R10 | ['request_approval', 'note']
+
+## contract check
+{('Contract check shop', '{}'): None, ('Contract check', "{'name': 'Contract check'}"): None, ('Contract check shop', "{'title': 'Factory contract check'}"): 'smoke'}
+  scheduled job: ('rejected', 'This interim mode does not handle that event')

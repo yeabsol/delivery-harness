@@ -15,8 +15,8 @@ from pydantic import ValidationError
 from harness.config import Settings
 from harness.contracts import DeliverInput
 from harness.gateway import Gateway, NotNow, Refusal
-from harness.interim import InterimHost, _trusted_world, interim_router, policy_at, scenario_mode
-from harness.interim_policy import TicketFacts, day, decide
+from harness.interim import InterimHost, _trusted_world, case, interim_router, policy_at, scenario_mode
+from harness.interim_policy import Decision, TicketFacts, day, decide
 from harness.models import ModelError
 from harness.pipeline import Folder
 from harness.server import Harness
@@ -73,8 +73,57 @@ def test_ticket_facts_rejects_invalid_model_fields(invalid):
     ("E10", record(3500, "2030-12-06"), facts(), 4, "human", 0),
 ])
 def test_worked_policy_examples(label, order, claim, count, action, amount):
-    decision = decide(order, claim, OPEN, False, count)
+    message = "I am returning only the unused pan from my kit." if claim.kit_part else ""
+    decision = decide(order, claim, OPEN, False, count, message=message)
     assert (decision.action, decision.amount) == (action, amount), label
+
+
+@pytest.mark.parametrize("part_hint", ["unknown", "pan", "", "camp kit"])
+def test_model_kit_hint_cannot_turn_a_standalone_line_into_a_kit(part_hint):
+    decision = decide(record(18000, "2030-12-01"), facts(kit_part=part_hint), OPEN, False, 0,
+                      message="This unworn jacket is too big.")
+    assert (decision.action, decision.amount, decision.part) == ("refund", 17200, "")
+
+
+def test_component_without_a_verified_kit_cannot_refund_the_entire_line():
+    decision = decide(record(18000, "2030-12-01"), facts(kit_part="blade"), OPEN, False, 0,
+                      message="I want to return only the unused blade.")
+    assert (decision.action, decision.amount) == ("human", 0)
+
+
+@pytest.mark.parametrize("item,part_hint,message,amount", [
+    ("cook kit", "pan", "Returning only the unused pan from the cook kit.", 4343),
+    ("pan", "cook kit", "Returning only the unused pan from the cook kit.", 4343),
+    ("pot", "cook kit", "I only want to return the unused pan from the cook kit.", 0),
+    ("cook kit", "pan", "I want to return the unused pot.", 0),
+    ("cook kit", "pan", "I have an unused pan and pot I want to return.", 0),
+    ("cook kit", "saucepan", "Returning only the unused saucepan from the cook kit.", 0),
+])
+def test_kit_proration_requires_a_unique_order_part_named_in_the_ticket(item, part_hint, message, amount):
+    order = record(12000, "2030-12-02", parts=[{"name": "pot", "id": "pot", "list_price": 8000},
+                                               {"name": "pan", "id": "pan", "list_price": 6000}])
+    order["lines"][0]["name"] = "cook kit"
+    decision = decide(order, facts(item=item, kit_part=part_hint), OPEN, False, 0, message=message)
+    assert (decision.action, decision.amount, decision.part) == (("refund", amount, "pan") if amount else ("human", 0, ""))
+
+
+def test_unstated_gift_condition_needs_confirmation_and_final_sale_does_not_invent_condition():
+    claim = facts(condition="unknown")
+    gift = record(9000, "2030-12-04", gift=True)
+    assert decide(gift, claim, OPEN, False, 0, message="This fleece was a gift. Can I get cash back?").action == "clarify_condition"
+    assert decide(gift, facts(), OPEN, False, 0, message="It's unused and has its tags.").amount == 8200
+    final_sale = record(2000, "2030-12-09", final_sale=True)
+    assert decide(final_sale, claim, OPEN, False, 0, message="I changed my mind about the gloves.").action == "decline"
+
+
+def test_multiple_order_lines_require_a_grounded_item():
+    order = record(18000, "2030-12-01")
+    order["lines"][0].update(name="rain jacket", id="jacket")
+    order["lines"].append(order["lines"][0] | {"name": "hiking boots", "id": "boots"})
+    claim = facts(item="rain jacket")
+    assert decide(order, claim, OPEN, False, 0, message="My unused hiking boots.").line == "boots"
+    assert decide(order, claim, OPEN, False, 0, message="I want to return it.").action == "human"
+    assert decide(order, claim, OPEN, False, 0, message="Unused hiking boots and rain jacket.").action == "human"
 
 
 def test_holiday_window_credit_offer_and_financial_bounds():
@@ -262,7 +311,7 @@ def test_free_capacity_covers_40_over_20_minutes(tmp_path):
     router.store.close()
 
 
-@pytest.mark.parametrize("client_name", ["Factory contract check", "Halden Trail"])
+@pytest.mark.parametrize("client_name", ["Contract check shop", "Halden Trail"])
 def test_factory_contract_real_world_shape_reaches_release_and_change(tmp_path, monkeypatch, client_name):
     from harness.discovery import Discovery
 
@@ -273,6 +322,12 @@ def test_factory_contract_real_world_shape_reaches_release_and_change(tmp_path, 
     monkeypatch.setattr(Discovery, "change_mold", mold_fails)
     controls = {"view": {}, "ask_person": {"persona_id": {}, "question": {}}, "mark_build_complete": {"order_id": {}, "release": {}},
                 "report_change_live": {"order_id": {}, "version": {}, "commit_sha": {}}, "helpdesk_get_ticket": {"ticket_id": {}}}
+    practice = client_name != "Halden Trail"
+    if practice:
+        controls.update({"payments_refund": {"order_id": {}, "amount": {}, "reason": {}, "idempotency_key": {}},
+                         "helpdesk_set_status": {"ticket_id": {}, "status": {"enum": ["open", "pending", "solved", "closed"]},
+                                                 "idempotency_key": {}},
+                         "teamchat_post": {"text": {}, "channel": {}, "idempotency_key": {}}})
     received = []
 
     async def listed(ctx, params):
@@ -281,7 +336,8 @@ def test_factory_contract_real_world_shape_reaches_release_and_change(tmp_path, 
 
     async def called(ctx, params):
         received.append((params.name, params.arguments))
-        records = {"view": {"name": client_name, "people": [{"id": "owner", "suggested_questions": ["How do we verify it?"]}]},
+        records = {"view": {"name": client_name, "people": [{"id": "owner", "suggested_questions": ["How do we verify it?"]},
+                                                          {"id": "sam-practice", "display_name": "Sam Example"}]},
                    "ask_person": {"answer": "Read tickets and demonstrate the Factory transport"},
                    "helpdesk_get_ticket": {"text": "Practice ticket"}}
         data = records.get(params.name, {"ok": True})
@@ -308,11 +364,22 @@ def test_factory_contract_real_world_shape_reaches_release_and_change(tmp_path, 
             await process.process(first["order_id"])
             live = harness.store.live_release(product)
             assert live["version"] == "1.0.0" and "No application was generated" in live["notes"]
-            if client_name == "Factory contract check":
+            job = DeliverInput(product_id=product, request_id="scheduled", kind="schedule.daily_summary",
+                               virtual_now=first["virtual_now"], payload={"job": "daily_summary"})
+            if practice:
                 request = DeliverInput(product_id=product, request_id="ticket", kind="ticket.created", virtual_now=first["virtual_now"],
                                        payload={"ticket_id": "probe"})
                 assert (await harness.service.deliver(request)).status == "handled"
+                pending = await harness.service.deliver(job)
+                assert pending.status == "deferred"
+                assert await harness.service.deliver(job) == pending
+                saved = harness.store.get_state(product, "interim-practice-job/scheduled")
+                assert saved == {"kind": job.kind, "payload": job.payload, "virtual_now": job.virtual_now,
+                                 "state": "awaiting_requirements"}
+                assert any(row["person"] == "sam-practice" and "scheduled job" in row["question"]
+                           for row in harness.store.conversation(first["order_id"]))
             else:
+                assert (await harness.service.deliver(job)).status == "rejected"
                 folder = Folder(harness.settings.workdir / "orders", first["order_id"])
                 assert folder.read("findings")["view"]["name"] == client_name
                 assert len(folder.read("mold")["rules"]) == 12
@@ -340,7 +407,8 @@ def test_factory_contract_real_world_shape_reaches_release_and_change(tmp_path, 
     asyncio.run(scene())
     names = [name for name, _ in received]
     assert all(name in names for name in ("view", "ask_person", "mark_build_complete", "report_change_live"))
-    assert ("helpdesk_get_ticket" in names) == (client_name == "Factory contract check")
+    assert ("helpdesk_get_ticket" in names) == practice
+    assert not {"teamchat_post", "payments_refund", "helpdesk_set_status"} & set(names)
     release = next(args["release"] for name, args in received if name == "mark_build_complete")
     assert "webhook_url" not in release and "endpoints" not in release and len(release["commit_sha"]) == 40
 
@@ -601,9 +669,138 @@ def test_eastern_day_30_and_summer_day_boundaries(desk):
 
 def test_factory_mode_uses_published_identity_not_customer_text():
     assert scenario_mode("Factory Contract Check", {}) == "smoke"
+    assert scenario_mode("Contract check", {}) == "smoke"
+    assert scenario_mode("contract check shop", {}) == "smoke"
     assert scenario_mode("Different practice client", {"scenario": "factory-contract-check"}) == "smoke"
     assert scenario_mode("Halden Trail", {"scenario": "factory-contract-check"}) is None
     assert scenario_mode("Unrecognized", {"brief": "factory-contract-check"}) is None
+
+
+@pytest.mark.parametrize("action", ["refund", "credit"])
+def test_advertised_line_aliases_require_policy_reasons(desk, monkeypatch, action):
+    _, _, _, world, reader = desk
+    old = f"payments_{action}"
+    alias = old + "_line"
+    fields = dict(world.FIELDS)
+    fields[alias] = fields.pop(old) + ("reason",)
+    fields["helpdesk_set_ticket_status"] = fields.pop("helpdesk_set_status")
+    world.FIELDS = fields
+    if action == "credit":
+        reader.result = facts(intent="credit")
+        world.orders["o"] = record(16000, "2030-10-20")
+    schemas = world.schemas
+
+    async def required():
+        result = await schemas()
+        result[alias]["input_schema"]["required"] = ["reason", "amount", "idempotency_key"]
+        return result
+
+    monkeypatch.setattr(world, "schemas", required)
+    assert asyncio.run(dispatch_desk(desk)).status == "handled"
+    assert world.by(alias)[0]["reason"].startswith("Halden Trail return policy (R")
+    assert not world.by(old)
+    assert world.by("helpdesk_set_ticket_status")[0]["status"] == "solved"
+
+
+def test_live_schema_change_cannot_retry_an_uncertain_refund_under_an_alias(desk, monkeypatch):
+    _, _, _, world, _ = desk
+    original = world.act
+    attempts = []
+
+    async def send(name, args, key):
+        if name in ("payments_refund", "payments_refund_line"):
+            attempts.append((name, key))
+        return await original(name, args, key)
+
+    monkeypatch.setattr(world, "act", send)
+    world.fail = True
+
+    async def scene():
+        with pytest.raises(NotNow):
+            await dispatch_desk(desk)
+        fields = dict(world.FIELDS)
+        fields["payments_refund_line"] = fields.pop("payments_refund")
+        world.FIELDS = fields
+        assert (await dispatch_desk(desk, rid="repeat")).status == "handled"
+        assert [name for name, _ in attempts] == ["payments_refund"]
+        assert world.by("helpdesk_set_status")[-1]["status"] == "with_person"
+
+    asyncio.run(scene())
+
+
+@pytest.mark.parametrize("returned_ids,refunded", [(["o"], True), (["o", "second"], False), (["o", "o"], True)])
+def test_order_query_resolves_returned_ids_and_verifies_the_full_record(desk, monkeypatch, returned_ids, refunded):
+    _, _, _, world, _ = desk
+    world.FIELDS = world.FIELDS | {"payments_find_orders": ("query",)}
+    world.tickets["t"]["ticket"] = {"email": "buyer@example.test"}
+    world.orders["o"]["customer_email"] = "buyer@example.test"
+    original = world.look
+
+    async def query(name, args):
+        if name == "payments_find_orders":
+            assert args == {"query": "buyer@example.test"}
+            return {"order_ids": returned_ids}
+        return await original(name, args)
+
+    monkeypatch.setattr(world, "look", query)
+    assert asyncio.run(dispatch_desk(desk, payload={"ticket_id": "t"})).status == "handled"
+    assert bool(world.by("payments_refund")) == refunded
+
+
+def test_exchange_with_missing_sku_asks_without_mutating_orders(desk):
+    _, _, _, world, reader = desk
+    reader.result = facts(intent="exchange")
+    world.FIELDS = world.FIELDS | {"payments_exchange": ("order_id", "line_id", "sku")}
+    assert asyncio.run(dispatch_desk(desk)).status == "handled"
+    assert not world.by("payments_exchange")
+    assert "SKU" in world.by("helpdesk_reply")[0]["text"]
+    assert world.by("helpdesk_set_status")[0]["status"] == "waiting_on_customer"
+
+
+@pytest.mark.parametrize("shipping_refused", [False, True])
+def test_split_refund_aggregate_approval_and_partial_recovery(desk, monkeypatch, shipping_refused):
+    store, _, product, world, _ = desk
+    decision = Decision("refund", "R3, R5, R6", line="line", amount=25695, shipping=695, remaining=25000,
+                        shipping_line="shipping-line", shipping_remaining=695)
+    store.put_state(product, "interim-case/t", case(decision, order_id="o") |
+                    {"effect_deadline": time.time() + 120}, "1.0.0")
+    original = world.act
+    payment_keys = []
+    first_shipping = True
+
+    async def act(name, args, key):
+        nonlocal first_shipping
+        if name == "payments_refund":
+            payment_keys.append(key)
+            if args["line_id"] == "shipping-line" and first_shipping:
+                first_shipping = False
+                if shipping_refused:
+                    raise Refusal("shipping_refused")
+                raise NotNow("shipping temporarily unavailable")
+        return await original(name, args, key)
+
+    monkeypatch.setattr(world, "act", act)
+
+    async def scene():
+        assert (await dispatch_desk(desk)).status == "deferred"
+        assert not payment_keys and world.by("teamchat_request_approval")[0]["amount"] == 25695
+        event = {"approval_id": "approval-t", "decision": "approved", "amount": 25695}
+        if shipping_refused:
+            result = await dispatch_desk(desk, rid="approve", kind="approval.decided", payload=event)
+            assert "$250.00 was confirmed" in result.summary
+        else:
+            with pytest.raises(NotNow):
+                await dispatch_desk(desk, rid="approve", kind="approval.decided", payload=event)
+        assert len(world.by("payments_refund")) == 1
+        result = await dispatch_desk(desk, rid="repeat", kind="approval.decided", payload=event)
+        assert result.status == "handled"
+        assert len(world.by("payments_refund")) == (1 if shipping_refused else 2)
+        assert len(set(payment_keys)) == 2
+        assert payment_keys.count(payment_keys[0]) == 1
+        if not shipping_refused:
+            assert payment_keys[-1] == payment_keys[-2] and "$256.95" in result.summary
+
+    asyncio.run(scene())
 
 
 def test_two_slow_models_recover_without_disabling_the_desk(tmp_path):
