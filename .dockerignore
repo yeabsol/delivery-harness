@@ -2,6 +2,7 @@
 !pyproject.toml
 !requirements.txt
 !requirements-dev.txt
+!requirements-aider.txt
 !src/**
 !tests/**
 !scripts/**

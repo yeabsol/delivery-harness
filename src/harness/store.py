@@ -22,7 +22,7 @@ from typing import Any
 from .redact import redact_text, register_secret
 from .timeutil import utc_now_iso
 
-SCHEMA_VERSION = 3
+SCHEMA_VERSION = 4
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS meta (key TEXT PRIMARY KEY, value TEXT NOT NULL);
 CREATE TABLE IF NOT EXISTS products (
@@ -70,6 +70,28 @@ CREATE TABLE IF NOT EXISTS pending_work (
   kind TEXT NOT NULL, ref TEXT NOT NULL, state TEXT NOT NULL CHECK (state IN ('waiting','running','done','failed')),
   attempts INTEGER NOT NULL DEFAULT 0, not_before REAL NOT NULL, last_error TEXT,
   created_at TEXT NOT NULL, updated_at TEXT NOT NULL, PRIMARY KEY (kind, ref));
+-- Version 4: the build pipeline and the running apps.
+CREATE TABLE IF NOT EXISTS conversations (
+  order_id TEXT NOT NULL, seq INTEGER NOT NULL, run_id TEXT NOT NULL, product_id TEXT NOT NULL,
+  person TEXT NOT NULL, question TEXT NOT NULL, answer TEXT NOT NULL, why TEXT NOT NULL, asked_at TEXT NOT NULL,
+  PRIMARY KEY (order_id, seq));
+CREATE TABLE IF NOT EXISTS model_calls (
+  call_id INTEGER PRIMARY KEY, at REAL NOT NULL, run_id TEXT, product_id TEXT, entry_id TEXT, request_id TEXT,
+  stage TEXT NOT NULL, model TEXT NOT NULL, input_tokens INTEGER, output_tokens INTEGER, cost_usd REAL,
+  latency_ms INTEGER NOT NULL, outcome TEXT NOT NULL, note TEXT NOT NULL DEFAULT '');
+CREATE INDEX IF NOT EXISTS model_calls_at ON model_calls(model, at);
+CREATE TABLE IF NOT EXISTS service_calls (
+  call_id INTEGER PRIMARY KEY, at TEXT NOT NULL, run_id TEXT, product_id TEXT NOT NULL, version TEXT NOT NULL,
+  request_id TEXT, tool TEXT NOT NULL, idempotency_key TEXT, arguments_json TEXT NOT NULL, outcome TEXT NOT NULL,
+  detail TEXT NOT NULL DEFAULT '', latency_ms INTEGER NOT NULL);
+CREATE TABLE IF NOT EXISTS approvals (
+  product_id TEXT NOT NULL, approval_id TEXT NOT NULL, run_id TEXT, request_json TEXT NOT NULL,
+  decision TEXT, decided_json TEXT, requested_at TEXT NOT NULL, decided_at TEXT, used_by TEXT,
+  PRIMARY KEY (product_id, approval_id));
+CREATE TABLE IF NOT EXISTS app_state (
+  product_id TEXT NOT NULL, key TEXT NOT NULL, value_json TEXT NOT NULL, written_by TEXT NOT NULL,
+  updated_at TEXT NOT NULL, PRIMARY KEY (product_id, key));
+CREATE TABLE IF NOT EXISTS stopped_runs (run_id TEXT PRIMARY KEY, reason TEXT NOT NULL, at TEXT NOT NULL);
 """
 
 # Order states come from Factory contract v1.
@@ -202,6 +224,10 @@ class Store(_Database):
         if found == "2":
             self._add_results_to_webhook_ids()
             found = "3"
+        if found == "3":  # only new tables, which exist by now
+            with self.tx() as db:
+                db.execute("UPDATE meta SET value='4' WHERE key='schema_version'")
+            found = "4"
         if found != str(SCHEMA_VERSION):
             raise StoreError(f"database schema {found} is not supported (expected {SCHEMA_VERSION})")
 
@@ -442,13 +468,94 @@ class Store(_Database):
 
     def finish_stage(self, entry_id: str, *, outcome: str, duration_ms: int, input_tokens: int | None = None,
                      output_tokens: int | None = None, cost_usd: float | None = None,
-                     commit_sha: str | None = None, note: str = "") -> None:
+                     commit_sha: str | None = None, note: str = "", model: str | None = None) -> None:
+        """`model` replaces the planned model when another one did the work."""
         with self.tx() as db:
             if db.execute("""UPDATE ledger SET outcome=?, duration_ms=?, input_tokens=?, output_tokens=?, cost_usd=?,
-                             commit_sha=?, note=?, finished_at=? WHERE entry_id=? AND outcome='running'""",
+                             commit_sha=?, note=?, finished_at=?, model=COALESCE(?, model)
+                             WHERE entry_id=? AND outcome='running'""",
                           (outcome, duration_ms, input_tokens, output_tokens, cost_usd, commit_sha,
-                           redact_text(note), utc_now_iso(), entry_id)).rowcount != 1:
+                           redact_text(note), utc_now_iso(), model, entry_id)).rowcount != 1:
                 raise StoreError("a ledger entry is finished once")
+
+    def stage_usage(self, entry_id: str) -> dict[str, Any]:
+        """What the calls of one stage add up to. The ledger's figures come from here and nowhere else."""
+        return self.one("""SELECT SUM(input_tokens) AS input_tokens, SUM(output_tokens) AS output_tokens,
+            COALESCE(SUM(cost_usd), 0) AS cost_usd, COUNT(*) AS calls,
+            (SELECT GROUP_CONCAT(model, ', ') FROM (SELECT DISTINCT model FROM model_calls
+             WHERE entry_id=?1 AND outcome='ok' ORDER BY call_id)) AS models FROM model_calls WHERE entry_id=?1""", entry_id)
+
+    # --- conversations, models and services --------------------------------------------------------------
+    def add_answer(self, order: dict[str, Any], person: str, question: str, answer: str, why: str) -> int:
+        with self.tx() as db:
+            seq = db.execute("SELECT COUNT(*)+1 AS n FROM conversations WHERE order_id=?", (order["order_id"],)).fetchone()["n"]
+            db.execute("INSERT INTO conversations VALUES (?,?,?,?,?,?,?,?,?)",
+                       (order["order_id"], seq, order["run_id"], order["product_id"], person, redact_text(question),
+                        redact_text(answer), redact_text(why), utc_now_iso()))
+            return seq
+
+    def conversation(self, order_id: str) -> list[dict[str, Any]]:
+        return self.all("SELECT * FROM conversations WHERE order_id=? ORDER BY seq", order_id)
+
+    def add_model_call(self, **values: Any) -> None:
+        self._insert("model_calls", values)
+
+    def add_service_call(self, **values: Any) -> None:
+        self._insert("service_calls", values)
+
+    def _insert(self, table: str, values: dict[str, Any]) -> None:
+        with self.tx() as db:
+            db.execute(f"INSERT INTO {table} ({','.join(values)}) VALUES ({','.join('?' * len(values))})",
+                       [redact_text(v) if isinstance(v, str) else v for v in values.values()])
+
+    def stop_run(self, run_id: str, reason: str) -> None:
+        """The kill switch: no model call and no change to the world for this run after this."""
+        with self.tx() as db:
+            db.execute("INSERT OR IGNORE INTO stopped_runs VALUES (?,?,?)", (run_id, redact_text(reason), utc_now_iso()))
+
+    def resume_run(self, run_id: str) -> None:
+        with self.tx() as db:
+            db.execute("DELETE FROM stopped_runs WHERE run_id=?", (run_id,))
+
+    def stopped(self, run_id: str | None) -> str | None:
+        row = self.one("SELECT reason FROM stopped_runs WHERE run_id=?", run_id or "")
+        return row["reason"] if row else None
+
+    # --- approvals and app state ------------------------------------------------------------------------------
+    def add_approval(self, product_id: str, approval_id: str, run_id: str | None, request: dict[str, Any]) -> None:
+        with self.tx() as db:
+            db.execute("""INSERT OR IGNORE INTO approvals (product_id,approval_id,run_id,request_json,requested_at)
+                          VALUES (?,?,?,?,?)""", (product_id, approval_id, run_id, canonical(request), utc_now_iso()))
+
+    def decide_approval(self, product_id: str, approval_id: str, decision: str, data: dict[str, Any]) -> None:
+        """The first decision stands."""
+        with self.tx() as db:
+            db.execute("""UPDATE approvals SET decision=?, decided_json=?, decided_at=?
+                          WHERE product_id=? AND approval_id=? AND decision IS NULL""",
+                       (decision, canonical(data), utc_now_iso(), product_id, approval_id))
+
+    def approval(self, product_id: str, approval_id: str) -> dict[str, Any] | None:
+        return self.one("SELECT * FROM approvals WHERE product_id=? AND approval_id=?", product_id, approval_id)
+
+    def use_approval(self, product_id: str, approval_id: str, key: str) -> bool:
+        """One approval covers one action. The same action may come back for it after a crash."""
+        with self.tx() as db:
+            return db.execute("""UPDATE approvals SET used_by=? WHERE product_id=? AND approval_id=?
+                                 AND (used_by IS NULL OR used_by=?)""", (key, product_id, approval_id, key)).rowcount == 1
+
+    def product_run(self, run_id: str) -> str | None:
+        row = self.one("SELECT product_id FROM orders WHERE run_id=? ORDER BY created_at, rowid LIMIT 1", run_id)
+        return row["product_id"] if row else None
+
+    def put_state(self, product_id: str, key: str, value: Any, version: str) -> None:
+        with self.tx() as db:
+            db.execute("""INSERT INTO app_state VALUES (?,?,?,?,?) ON CONFLICT(product_id,key) DO UPDATE SET
+                          value_json=excluded.value_json, written_by=excluded.written_by, updated_at=excluded.updated_at""",
+                       (product_id, key, canonical(value), version, utc_now_iso()))
+
+    def get_state(self, product_id: str, key: str) -> Any:
+        row = self.one("SELECT value_json FROM app_state WHERE product_id=? AND key=?", product_id, key)
+        return json.loads(row["value_json"]) if row else None
 
     # --- pending work ---------------------------------------------------------------------------------
     def recover(self) -> dict[str, int]:

@@ -1,0 +1,48 @@
+1 mara | What does success look like? | Four of five normal messages closed without staff, and not one payment outside the handbook.
+2 olek | Which refunds need approval? | Any refund above 12000 cents, so above $120, needs my yes first. Exactly $120 does not. Ask in the channel dep
+3 pia | How do you handle a late return? | Count the days after the due date, the return day counts. One day late costs 500 cents. Use returned_on and du
+4 olek | What is the exact name of the chat channel used for deposit approvals, and what happens if staff say no or do not reply? | If I reject it, pay nothing, set the message to with_staff and we call the member. If I do not answer, just wa
+5 olek | How do approval decisions arrive back at the software after we ask in the chat? | Any refund above 12000 cents, so above $120, needs my yes first. Exactly $120 does not. Ask in the channel dep
+6 mara | What clock and time zone count for loan due dates and message arrival times? | I am not sure what you mean. Can you ask about something specific, or ask a colleague?
+7 mara | What should the software do if information is missing or wrong, or when a message is a duplicate or encounters a service failure? | I am not sure what you mean. Can you ask about something specific, or ask a colleague?
+8 olek | What is the exact name of the chat channel for approvals, and what event type does the chat send back when you decide? | Any refund above 12000 cents, so above $120, needs my yes first. Exactly $120 does not. Ask in the channel dep
+9 pia | What timezone applies to loan due dates and message arrival times? | Short and friendly, name the handbook rule, and sign with Juniper Desk.
+10 pia | What should the software do if a member's message does not mention a loan ID, or if a message is a duplicate? | Short and friendly, name the handbook rule, and sign with Juniper Desk.
+11 olek | What is the event type sent by the chat when you make an approval decision? | Any refund above 12000 cents, so above $120, needs my yes first. Exactly $120 does not. Ask in the channel dep
+12 pia | What should the software do if a member's message lacks a loan ID? | Short and friendly, name the handbook rule, and sign with Juniper Desk.
+13 pia | How should duplicate messages or service failures be handled by the software? | Short and friendly, name the handbook rule, and sign with Juniper Desk.
+14 mara | Which time zone or clock is used to determine loan due dates and message arrival times? | I am not sure what you mean. Can you ask about something specific, or ask a colleague?
+15 pia | Which time zone or clock is used for loan due dates and message arrival times? | Short and friendly, name the handbook rule, and sign with Juniper Desk.
+16 pia | What should the software do if a member's message does not contain any loan ID? | Short and friendly, name the handbook rule, and sign with Juniper Desk.
+17 pia | How should the software handle duplicate messages or service failures/retries? | Short and friendly, name the handbook rule, and sign with Juniper Desk.
+18 olek | What is the exact event type and payload structure sent by the chat system when an approval is decided? | Any refund above 12000 cents, so above $120, needs my yes first. Exactly $120 does not. Ask in the channel dep
+19 pia | What should the software do if a member's message does not contain a loan ID? | Short and friendly, name the handbook rule, and sign with Juniper Desk.
+20 pia | What timezone applies to loan due dates and message timestamps? | Short and friendly, name the handbook rule, and sign with Juniper Desk.
+21 pia | How should the software handle duplicate messages and service failures or retries? | Short and friendly, name the handbook rule, and sign with Juniper Desk.
+('interview', 'gemini:gemini-3.5-flash-lite', 1547, 407, 2842, 'ok', '')
+('interview', 'gemini:gemini-3.5-flash-lite', 1970, 230, 1244, 'ok', '')
+('interview', 'gemini:gemini-3.5-flash-lite', 2139, 217, 1457, 'ok', '')
+('interview', 'gemini:gemini-3.5-flash-lite', 2361, 137, 1534, 'ok', '')
+('interview', 'gemini:gemini-3.5-flash-lite', 2514, 168, 1170, 'ok', '')
+('interview', 'gemini:gemini-3.5-flash-lite', 2643, 224, 6085, 'ok', '')
+('interview', 'gemini:gemini-3.5-flash-lite', 2843, 51, 1115, 'ok', '')
+('mold', 'gemini:gemini-3.6-flash', 2956, 2564, 132087, 'ok', '')
+('mold', 'gemini:gemini-3.6-flash', 5633, 2441, 26783, 'ok', '')
+('interview', 'gemini:gemini-3.5-flash-lite', 4234, 10, 1004, 'ok', '')
+('plan', 'gemini:gemini-3.5-flash-lite', 2128, 214, 2837, 'ok', '')
+('examine', 'groq:openai/gpt-oss-120b', 1955, 3075, 7048, 'ok', '')
+('examine', 'groq:qwen/qwen3.8-27b', 1989, 2105, 4603, 'ok', '')
+('examine', 'groq:openai/gpt-oss-120b', 1937, 2656, 5772, 'ok', '')
+('examine', 'groq:qwen/qwen3.8-27b', None, None, 146, 'failed', 'groq answered HTTP 429: {"error":{"message":"Request too large for model `qwen/qwen3.8-27b` in organization `org_[removed]` service tier `on_demand` on output tokens per minute (OTPM): Limit 1000, Requested 2105. The request\'s expected output tokens exceed the enforced limit; reduce max_tokens (or the requ')
+('implement', 'gemini:gemini-3.6-flash', 6349, 2683, 72833, 'ok', '')
+('examine', 'groq:qwen/qwen3.8-27b', 1995, 2020, 4466, 'ok', '')
+('discover', 'direct', 'gemini:gemini-3.5-flash-lite', 'ok', 16394, None, '21 questions, 7 practice calls, 2 documents')
+('mold', 'direct', 'gemini:gemini-3.6-flash, gemini:gemini-3.5-flash-lite', 'ok', 159900, None, '9 rules, 1 of them defaults')
+('plan', 'direct', 'gemini:gemini-3.5-flash-lite', 'ok', 2845, None, '2 issues')
+('scaffold', 'direct', 'none', 'ok', 49, '9607f8c4c3b83068ab6e2d182b75fd99d6c03385', '')
+('implement', 'aider', 'gemini:gemini-3.6-flash', 'running', None, None, '')
+('examine', 'direct', 'groq:openai/gpt-oss-120b', 'failed', 7057, None, 'rule D1: examine: every model is used up for today or too small for this request; last: no model is configured for this stage')
+('examine', 'direct', 'groq:qwen/qwen3.8-27b', 'ok', 4612, None, 'rule D2: 3 checks')
+('examine', 'direct', 'groq:openai/gpt-oss-120b', 'failed', 61647, None, 'rule D3: examine: every model is used up for today or too small for this request; last: no model is configured for this stage')
+('examine', 'direct', 'groq:qwen/qwen3.8-27b', 'ok', 19625, None, 'rule D4: 3 checks')
+('examine', 'direct', 'groq:openai/gpt-oss-120b', 'running', None, None, '')

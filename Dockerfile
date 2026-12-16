@@ -19,7 +19,15 @@ ENV PYTHONPATH=/app/src PYTHONDONTWRITEBYTECODE=1
 COPY . .
 CMD ["python", "-m", "pytest", "-q", "-p", "no:cacheprovider"]
 
+# Aider is the coding harness. It keeps its own environment, because its libraries differ from the harness's.
+FROM base AS aider
+COPY requirements-aider.txt ./
+RUN --mount=type=cache,target=/root/.cache/pip \
+    python -m venv /opt/aider && /opt/aider/bin/pip install -q --disable-pip-version-check --retries 10 --timeout 120 \
+    --require-hashes -r requirements-aider.txt
+
 FROM base AS runtime
+COPY --from=aider /opt/aider /opt/aider
 COPY src ./src
 COPY scripts ./scripts
 RUN useradd --uid 10001 --create-home harness && mkdir -p /data && chown harness:harness /data

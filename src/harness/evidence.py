@@ -2,6 +2,7 @@
 
     <target>/ledger/<run>/<product>.jsonl
     <target>/deliveries/<run>/<product>.jsonl
+    and the same for conversations, model_calls and service_calls
 
 The harness exports by itself while it runs (Exporter). To compare files with the database:
 
@@ -33,6 +34,10 @@ QUERIES = {
         json_extract(outcome_json,'$.status') AS final_status,
         json_extract(outcome_json,'$.served_by_version') AS final_served_by_version,
         attempts, received_at, answered_at, completed_at FROM deliveries ORDER BY received_at, rowid""",
+    "conversations": "SELECT * FROM conversations ORDER BY asked_at, rowid",
+    # Every model call and every service call, so each figure in the ledger can be added up again.
+    "model_calls": "SELECT * FROM model_calls ORDER BY call_id",
+    "service_calls": "SELECT * FROM service_calls ORDER BY call_id",
 }
 
 

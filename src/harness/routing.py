@@ -1,0 +1,276 @@
+"""Which model does which stage, within the free limits, and what each call used.
+
+Every stage has an ordered list of models. The first one that can take the call now gets it; a busy, failing or
+used-up model is passed over. Each attempt is one row in `model_calls`, and the ledger adds those rows up.
+"""
+
+from __future__ import annotations
+
+import asyncio
+import json
+import logging
+import re
+import time
+from collections.abc import Callable, Sequence
+from dataclasses import dataclass, field
+from datetime import datetime, timedelta
+from pathlib import Path
+from typing import Any
+from zoneinfo import ZoneInfo
+
+import httpx2
+
+from .config import Settings
+from .models import ModelAnswer, ModelError, ask, model_id, providers, resolve
+from .store import Store, digest
+
+log = logging.getLogger(__name__)
+
+
+@dataclass(frozen=True)
+class Limits:
+    """Requests and tokens per minute and per day. None: no limit known."""
+
+    rpm: int = 10
+    tpm: int | None = None
+    rpd: int | None = None
+    tpd: int | None = None
+    reserves_output: bool = False  # the provider counts the allowed answer length before it answers
+    longest: int | None = None  # longest answer that the provider lets a request allow
+
+
+# Read from the providers' own pages and headers on 14 and 15 December 2026, see planning/PLAN.md section 4.
+GEMINI_FLASH = Limits(5, 250_000, 20)
+GEMINI_LITE = Limits(15, 250_000, 500)
+GROQ = Limits(10, 8_000, 100, 200_000, reserves_output=True)
+OPENROUTER_FREE = Limits(20, None, 50)
+LIMITS = {
+    "gemini:gemini-3.6-flash": GEMINI_FLASH, "gemini:gemini-3.8-flash": GEMINI_FLASH,
+    "gemini:gemini-3.5-flash-lite": GEMINI_LITE, "gemini:gemini-3.1-flash-lite": GEMINI_LITE,
+    "groq:openai/gpt-oss-120b": GROQ, "groq:qwen/qwen3.8-27b": Limits(10, 8_000, 100, 200_000, reserves_output=True, longest=1_000),
+}
+STRONG = ("gemini:gemini-3.6-flash", "gemini:gemini-3.8-flash", "gemini:gemini-3.5-flash-lite")
+LIGHT = ("gemini:gemini-3.5-flash-lite", "gemini:gemini-3.1-flash-lite")
+# Stage: models in order of preference, and why this order.
+ROUTES: dict[str, tuple[tuple[str, ...], str]] = {
+    "interview": (LIGHT, "many short calls, so a model with a large daily limit"),
+    "mold": (STRONG, "one long answer on which everything else depends"),
+    "plan": (LIGHT, "a short answer"),
+    "implement": (STRONG, "the hardest stage; few, large calls"),
+    "fix": (STRONG, "the same work as implement"),
+    "examine": (("groq:openai/gpt-oss-120b", "gemini:gemini-3.1-flash-lite"), "a different model from the builder, one rule at a time"),
+    "review_check": (("groq:openai/gpt-oss-120b", "gemini:gemini-3.1-flash-lite"), "the examiner looks at its own check again"),
+    "read": (("gemini:gemini-3.1-flash-lite", "gemini:gemini-3.5-flash-lite", "groq:qwen/qwen3.8-27b"),
+             "one short call per customer message, answered within seconds"),
+}
+EXAMINER_STAGES = frozenset({"examine", "review_check"})
+
+
+class NoModel(ModelError):
+    """No model can take the call within the time allowed."""
+
+    retry_after_s = 300  # an order waits for the limits to open again
+
+
+class RunStopped(Exception):
+    """The kill switch of this run is on, or its budget is used up."""
+
+    final = True
+
+
+@dataclass(frozen=True)
+class For:
+    """What a call belongs to. Everything in the records is found through these ids."""
+
+    run_id: str | None = None
+    product_id: str | None = None
+    entry_id: str | None = None
+    request_id: str | None = None
+
+
+@dataclass
+class _Health:
+    closed_until: float = 0.0
+    failures: int = 0
+
+
+@dataclass
+class Router:
+    settings: Settings
+    store: Store
+    transport: httpx2.AsyncBaseTransport | None = None
+    recordings: Path | None = None  # answers kept here are used again, so a rehearsal costs no quota
+    routes: dict[str, tuple[str, ...]] = field(default_factory=dict)
+    clock: Callable[[], float] = time.time
+    sleep: Callable[[float], Any] = asyncio.sleep
+    max_calls_per_run: int = 600
+    _health: dict[str, _Health] = field(default_factory=dict)
+    _waiting: dict[str, int] = field(default_factory=dict)
+
+    # --- choosing ------------------------------------------------------------------------------
+    def candidates(self, stage: str) -> list[str]:
+        first = {"implement": self.settings.builder_model, "fix": self.settings.builder_model,
+                 "examine": self.settings.examiner_model, "review_check": self.settings.examiner_model}.get(stage)
+        names = self.routes.get(stage) or ROUTES[stage][0]
+        known = providers(self.settings)
+        found = [n for n in dict.fromkeys([*([first] if first else []), *names]) if n.partition(":")[0] in known]
+        if stage in EXAMINER_STAGES:  # whoever may write the code never judges it
+            builders = {model_id(n) for s in ("implement", "fix") for n in self.candidates(s)}
+            found = [n for n in found if model_id(n) not in builders]
+        return found
+
+    def models(self) -> list[str]:
+        return list(dict.fromkeys(n for stage in ROUTES for n in self.candidates(stage)))
+
+    def _day_start(self, name: str) -> float:
+        now = self.clock()
+        if not name.startswith("gemini:"):
+            return now - 86_400
+        pacific = datetime.fromtimestamp(now, ZoneInfo("America/Los_Angeles"))  # Google resets at midnight there
+        return (pacific - timedelta(hours=pacific.hour, minutes=pacific.minute, seconds=pacific.second)).timestamp()
+
+    def used(self, name: str) -> dict[str, int]:
+        """What counts against the limits, from our own records. A refused request counts as well."""
+        def total(since: float) -> tuple[int, int]:
+            row = self.store.one("""SELECT COUNT(*) AS n, COALESCE(SUM(COALESCE(input_tokens,0)+COALESCE(output_tokens,0)),0)
+                AS t FROM model_calls WHERE model=? AND at>=? AND outcome!='recorded'""", name, since)
+            return row["n"], row["t"]
+        minute, day = total(self.clock() - 60), total(self._day_start(name))
+        return {"minute": minute[0], "minute_tokens": minute[1], "day": day[0], "day_tokens": day[1]}
+
+    def wait_for(self, name: str, tokens: int) -> float | None:
+        """Seconds until this model can take a call of this size. None: not today, or never."""
+        limits = LIMITS.get(name) or (OPENROUTER_FREE if name.startswith("openrouter:") else Limits(60))
+        used = self.used(name)
+        if (limits.tpm and tokens > limits.tpm or limits.rpd and used["day"] >= limits.rpd
+                or limits.tpd and used["day_tokens"] + tokens > limits.tpd):
+            return None
+        wait = max(0.0, self._health.setdefault(name, _Health()).closed_until - self.clock())
+        queued = self._waiting.get(name, 0)
+        if used["minute"] + queued >= limits.rpm or limits.tpm and used["minute_tokens"] + tokens > limits.tpm:
+            oldest = self.store.one("SELECT MIN(at) AS at FROM model_calls WHERE model=? AND at>?", name, self.clock() - 60)
+            wait = max(wait, (oldest["at"] or self.clock()) + 60.5 - self.clock())
+        return wait
+
+    # --- calling ---------------------------------------------------------------------------------
+    async def complete(self, stage: str, prompt: str | list[dict[str, Any]], *, system: str | None = None,
+                       call: For = For(), max_tokens: int = 4000, patience_s: float = 900, timeout_s: float = 180,
+                       avoid: Sequence[str] = ()) -> ModelAnswer:
+        """Ask the first model that can answer, and move on when one fails, until the time is used up."""
+        names = [n for n in self.candidates(stage) if n not in avoid] or self.candidates(stage)
+        size = len(system or "") + (len(prompt) if isinstance(prompt, str) else sum(len(str(t["content"])) for t in prompt))
+        until, last = self.clock() + patience_s, "no model is configured for this stage"
+        kept = self._recorded(stage, system, prompt)
+        if kept:
+            self._note(stage, kept.provider + ":" + kept.requested_model, call, "recorded", kept, 0)
+            return kept
+        while True:
+            self._may_run(call.run_id)
+            waits = {}
+            for name in names:
+                limits = LIMITS.get(name, Limits())
+                if limits.longest and max_tokens > limits.longest:
+                    continue
+                wait = self.wait_for(name, int(size / 3.3) + (max_tokens if limits.reserves_output else 0))
+                if wait is not None:
+                    waits[name] = wait
+            if not waits:
+                raise NoModel(f"{stage}: every model is used up for today or too small for this request; last: {last}")
+            # A preferred model is worth a short wait; otherwise take whichever is free first.
+            name = next((n for n, w in waits.items() if w <= min(10, patience_s / 4)), min(waits, key=waits.get))
+            if self.clock() + waits[name] >= until:
+                raise NoModel(f"{stage}: no model answered in time; last: {last}")
+            if waits[name] > 0:
+                await self.sleep(waits[name])
+                continue  # look again: another call may have taken the place
+            self._waiting[name] = self._waiting.get(name, 0) + 1
+            started = self.clock()
+            try:
+                provider, model = resolve(self.settings, name)
+                answer = await ask(provider, model, prompt, system=system, max_tokens=max_tokens, temperature=0,
+                                   timeout_s=max(1.0, min(timeout_s, until - started)), transport=self.transport)
+                if not answer.text.strip():
+                    raise ModelError(f"{name}: empty answer ({answer.finish})")
+            except ModelError as error:
+                last = str(error)
+                self._close(name, error)
+                self._note(stage, name, call, "failed", None, self.clock() - started, last)
+                log.warning("%s: %s", stage, last[:200])
+                continue
+            finally:
+                self._waiting[name] -= 1
+            self._health[name] = _Health()
+            self._note(stage, name, call, "ok", answer, answer.latency_ms / 1000)
+            self._record(stage, system, prompt, answer)
+            return answer
+
+    async def complete_json(self, stage: str, prompt: str, check: Callable[[Any], Any], *, tries: int = 3, **options) -> Any:
+        """Ask for JSON and let `check` turn it into the result. Its ValueError goes back to the model."""
+        turns: list[dict[str, Any]] = [{"role": "user", "content": prompt}]
+        small = all(LIMITS.get(n, Limits()).tpm and LIMITS[n].tpm < 20_000 for n in self.candidates(stage)[:1])
+        for attempt in range(tries):
+            answer = await self.complete(stage, turns, **options)
+            try:
+                if answer.finish == "length":
+                    raise ValueError("the answer was cut off; give a shorter one")
+                return check(read_json(answer.text))
+            except (ValueError, KeyError, TypeError, AttributeError) as error:
+                problem = f"{type(error).__name__}: {error}"[:1500]
+                log.warning("%s: unusable answer from %s: %s", stage, answer.requested_model, problem[:300])
+                turns = [turns[0], {"role": "assistant", "content": answer.text[:12_000]},
+                         {"role": "user", "content": f"That cannot be used. {problem}\nSend the complete corrected JSON only."}]
+                if small:  # no room for the old answer next to the new one
+                    turns = [{"role": "user", "content": f"{prompt}\n\nAn earlier answer could not be used: {problem[:600]}"}]
+        raise ModelError(f"{stage}: no usable answer after {tries} tries; last problem: {problem}")
+
+    def _may_run(self, run_id: str | None) -> None:
+        if reason := self.store.stopped(run_id):
+            raise RunStopped(f"run {run_id} is stopped: {reason}")
+        used = self.store.one("SELECT COUNT(*) AS n, COALESCE(SUM(cost_usd),0) AS usd FROM model_calls WHERE run_id=?", run_id)
+        budget = self.settings.budget_usd
+        if run_id and (used["n"] >= self.max_calls_per_run or budget is not None and used["usd"] > budget):
+            self.store.stop_run(run_id, "the model budget of this run is used up")
+            raise RunStopped(f"run {run_id} has used its model budget")
+
+    def _close(self, name: str, error: ModelError) -> None:
+        health = self._health.setdefault(name, _Health())
+        health.failures += 1
+        if error.status in (400, 401, 403, 404):  # this will not get better by itself
+            pause = 3600.0
+        else:
+            stated = re.search(r"[0-9.]+", error.quota.get("retry-after", ""))
+            pause = float(stated.group()) if stated else min(15.0 * 2 ** (health.failures - 1), 300)
+        health.closed_until = self.clock() + pause
+
+    def _note(self, stage: str, name: str, call: For, outcome: str, answer: ModelAnswer | None, seconds: float,
+              note: str = "") -> None:
+        free = name.partition(":")[0] in ("gemini", "groq") or name.endswith(":free") or outcome != "ok"
+        self.store.add_model_call(
+            at=self.clock(), run_id=call.run_id, product_id=call.product_id, entry_id=call.entry_id,
+            request_id=call.request_id, stage=stage, model=name, input_tokens=answer.input_tokens if answer else None,
+            output_tokens=answer.output_tokens if answer else None, cost_usd=0.0 if free else None,
+            latency_ms=round(seconds * 1000), outcome=outcome, note=note[:500])
+
+    # --- recorded answers ---------------------------------------------------------------------------
+    def _file(self, stage, system, prompt) -> Path | None:
+        return self.recordings / f"{stage}-{digest([stage, system, prompt])[:24]}.json" if self.recordings else None
+
+    def _recorded(self, stage, system, prompt) -> ModelAnswer | None:
+        file = self._file(stage, system, prompt)
+        return ModelAnswer(**json.loads(file.read_text(encoding="utf-8"))) if file and file.exists() else None
+
+    def _record(self, stage, system, prompt, answer: ModelAnswer) -> None:
+        if file := self._file(stage, system, prompt):
+            file.parent.mkdir(parents=True, exist_ok=True)
+            file.write_text(json.dumps(answer.record(), indent=1), encoding="utf-8")
+
+
+def read_json(text: str) -> Any:
+    """The JSON value in an answer, with or without a code fence or words around it."""
+    text = re.sub(r"<think>.*?</think>", "", text, flags=re.S).strip()
+    fenced = re.search(r"```(?:json)?\s*\n(.*)\n```", text, re.S)
+    text = fenced.group(1) if fenced else text
+    start = min((i for i in (text.find("{"), text.find("[")) if i >= 0), default=-1)
+    if start < 0:
+        raise ValueError("there is no JSON in the answer")
+    return json.JSONDecoder().raw_decode(text[start:])[0]

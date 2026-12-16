@@ -61,4 +61,4 @@ Tests: 213 passed, 0 failed, 0 skipped, with the network off (`evidence/m1-relay
 
 ## Later milestones
 
-M2 to M9: not started.
+M2: in progress and **paused** on 16 December, about 07:50 EAT: [M2_CHECKPOINT.md](M2_CHECKPOINT.md). M3 to M9: not started.

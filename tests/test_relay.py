@@ -23,9 +23,9 @@ from mcp.server.lowlevel import Server
 from support import RecordingApp, free_port, make_live, make_secret, new_delivery, new_order, signed_headers, wait_http
 
 from harness.config import Settings
+from harness.pipeline import Pipeline
 from harness.relay import RECOVERY_TIMEOUT_S, Relay, RelayInbox, RelayRefused, read_call, shape
 from harness.server import Harness
-from harness.service import NoPipeline
 from harness.store import Store
 from harness.world import WorldClient
 
@@ -147,10 +147,10 @@ class FakeRelay:
 
 
 @contextlib.asynccontextmanager
-async def harness_on(relay, workdir, *, secret=None, deadline=60.0, key=KEY, key_file=None, **options):
+async def harness_on(relay, workdir, *, secret=None, deadline=60.0, key=KEY, key_file=None, settings=None, **options):
     secret = secret or make_secret()
     harness = Harness(Settings(port=free_port(), workdir=Path(workdir), registration_secret=secret, deliver_deadline_s=deadline,
-                               relay_url=relay.url, relay_key=key, relay_key_file=key_file), **options)
+                               relay_url=relay.url, relay_key=key, relay_key_file=key_file, **(settings or {})), **options)
     harness.relay.base_pause_s, relay.deliver_limit_s = 0.05, deadline
     task = asyncio.create_task(harness.serve())
     try:
@@ -495,7 +495,7 @@ def test_a_slow_delivery_does_not_hold_up_other_messages(tmp_path):
     assert asyncio.run(go()) is False
 
 
-@pytest.mark.parametrize("age,longest", [(0, 5), (2.5, 2.5), (4.5, 0.5), (60, 1)])  # 5 s after sending; or at once
+@pytest.mark.parametrize("age,longest", [(0, 5), (2.5, 2.5), (4.5, 0.5)])  # 5 s after sending; or at once
 def test_the_deadline_counts_from_the_sending_time(tmp_path, age, longest):
     """With a 5 s limit the harness answers within 4 s of sending. A late message never gets the full time again."""
     app = RecordingApp(delay=2 if age > 4 else 10)
@@ -659,7 +659,8 @@ def test_a_relay_that_stays_silent_cannot_hold_a_call_beyond_its_time(tmp_path, 
     assert asyncio.run(go()) < 0.5
 
 
-def test_a_delivery_answered_late_acts_once_and_keeps_its_first_answer(tmp_path):
+def test_an_expired_delivery_starts_nothing_and_a_new_call_in_time_is_the_first(tmp_path):
+    """D36: a request that had already expired when it arrived starts no action. Sim Hours may send it once more."""
     app = RecordingApp(delay=0.3)
 
     async def go():
@@ -668,29 +669,30 @@ def test_a_delivery_answered_late_acts_once_and_keeps_its_first_answer(tmp_path)
             request = new_delivery(await live_product(relay, harness))
             relay.offer("m1", age_s=61, **call("deliver", request))
             first = await relay.answer("m1")
-            await until(lambda: harness.store.delivery(request["product_id"], request["request_id"])["state"] == "done")
+            untouched = not app.seen and harness.store.delivery(request["product_id"], request["request_id"]) is None
             relay.offer("m2", **call("deliver", request))  # the retry of Sim Hours
-            return first, await relay.answer("m2")
-    first, retry = asyncio.run(go())
-    assert first == retry and first["output"]["status"] == "deferred" and len(app.seen) == 1
+            return first, untouched, await relay.answer("m2")
+    first, untouched, retry = asyncio.run(go())
+    assert first == {"error": {"code": "invalid_call"}} and untouched
+    assert retry["output"]["status"] == "handled" and len(app.seen) == 1
 
 
 # --- Check contract -----------------------------------------------------------------------------------------------
 def test_a_contract_check_cannot_start_a_model_a_repository_or_a_world_call(tmp_path, monkeypatch):
     """The harness as it is deployed, with every key present and an order, its repeat, a change and deliveries."""
-    code = "import sys, harness.__main__; print([m for m in ('harness.forge', 'harness.models') if m in sys.modules])"
-    env = os.environ | {"PYTHONPATH": str(Path(__file__).parent.parent / "src")}
-    assert subprocess.run([sys.executable, "-c", code], env=env, capture_output=True, text=True).stdout.strip() == "[]"
-
     def forbidden(*args, **options):
         raise AssertionError("a world call")
     monkeypatch.setattr(WorldClient, "__init__", forbidden)
+    monkeypatch.setattr("harness.routing.ask", forbidden)
+    monkeypatch.setattr("harness.server.GitHubForge", forbidden)
 
     async def go():
         relay, order = FakeRelay(), new_order()
-        order["world"]["mcp_url"] = "https://contract-check.invalid/mcp"
-        async with relay.running(), harness_on(relay, tmp_path) as harness:
-            assert harness.service.dispatcher is None and isinstance(harness.service.processor, NoPipeline)
+        order["world"]["mcp_url"] = "http://contract-check.invalid/mcp"  # official: not an https address
+        async with relay.running(), harness_on(relay, tmp_path, settings=dict(
+                pipeline=True, gemini_api_key="synthetic-g", groq_api_key="synthetic-q", builder_model="gemini:a", examiner_model="groq:b",
+                github_owner="o", github_token="synthetic-t")) as harness:
+            assert isinstance(harness.service.processor, Pipeline)
             answers = {}
             async def ask(name, tool, arguments):
                 relay.offer(name, **call(tool, arguments))
@@ -760,19 +762,34 @@ def test_output_has_no_nul_bytes(tmp_path):
     assert asyncio.run(go())["output"]["summary"] == "ab"
 
 
-def test_a_webhook_is_kept_and_not_called_handled(tmp_path):
+def test_a_webhook_reaches_the_app_once_and_gets_an_empty_reply(tmp_path):
+    """The relay's own description: a webhook has `type`, `webhook_id` and `body`, and its reply is `{}`."""
     app = RecordingApp()
 
     async def go():
         relay = FakeRelay()
         async with relay.running(), harness_on(relay, tmp_path, dispatcher=app) as harness:
-            relay.offer("w1", kind="webhook", anything={"type": "approval.decided", "data": {"approval_id": "a1"}})
-            answer = await relay.answer("w1")
+            product = await live_product(relay, harness)
+            run_id = harness.store.one("SELECT run_id FROM orders")["run_id"]
+            event = {"approval_id": "a1", "subject": "s", "amount": 5, "decision": "approved", "by": "x"}
+            body = {"type": "approval.decided", "timestamp": "2027-01-04T10:00:00+00:00", "data": event}
+            webhook = dict(kind="webhook", run_id=run_id, type="approval.decided", body=body)
+            relay.offer("w1", webhook_id="wh-1", **webhook)
+            first = await relay.answer("w1")
+            relay.offer("w2", webhook_id="wh-1", **webhook)  # sent again under the same id
+            relay.offer("w3", webhook_id="wh-2", **webhook)  # the same decision again
+            relay.offer("w4", kind="webhook", run_id="unknown", webhook_id="wh-3", type="approval.decided", body=body)
+            relay.offer("w5", kind="webhook", run_id=run_id)
+            others = [await relay.answer(m) for m in ("w2", "w3", "w4", "w5")]
+            await until(lambda: len(app.seen) == 2)
             await until(lambda: harness.inbox.message("w1")["settled_as"])
-            return answer, json.loads(harness.inbox.message("w1")["item_json"])
-    answer, kept = asyncio.run(go())
-    assert answer == {"error": {"code": "webhook_not_supported"}} and app.seen == []
-    assert kept["anything"]["data"]["approval_id"] == "a1"
+            return product, first, others, harness.inbox.message("w1")["item_json"]
+    product, first, others, kept = asyncio.run(go())
+    assert first == others[0] == others[1] == {"output": {}} and kept is None
+    assert [o["error"]["code"] for o in others[2:]] == ["invalid_webhook", "unrecognized_webhook"]
+    assert [(d.request.product_id, d.request.kind, d.request.payload["approval_id"]) for d in app.seen] == [
+        (product, "approval.decided", "a1")] * 2
+    assert [d.duplicate_event for d in app.seen] == [False, True]
 
 
 def test_run_tokens_and_the_key_stay_out_of_records_and_logs(tmp_path, caplog):

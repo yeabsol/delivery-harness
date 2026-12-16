@@ -5,6 +5,7 @@ from __future__ import annotations
 import asyncio
 import json
 import logging
+from pathlib import Path
 from typing import Any
 
 import mcp_types as types
@@ -14,9 +15,16 @@ from starlette.responses import JSONResponse
 from starlette.routing import Route
 
 from . import __version__
+from .apps import AppHost
 from .auth import SignatureMiddleware
+from .builder import AiderBuilder
 from .config import Settings
+from .forge import DirectoryForge, GitHubForge
+from .gateway import Gateway
+from .models import require_distinct
+from .pipeline import DIRECT, Pipeline
 from .relay import Relay, RelayInbox
+from .routing import Router
 from .service import ContractError, FrontDoorService
 from .store import CredentialStore, Store
 from .tools import TOOLS, run_tool
@@ -60,6 +68,9 @@ class Harness:
         state = settings.workdir / "state"
         self.store = Store(state / "harness.sqlite3")
         self.credentials = CredentialStore(state / "credentials.sqlite3")
+        self.gateway = self.host = None
+        if settings.pipeline:
+            service_options = self._pipeline() | service_options
         self.service = FrontDoorService(settings, self.store, self.credentials, **service_options)
         # Waits quietly until there is a key. Messages over the relay carry no signature: the key is the proof.
         self.inbox = RelayInbox(state / "relay_inbox.sqlite3")
@@ -74,7 +85,30 @@ class Harness:
             self.app, host="0.0.0.0", port=settings.port, log_config=None, access_log=False, server_header=False,
             timeout_graceful_shutdown=10))
 
+    def _pipeline(self) -> dict[str, Any]:
+        """The build pipeline and the running apps, as the front door uses them."""
+        settings, work = self.settings, self.settings.workdir
+        require_distinct(settings)
+        router = Router(settings, self.store, recordings=settings.recordings)
+        self.gateway = Gateway(router)
+        self.host = AppHost(self.store, self.credentials, router, self.gateway, work / "releases")
+
+        def open_forge() -> GitHubForge | DirectoryForge:
+            return (DirectoryForge(Path(settings.git_remote)) if settings.git_remote
+                    else GitHubForge(settings.github_owner or "", settings.github_token or ""))
+
+        builder = AiderBuilder(self.gateway)
+        pipeline = Pipeline(work, self.store, self.credentials, router, self.gateway, self.host, open_forge, builder,
+                            local_world=settings.local_world)
+        return {"dispatcher": self.host, "processor": pipeline, "harnesses": [builder.name, DIRECT], "models": router.models()}
+
     async def serve(self) -> None:
+        if self.gateway is None:
+            return await self._serve()
+        async with self.gateway.serving():
+            await self._serve()
+
+    async def _serve(self) -> None:
         worker = asyncio.create_task(self.service.run_worker())
         web = asyncio.create_task(self.server.serve())
         relay = asyncio.create_task(self.relay.run())
@@ -92,6 +126,8 @@ class Harness:
             await asyncio.gather(relay, return_exceptions=True)
             worker.cancel()
             await asyncio.gather(worker, return_exceptions=True)
+            if self.host:
+                await self.host.close()
             await self.app.close()
             self.service.exporter.export_if_changed(now=True)
             self.store.close()

@@ -1,0 +1,393 @@
+2026-12-16 04:32:02,750 INFO uvicorn.error Started server process [1]
+2026-12-16 04:32:02,751 INFO uvicorn.error Waiting for application startup.
+2026-12-16 04:32:02,751 INFO uvicorn.error Application startup complete.
+2026-12-16 04:32:02,752 INFO uvicorn.error Uvicorn running on http://127.0.0.1:33417 (Press CTRL+C to quit)
+2026-12-16 04:32:02,772 INFO harness.service recovered after start: {'requeued_work': 0, 'interrupted_stages': 0}
+2026-12-16 04:32:02,773 INFO uvicorn.error Started server process [1]
+2026-12-16 04:32:02,774 INFO uvicorn.error Waiting for application startup.
+2026-12-16 04:32:02,774 INFO mcp.server.streamable_http_manager StreamableHTTP session manager started
+2026-12-16 04:32:02,774 INFO uvicorn.error Application startup complete.
+2026-12-16 04:32:02,775 INFO uvicorn.error Uvicorn running on http://0.0.0.0:8080 (Press CTRL+C to quit)
+2026-12-16 04:32:02,791 INFO uvicorn.error Started server process [1]
+2026-12-16 04:32:02,791 INFO uvicorn.error Waiting for application startup.
+2026-12-16 04:32:02,791 INFO mcp.server.streamable_http_manager StreamableHTTP session manager started
+2026-12-16 04:32:02,791 INFO uvicorn.error Application startup complete.
+2026-12-16 04:32:02,792 INFO uvicorn.error Uvicorn running on http://127.0.0.1:38753 (Press CTRL+C to quit)
+2026-12-16 04:32:02,877 INFO harness.service order rehearsal-6922eb22 accepted for product prd-d4cbe1f66a2b
+2026-12-16 04:32:02,892 INFO harness.pipeline order rehearsal-6922eb22: discover
+{"order": "rehearsal-6922eb22", "run": "rehearsal-run-73f1d11f", "accepted": {"accepted": true, "product_id": "prd-d4cbe1f66a2b", "message": "Order accepted; work continues in the background."}}
+{"state": "discovering", "stage": "discover", "note": "Asking the client's people and reading the documents."}
+2026-12-16 04:32:12,905 WARNING harness.routing interview: gemini answered HTTP 503: [{
+  "error": {
+    "code": 503,
+    "message": "This model is currently experiencing high demand. Spikes in demand are usually temporary. Please try again later.",
+    "stat
+2026-12-16 04:32:45,632 WARNING harness.routing interview: unusable answer from gemini-3.5-flash-lite: ValueError: topics ['T2', 'T3', 'T4', 'T5', 'T6', 'T7', 'T8', 'T9', 'T10', 'T11', 'T12', 'T13', 'T14', 'T15', 'T16', 'T17', 'T18', 'T19'] are open, so ask about them
+2026-12-16 04:32:48,024 INFO harness.pipeline order rehearsal-6922eb22: mold
+{"state": "discovering", "stage": "mold", "note": "Writing the specification."}
+2026-12-16 04:33:26,739 WARNING harness.routing mold: unusable answer from gemini-3.6-flash: ValueError: rule id 'R_LOAN_IDENTIFICATION' is not short and simple, such as R1
+2026-12-16 04:35:04,360 INFO harness.pipeline order rehearsal-6922eb22: plan
+2026-12-16 04:35:06,666 INFO harness.pipeline order rehearsal-6922eb22: implement
+{"state": "building", "stage": "implement", "note": "The builder is writing the product."}
+2026-12-16 04:35:12,267 WARNING harness.routing implement: gemini answered HTTP 429: [{
+  "error": {
+    "code": 429,
+    "message": "You exceeded your current quota, please check your plan and billing details. For more information on this error, head to: htt
+2026-12-16 04:39:27,381 WARNING harness.routing implement: gemini answered HTTP 429: [{
+  "error": {
+    "code": 429,
+    "message": "You exceeded your current quota, please check your plan and billing details. For more information on this error, head to: htt
+2026-12-16 04:44:07,582 WARNING harness.routing implement: gemini: ReadTimeout
+2026-12-16 04:45:56,934 INFO uvicorn.error Shutting down
+2026-12-16 04:45:57,035 INFO uvicorn.error Waiting for application shutdown.
+2026-12-16 04:45:57,035 INFO mcp.server.streamable_http_manager StreamableHTTP session manager shutting down
+2026-12-16 04:45:57,035 INFO uvicorn.error Application shutdown complete.
+2026-12-16 04:45:57,035 INFO uvicorn.error Finished server process [1]
+2026-12-16 04:45:57,136 INFO uvicorn.error Shutting down
+2026-12-16 04:45:57,237 INFO uvicorn.error Waiting for application shutdown.
+2026-12-16 04:45:57,237 INFO mcp.server.streamable_http_manager StreamableHTTP session manager shutting down
+2026-12-16 04:45:57,237 INFO uvicorn.error Application shutdown complete.
+2026-12-16 04:45:57,237 INFO uvicorn.error Finished server process [1]
+2026-12-16 04:45:57,282 ERROR harness.service order rehearsal-6922eb22 failed on attempt 1
+Traceback (most recent call last):
+  File "/app/src/harness/pipeline.py", line 148, in _stage
+    yield entry
+  File "/app/src/harness/pipeline.py", line 286, in _write_code
+    code = await self.builder.run(stage, product, folder.path / "workshop", task, entry["call"])
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/app/src/harness/builder.py", line 111, in run
+    output, _ = await asyncio.wait_for(process.communicate(), self.limit_s)
+                ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/local/lib/python3.12/asyncio/tasks.py", line 520, in wait_for
+    return await fut
+           ^^^^^^^^^
+  File "/usr/local/lib/python3.12/asyncio/subprocess.py", line 201, in communicate
+    stdin, stdout, stderr = await tasks.gather(stdin, stdout, stderr)
+                            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/local/lib/python3.12/asyncio/subprocess.py", line 181, in _read_stream
+    output = await stream.read()
+             ^^^^^^^^^^^^^^^^^^^
+  File "/usr/local/lib/python3.12/asyncio/streams.py", line 706, in read
+    block = await self.read(self._limit)
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/local/lib/python3.12/asyncio/streams.py", line 713, in read
+    await self._wait_for_data('read')
+  File "/usr/local/lib/python3.12/asyncio/streams.py", line 545, in _wait_for_data
+    await self._waiter
+asyncio.exceptions.CancelledError
+
+During handling of the above exception, another exception occurred:
+
+Traceback (most recent call last):
+  File "/app/src/harness/service.py", line 219, in _do_order
+    await self.processor.process(order_id)
+  File "/app/src/harness/pipeline.py", line 97, in process
+    await self._build(order)
+  File "/app/src/harness/pipeline.py", line 118, in _build
+    await self._implement(order, folder, mold, product)
+  File "/app/src/harness/pipeline.py", line 277, in _implement
+    issue["commit"] = await self._write_code(order, folder, product, "implement", task, issue["number"], issue["title"])
+                      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/app/src/harness/pipeline.py", line 284, in _write_code
+    async with self._stage(order, stage, harness=self.builder.name, issue=issue, route=stage) as entry:
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/local/lib/python3.12/contextlib.py", line 231, in __aexit__
+    await self.gen.athrow(value)
+  File "/app/src/harness/pipeline.py", line 157, in _stage
+    used = self.store.stage_usage(entry_id)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/app/src/harness/store.py", line 483, in stage_usage
+    return self.one("""SELECT SUM(input_tokens) AS input_tokens, SUM(output_tokens) AS output_tokens,
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/app/src/harness/store.py", line 175, in one
+    rows = self.all(sql, *args)
+           ^^^^^^^^^^^^^^^^^^^^
+  File "/app/src/harness/store.py", line 172, in all
+    return [dict(row) for row in self._db.execute(sql, args)]
+                                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+sqlite3.ProgrammingError: Cannot operate on a closed database.
+2026-12-16 04:45:57,323 ERROR asyncio Task exception was never retrieved
+future: <Task finished name='Task-18' coro=<FrontDoorService._do_order() done, defined at /app/src/harness/service.py:217> exception=ProgrammingError('Cannot operate on a closed database.')>
+Traceback (most recent call last):
+  File "/app/src/harness/pipeline.py", line 148, in _stage
+    yield entry
+  File "/app/src/harness/pipeline.py", line 286, in _write_code
+    code = await self.builder.run(stage, product, folder.path / "workshop", task, entry["call"])
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/app/src/harness/builder.py", line 111, in run
+    output, _ = await asyncio.wait_for(process.communicate(), self.limit_s)
+                ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/local/lib/python3.12/asyncio/tasks.py", line 520, in wait_for
+    return await fut
+           ^^^^^^^^^
+  File "/usr/local/lib/python3.12/asyncio/subprocess.py", line 201, in communicate
+    stdin, stdout, stderr = await tasks.gather(stdin, stdout, stderr)
+                            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/local/lib/python3.12/asyncio/subprocess.py", line 181, in _read_stream
+    output = await stream.read()
+             ^^^^^^^^^^^^^^^^^^^
+  File "/usr/local/lib/python3.12/asyncio/streams.py", line 706, in read
+    block = await self.read(self._limit)
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/local/lib/python3.12/asyncio/streams.py", line 713, in read
+    await self._wait_for_data('read')
+  File "/usr/local/lib/python3.12/asyncio/streams.py", line 545, in _wait_for_data
+    await self._waiter
+asyncio.exceptions.CancelledError
+
+During handling of the above exception, another exception occurred:
+
+Traceback (most recent call last):
+  File "/app/src/harness/service.py", line 219, in _do_order
+    await self.processor.process(order_id)
+  File "/app/src/harness/pipeline.py", line 97, in process
+    await self._build(order)
+  File "/app/src/harness/pipeline.py", line 118, in _build
+    await self._implement(order, folder, mold, product)
+  File "/app/src/harness/pipeline.py", line 277, in _implement
+    issue["commit"] = await self._write_code(order, folder, product, "implement", task, issue["number"], issue["title"])
+                      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/app/src/harness/pipeline.py", line 284, in _write_code
+    async with self._stage(order, stage, harness=self.builder.name, issue=issue, route=stage) as entry:
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/local/lib/python3.12/contextlib.py", line 231, in __aexit__
+    await self.gen.athrow(value)
+  File "/app/src/harness/pipeline.py", line 157, in _stage
+    used = self.store.stage_usage(entry_id)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/app/src/harness/store.py", line 483, in stage_usage
+    return self.one("""SELECT SUM(input_tokens) AS input_tokens, SUM(output_tokens) AS output_tokens,
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/app/src/harness/store.py", line 175, in one
+    rows = self.all(sql, *args)
+           ^^^^^^^^^^^^^^^^^^^^
+  File "/app/src/harness/store.py", line 172, in all
+    return [dict(row) for row in self._db.execute(sql, args)]
+                                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+sqlite3.ProgrammingError: Cannot operate on a closed database.
+
+During handling of the above exception, another exception occurred:
+
+Traceback (most recent call last):
+  File "/app/src/harness/service.py", line 228, in _do_order
+    self.store.settle_work("order", order_id, "failed" if final else "waiting", delay_s=delay,
+  File "/app/src/harness/store.py", line 580, in settle_work
+    with self.tx() as db:
+         ^^^^^^^^^
+  File "/usr/local/lib/python3.12/contextlib.py", line 137, in __enter__
+    return next(self.gen)
+           ^^^^^^^^^^^^^^
+  File "/app/src/harness/store.py", line 162, in tx
+    self._db.execute("BEGIN IMMEDIATE")
+sqlite3.ProgrammingError: Cannot operate on a closed database.
+2026-12-16 04:45:57,345 INFO uvicorn.error Shutting down
+2026-12-16 04:45:57,446 INFO uvicorn.error Waiting for background tasks to complete. (CTRL+C to force quit)
+2026-12-16 04:45:59,446 ERROR uvicorn.error Cancel 1 running task(s), timeout graceful shutdown exceeded
+2026-12-16 04:45:59,446 INFO uvicorn.error Waiting for application shutdown.
+2026-12-16 04:45:59,447 ERROR uvicorn.error Exception in ASGI application
+Traceback (most recent call last):
+  File "/usr/local/lib/python3.12/site-packages/uvicorn/protocols/http/h11_impl.py", line 425, in run_asgi
+    result = await app(  # type: ignore[func-returns-value]
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/local/lib/python3.12/site-packages/uvicorn/middleware/proxy_headers.py", line 63, in __call__
+    return await self.app(scope, receive, send)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/local/lib/python3.12/site-packages/starlette/applications.py", line 96, in __call__
+    await self.middleware_stack(scope, receive, send)
+  File "/usr/local/lib/python3.12/site-packages/starlette/middleware/errors.py", line 164, in __call__
+    await self.app(scope, receive, _send)
+  File "/usr/local/lib/python3.12/site-packages/starlette/middleware/exceptions.py", line 63, in __call__
+    await wrap_app_handling_exceptions(self.app, conn)(scope, receive, send)
+  File "/usr/local/lib/python3.12/site-packages/starlette/_exception_handler.py", line 42, in wrapped_app
+    await app(scope, receive, sender)
+  File "/usr/local/lib/python3.12/site-packages/starlette/routing.py", line 683, in __call__
+    await self.middleware_stack(scope, receive, send)
+  File "/usr/local/lib/python3.12/site-packages/starlette/routing.py", line 704, in app
+    await route.handle(scope, receive, send)
+  File "/usr/local/lib/python3.12/site-packages/starlette/routing.py", line 289, in handle
+    await self.app(scope, receive, send)
+  File "/usr/local/lib/python3.12/site-packages/starlette/routing.py", line 65, in app
+    await wrap_app_handling_exceptions(app, request)(scope, receive, send)
+  File "/usr/local/lib/python3.12/site-packages/starlette/_exception_handler.py", line 42, in wrapped_app
+    await app(scope, receive, sender)
+  File "/usr/local/lib/python3.12/site-packages/starlette/routing.py", line 62, in app
+    response = await f(request)
+               ^^^^^^^^^^^^^^^^
+  File "/app/src/harness/gateway.py", line 300, in _builder_call
+    answer = await self.router.complete(known[0], turns, call=known[1], max_tokens=32_000, timeout_s=280)
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/app/src/harness/routing.py", line 190, in complete
+    answer = await ask(provider, model, prompt, system=system, max_tokens=max_tokens, temperature=0,
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/app/src/harness/models.py", line 113, in ask
+    response = await http.post(url, headers=headers, json=body)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/local/lib/python3.12/site-packages/httpx2/_client.py", line 2045, in post
+    return await self.request(
+           ^^^^^^^^^^^^^^^^^^^
+  File "/usr/local/lib/python3.12/site-packages/httpx2/_client.py", line 1635, in request
+    return await self.send(request, auth=auth, follow_redirects=follow_redirects)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/local/lib/python3.12/site-packages/httpx2/_client.py", line 1818, in send
+    response = await self._send_handling_auth(
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/local/lib/python3.12/site-packages/httpx2/_client.py", line 1846, in _send_handling_auth
+    response = await self._send_handling_redirects(
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/local/lib/python3.12/site-packages/httpx2/_client.py", line 1881, in _send_handling_redirects
+    response = await self._send_single_request(request)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/local/lib/python3.12/site-packages/httpx2/_client.py", line 1915, in _send_single_request
+    response = await transport.handle_async_request(request)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/local/lib/python3.12/site-packages/httpx2/_transports/default.py", line 393, in handle_async_request
+    resp = await self._pool.handle_async_request(req)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/local/lib/python3.12/site-packages/httpcore2/_async/connection_pool.py", line 251, in handle_async_request
+    raise exc from None
+  File "/usr/local/lib/python3.12/site-packages/httpcore2/_async/connection_pool.py", line 233, in handle_async_request
+    response = await connection.handle_async_request(pool_request.request)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/local/lib/python3.12/site-packages/httpcore2/_async/connection.py", line 98, in handle_async_request
+    return await self._connection.handle_async_request(request)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/local/lib/python3.12/site-packages/httpcore2/_async/http11.py", line 131, in handle_async_request
+    raise exc
+  File "/usr/local/lib/python3.12/site-packages/httpcore2/_async/http11.py", line 103, in handle_async_request
+    ) = await self._receive_response_headers(**kwargs)
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/local/lib/python3.12/site-packages/httpcore2/_async/http11.py", line 173, in _receive_response_headers
+    event = await self._receive_event(timeout=timeout)
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/local/lib/python3.12/site-packages/httpcore2/_async/http11.py", line 206, in _receive_event
+    data = await self._network_stream.read(self.READ_NUM_BYTES, timeout=timeout)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/local/lib/python3.12/site-packages/httpcore2/_backends/anyio.py", line 41, in read
+    return await self._stream.receive(max_bytes=max_bytes)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/local/lib/python3.12/site-packages/anyio/streams/tls.py", line 268, in receive
+    data = await self._call_sslobject_method(self._ssl_object.read, max_bytes)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/local/lib/python3.12/site-packages/anyio/streams/tls.py", line 209, in _call_sslobject_method
+    data = await self.transport_stream.receive()
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/local/lib/python3.12/site-packages/anyio/_backends/_asyncio.py", line 1431, in receive
+    await self._protocol.read_event.wait()
+  File "/usr/local/lib/python3.12/asyncio/locks.py", line 212, in wait
+    await fut
+asyncio.exceptions.CancelledError: Task cancelled, timeout graceful shutdown exceeded
+2026-12-16 04:45:59,487 INFO uvicorn.error Application shutdown complete.
+2026-12-16 04:45:59,487 INFO uvicorn.error Finished server process [1]
+  + Exception Group Traceback (most recent call last):
+  |   File "/app/scripts/rehearse.py", line 52, in <module>
+  |     sys.exit(asyncio.run(main(float(sys.argv[1]) if len(sys.argv) > 1 else 90)))
+  |              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  |   File "/usr/local/lib/python3.12/asyncio/runners.py", line 195, in run
+  |     return runner.run(main)
+  |            ^^^^^^^^^^^^^^^^
+  |   File "/usr/local/lib/python3.12/asyncio/runners.py", line 118, in run
+  |     return self._loop.run_until_complete(task)
+  |            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  |   File "/usr/local/lib/python3.12/asyncio/base_events.py", line 691, in run_until_complete
+  |     return future.result()
+  |            ^^^^^^^^^^^^^^^
+  |   File "/app/scripts/rehearse.py", line 40, in main
+  |     report = await play(f"http://127.0.0.1:{settings.port}/mcp", secret, minutes)
+  |              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  |   File "/app/scripts/rehearsal_world.py", line 347, in play
+  |     status = await sim.data("order_status", {"order_id": order["order_id"]})
+  |              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  |   File "/app/scripts/simhours_fake.py", line 55, in data
+  |     result = await self.call(tool, arguments)
+  |              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  |   File "/app/scripts/simhours_fake.py", line 51, in call
+  |     async with Client(streamable_http_client(self.url, http_client=http)) as client:
+  |                ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  |   File "/usr/local/lib/python3.12/site-packages/mcp/client/client.py", line 458, in __aenter__
+  |     async with AsyncExitStack() as exit_stack:
+  |                ^^^^^^^^^^^^^^^^
+  |   File "/usr/local/lib/python3.12/contextlib.py", line 754, in __aexit__
+  |     raise exc_details[1]
+  |   File "/usr/local/lib/python3.12/contextlib.py", line 737, in __aexit__
+  |     cb_suppress = await cb(*exc_details)
+  |                   ^^^^^^^^^^^^^^^^^^^^^^
+  |   File "/usr/local/lib/python3.12/contextlib.py", line 231, in __aexit__
+  |     await self.gen.athrow(value)
+  |   File "/usr/local/lib/python3.12/site-packages/mcp/client/streamable_http.py", line 771, in streamable_http_client
+  |     anyio.create_task_group() as tg,
+  |     ^^^^^^^^^^^^^^^^^^^^^^^^^
+  |   File "/usr/local/lib/python3.12/site-packages/anyio/_backends/_asyncio.py", line 871, in __aexit__
+  |     raise BaseExceptionGroup(
+  | ExceptionGroup: unhandled errors in a TaskGroup (1 sub-exception)
+  +-+---------------- 1 ----------------
+    | Traceback (most recent call last):
+    |   File "/usr/local/lib/python3.12/site-packages/httpx2/_transports/default.py", line 95, in map_httpcore_exceptions
+    |     yield
+    |   File "/usr/local/lib/python3.12/site-packages/httpx2/_transports/default.py", line 393, in handle_async_request
+    |     resp = await self._pool.handle_async_request(req)
+    |            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    |   File "/usr/local/lib/python3.12/site-packages/httpcore2/_async/connection_pool.py", line 251, in handle_async_request
+    |     raise exc from None
+    |   File "/usr/local/lib/python3.12/site-packages/httpcore2/_async/connection_pool.py", line 233, in handle_async_request
+    |     response = await connection.handle_async_request(pool_request.request)
+    |                ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    |   File "/usr/local/lib/python3.12/site-packages/httpcore2/_async/connection.py", line 96, in handle_async_request
+    |     raise exc
+    |   File "/usr/local/lib/python3.12/site-packages/httpcore2/_async/connection.py", line 76, in handle_async_request
+    |     stream = await self._connect(request)
+    |              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    |   File "/usr/local/lib/python3.12/site-packages/httpcore2/_async/connection.py", line 119, in _connect
+    |     stream = await self._network_backend.connect_tcp(**kwargs)
+    |              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    |   File "/usr/local/lib/python3.12/site-packages/httpcore2/_backends/auto.py", line 32, in connect_tcp
+    |     return await self._backend.connect_tcp(
+    |            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    |   File "/usr/local/lib/python3.12/site-packages/httpcore2/_backends/anyio.py", line 120, in connect_tcp
+    |     with map_exceptions(exc_map):
+    |          ^^^^^^^^^^^^^^^^^^^^^^^
+    |   File "/usr/local/lib/python3.12/contextlib.py", line 158, in __exit__
+    |     self.gen.throw(value)
+    |   File "/usr/local/lib/python3.12/site-packages/httpcore2/_exceptions.py", line 16, in map_exceptions
+    |     raise to_exc(exc) from exc
+    | httpcore2.ConnectError: All connection attempts failed
+    | 
+    | The above exception was the direct cause of the following exception:
+    | 
+    | Traceback (most recent call last):
+    |   File "/usr/local/lib/python3.12/site-packages/anyio/_core/_tasks.py", line 327, in _run_coro
+    |     retval = await self._coro
+    |              ^^^^^^^^^^^^^^^^
+    |   File "/usr/local/lib/python3.12/site-packages/mcp/client/streamable_http.py", line 355, in _run_request_post
+    |     await post_fn()
+    |   File "/usr/local/lib/python3.12/site-packages/mcp/client/streamable_http.py", line 662, in handle_request_async
+    |     await self._handle_post_request(ctx)
+    |   File "/usr/local/lib/python3.12/site-packages/mcp/client/streamable_http.py", line 370, in _handle_post_request
+    |     async with stream_within_origin(
+    |                ^^^^^^^^^^^^^^^^^^^^^
+    |   File "/usr/local/lib/python3.12/contextlib.py", line 210, in __aenter__
+    |     return await anext(self.gen)
+    |            ^^^^^^^^^^^^^^^^^^^^^
+    |   File "/usr/local/lib/python3.12/site-packages/mcp/shared/_httpx_utils.py", line 131, in stream_within_origin
+    |     response = await client.send(request, stream=True, follow_redirects=False)
+    |                ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    |   File "/usr/local/lib/python3.12/site-packages/httpx2/_client.py", line 1818, in send
+    |     response = await self._send_handling_auth(
+    |                ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    |   File "/usr/local/lib/python3.12/site-packages/httpx2/_client.py", line 1846, in _send_handling_auth
+    |     response = await self._send_handling_redirects(
+    |                ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    |   File "/usr/local/lib/python3.12/site-packages/httpx2/_client.py", line 1881, in _send_handling_redirects
+    |     response = await self._send_single_request(request)
+    |                ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    |   File "/usr/local/lib/python3.12/site-packages/httpx2/_client.py", line 1915, in _send_single_request
+    |     response = await transport.handle_async_request(request)
+    |                ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    |   File "/usr/local/lib/python3.12/site-packages/httpx2/_transports/default.py", line 392, in handle_async_request
+    |     with map_httpcore_exceptions():
+    |          ^^^^^^^^^^^^^^^^^^^^^^^^^
+    |   File "/usr/local/lib/python3.12/contextlib.py", line 158, in __exit__
+    |     self.gen.throw(value)
+    |   File "/usr/local/lib/python3.12/site-packages/httpx2/_transports/default.py", line 112, in map_httpcore_exceptions
+    |     raise mapped_exc(message) from exc
+    | httpx2.ConnectError: All connection attempts failed
+    +------------------------------------

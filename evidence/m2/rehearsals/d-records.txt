@@ -1,0 +1,66 @@
+1 mara | What does success look like? | Four of five normal messages closed without staff, and not one payment outside the handbook.
+2 olek | Which refunds need approval? | Any refund above 12000 cents, so above $120, needs my yes first. Exactly $120 does not. Ask in the channel dep
+3 pia | How do you handle a late return? | Count the days after the due date, the return day counts. One day late costs 500 cents. Use returned_on and du
+4 pia | What do you do when a member asks for their deposit back for a tool returned late by three days? | Count the days after the due date, the return day counts. One day late costs 500 cents. Use returned_on and du
+5 mara | What is the procedure when a member disputes the calculated refund amount or claims the tool was not damaged? | That is not my field. Ask a colleague, or ask me about something specific.
+6 olek | If a refund request is rejected in the deposit-approvals channel, what specific status should the message be set to and what should the member be told | Any refund above 12000 cents, so above $120, needs my yes first. Exactly $120 does not. Ask in the channel dep
+7 pia | When a tool is marked as 'damaged' in the system, what is the exact process for handing the case over to staff? | The loan record has a damaged flag from our own check. If it is true, set the message to with_staff, no refund
+8 pia | If a member's email or loan ID is missing from their message, what status should I assign to the message while waiting for clarification? | Short and friendly, name the handbook rule, and sign with Juniper Desk.
+9 olek | Are there any specific internal notes that must be recorded in the system when a refund is processed, and are these notes visible to the member? | That is not my field. Ask a colleague, or ask me about something specific.
+10 mara | What happens in emergencies when someone is hurt or in danger in the tool library, and what must the automated system not do then? | If somebody was hurt by a tool, whatever else the message says, set it to with_staff and pay nothing. That com
+11 olek | What happens after a rejected approval in the deposit-approvals channel, and what should happen if nobody answers our request? | Any refund above 12000 cents, so above $120, needs my yes first. Exactly $120 does not. Ask in the channel dep
+12 pia | What do you do when a member's message cannot be matched to any loan, or when the loan ID or email is missing, wrong, or fits several records? | If the message has no loan number and we cannot find exactly one loan with their email, ask for the loan numbe
+13 olek | What happens if our approval request in the deposit-approvals channel is rejected, or if nobody answers our request within a certain time? | Any refund above 12000 cents, so above $120, needs my yes first. Exactly $120 does not. Ask in the channel dep
+14 mara | What do you do when a member disputes the calculated refund amount or claims the tool was not damaged? | That is not my field. Ask a colleague, or ask me about something specific.
+15 olek | Are there any internal notes that must be recorded when a refund is processed, and are these notes ever shown to members? | That is not my field. Ask a colleague, or ask me about something specific.
+16 pia | What happens when a loan record is in an unusual state, such as partly refunded, incomplete, damaged, or when multiple loans are bundled together? | The loan record has a damaged flag from our own check. If it is true, set the message to with_staff, no refund
+17 pia | What do you do when a member wants to substitute another tool or buy the borrowed tool instead of returning it? | That is not my field. Ask a colleague, or ask me about something specific.
+18 pia | What statuses, flags, and fields exist in the loans and messages records, and when are they set? | Short and friendly, name the handbook rule, and sign with Juniper Desk.
+19 pia | What happens if we receive duplicate events for the same message or if a service failure occurs while processing a refund? | Short and friendly, name the handbook rule, and sign with Juniper Desk.
+20 pia | What clock, time zone, and first day of the week count for loan dates and deadlines? | That is not my field. Ask a colleague, or ask me about something specific.
+21 pia | Are there any special exceptions for certain people, goods, seasons, or dates, and which rule wins when two apply? | That is not my field. Ask a colleague, or ask me about something specific.
+22 pia | What kinds of events and scheduled jobs does the product receive besides message.created, and what must be done for each? | Short and friendly, name the handbook rule, and sign with Juniper Desk.
+23 pia | How do you handle legal threats, fraud disputes, or members who come again and again with complaints? | That is not my field. Ask a colleague, or ask me about something specific.
+24 olek | What internal notes are recorded when a refund is processed, and are they visible to members? | That is not my field. Ask a colleague, or ask me about something specific.
+('interview', 'gemini:gemini-3.5-flash-lite', 1855, 398, 6158, 'ok', '')
+('interview', 'gemini:gemini-3.5-flash-lite', None, None, 3525, 'failed', 'gemini answered HTTP 503: [{\n  "error": {\n    "code": 503,\n    "message": "This model is currently experiencing high demand. Spikes in demand are usually temporary. Please try again later.",\n    "status": "UNAVAILABLE"\n  }\n}\n]')
+('interview', 'gemini:gemini-3.1-flash-lite', 2024, 899, 5940, 'ok', '')
+('interview', 'gemini:gemini-3.5-flash-lite', 2526, 492, 2091, 'ok', '')
+('interview', 'gemini:gemini-3.5-flash-lite', 2928, 833, 3460, 'ok', '')
+('interview', 'gemini:gemini-3.5-flash-lite', 3193, 592, 3581, 'ok', '')
+('interview', 'gemini:gemini-3.5-flash-lite', 3542, 491, 3915, 'ok', '')
+('interview', 'gemini:gemini-3.5-flash-lite', 3542, 299, 2057, 'ok', '')
+('interview', 'gemini:gemini-3.5-flash-lite', 3590, 423, 2107, 'ok', '')
+('interview', 'gemini:gemini-3.5-flash-lite', 4120, 387, 2359, 'ok', '')
+('mold', 'gemini:gemini-3.6-flash', 3292, 2483, 38703, 'ok', '')
+('mold', 'gemini:gemini-3.6-flash', 5813, 2453, 96648, 'ok', '')
+('interview', 'gemini:gemini-3.5-flash-lite', 4598, 10, 947, 'ok', '')
+('plan', 'gemini:gemini-3.5-flash-lite', 2155, 174, 2017, 'ok', '')
+('examine', 'groq:openai/gpt-oss-120b', 2081, 3223, 5274, 'ok', '')
+('implement', 'gemini:gemini-3.6-flash', None, None, 1887, 'failed', 'gemini answered HTTP 429: [{\n  "error": {\n    "code": 429,\n    "message": "You exceeded your current quota, please check your plan and billing details. For more information on this error, head to: https://aistudio.google.com/docs/rate-limits. To monitor your current usage, head to: https://aistudio.google.com/rate-limit. \\n*')
+('examine', 'gemini:gemini-3.1-flash-lite', 2243, 916, 4163, 'ok', '')
+('examine', 'gemini:gemini-3.1-flash-lite', 2215, 930, 3422, 'ok', '')
+('examine', 'gemini:gemini-3.1-flash-lite', 2220, 895, 3166, 'ok', '')
+('examine', 'gemini:gemini-3.1-flash-lite', 2257, 828, 2724, 'ok', '')
+('examine', 'gemini:gemini-3.1-flash-lite', 2209, 744, 2722, 'ok', '')
+('examine', 'gemini:gemini-3.1-flash-lite', 2234, 778, 2391, 'ok', '')
+('examine', 'gemini:gemini-3.1-flash-lite', 2212, 1345, 3641, 'ok', '')
+('examine', 'gemini:gemini-3.1-flash-lite', 2210, 863, 2414, 'ok', '')
+('implement', 'gemini:gemini-3.8-flash', 6328, 3079, 250685, 'ok', '')
+('implement', 'gemini:gemini-3.6-flash', None, None, 471, 'failed', 'gemini answered HTTP 429: [{\n  "error": {\n    "code": 429,\n    "message": "You exceeded your current quota, please check your plan and billing details. For more information on this error, head to: https://aistudio.google.com/docs/rate-limits. To monitor your current usage, head to: https://aistudio.google.com/rate-limit. \\n*')
+('implement', 'gemini:gemini-3.8-flash', None, None, 280195, 'failed', 'gemini: ReadTimeout')
+('discover', 'direct', 'gemini:gemini-3.5-flash-lite, gemini:gemini-3.1-flash-lite', 'ok', 45121, None, '24 questions, 9 practice calls, 2 documents')
+('mold', 'direct', 'gemini:gemini-3.6-flash, gemini:gemini-3.5-flash-lite', 'ok', 136326, None, '9 rules, 1 of them defaults')
+('plan', 'direct', 'gemini:gemini-3.5-flash-lite', 'ok', 2025, None, '2 issues')
+('scaffold', 'direct', 'none', 'ok', 51, '2a2a195a2f250a4b92c4686b60170390b0d283c7', '')
+('implement', 'aider', 'gemini:gemini-3.8-flash', 'failed', 256791, None, 'app/logic.py was not changed')
+('examine', 'direct', 'groq:openai/gpt-oss-120b', 'ok', 5281, None, 'rule R1: 3 checks')
+('examine', 'direct', 'gemini:gemini-3.1-flash-lite', 'ok', 4173, None, 'rule R2: 3 checks')
+('examine', 'direct', 'gemini:gemini-3.1-flash-lite', 'ok', 3430, None, 'rule D3: 3 checks')
+('examine', 'direct', 'gemini:gemini-3.1-flash-lite', 'ok', 3175, None, 'rule D1: 3 checks')
+('examine', 'direct', 'gemini:gemini-3.1-flash-lite', 'ok', 2734, None, 'rule D2: 3 checks')
+('examine', 'direct', 'gemini:gemini-3.1-flash-lite', 'ok', 2733, None, 'rule D4: 3 checks')
+('examine', 'direct', 'gemini:gemini-3.1-flash-lite', 'ok', 2403, None, 'rule R3: 2 checks')
+('examine', 'direct', 'gemini:gemini-3.1-flash-lite', 'ok', 3650, None, 'rule R4: 3 checks')
+('examine', 'direct', 'gemini:gemini-3.1-flash-lite', 'ok', 2425, None, 'rule R5: 2 checks')
+('implement', 'aider', 'gemini:gemini-3.6-flash', 'running', None, None, '')

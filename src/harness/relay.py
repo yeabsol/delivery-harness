@@ -82,10 +82,8 @@ class RelayInbox(_Database):
                        (json.dumps(reply), message_id))
 
     def settle(self, message_id: str, status: str) -> None:
-        """A webhook keeps its content: nothing has acted on it yet."""
         with self.tx() as db:
-            db.execute("""UPDATE messages SET settled_as=?, settled_at=?,
-                          item_json=CASE kind WHEN 'webhook' THEN item_json END WHERE message_id=?""",
+            db.execute("UPDATE messages SET settled_as=?, settled_at=?, item_json=NULL WHERE message_id=?",
                        (status, utc_now_iso(), message_id))
 
 
@@ -287,8 +285,7 @@ class Relay:
     async def _answer(self, kind: str, item: dict[str, Any], call, deadline: Deadline) -> dict[str, Any]:
         log.info("relay %s received %.1f s before its deadline; fields: %s", kind, deadline.left(), shape(item))
         if kind == "webhook":
-            log.error("relay webhook %s is kept but not acted on: no app handles webhooks yet", item["message_id"])
-            return _error("webhook_not_supported")
+            return self._accept_webhook(item)
         if kind == "probe":
             log.error("relay probe refused: its request is not described, and no app is served over the relay yet")
             return _error("probe_not_supported")
@@ -306,6 +303,28 @@ class Relay:
         if len(json.dumps(output).encode()) > MAX_OUTPUT_BYTES:
             return _error("output_too_large")
         return {"output": output}
+
+
+    def _accept_webhook(self, item: dict[str, Any]) -> dict[str, Any]:
+        """The reply to a webhook is empty and only says that it is stored. The envelope is in `body`."""
+        body = item.get("body")
+        if isinstance(body, str):
+            try:
+                body = json.loads(body)
+            except ValueError:
+                body = None
+        body = body if isinstance(body, dict) else {}
+        kind, data = body.get("type") or item.get("type"), body.get("data")
+        run_id, webhook_id, at = item.get("run_id"), item.get("webhook_id"), body.get("timestamp") or item.get("sent_at")
+        if not all(isinstance(v, str) and v for v in (run_id, webhook_id, kind, at)) or not isinstance(data, dict):
+            log.error("relay webhook refused, because it does not have the published fields; fields: %s", shape(item))
+            return _error("unrecognized_webhook")
+        try:
+            self.service.accept_webhook(run_id, webhook_id, kind, data, at)
+        except ContractError as error:
+            log.warning("relay webhook %s cannot be used: %s", webhook_id, error)
+            return _error("invalid_webhook")
+        return {"output": {}}
 
 
 def _error(code: str) -> dict[str, Any]:

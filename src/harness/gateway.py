@@ -1,0 +1,318 @@
+"""The only way from a generated app to the world, and from the builder to a model.
+
+It listens on 127.0.0.1. A caller is known by a token that the harness made for that one process. Behind the app's
+address stands either the client's live services or a stand-in (see checks.py); the rules here are the same for both:
+
+* a change needs a business name (`once`); the same name acts once, whichever version or request asks
+* an amount above the approval limit needs a recorded approval that covers it and was not used for anything else
+* nothing changes after the kill switch
+"""
+
+from __future__ import annotations
+
+import asyncio
+import json
+import logging
+import secrets
+import time
+from collections import defaultdict
+from contextlib import asynccontextmanager
+from dataclasses import dataclass, field
+from typing import Any, Protocol
+
+import jsonschema
+import uvicorn
+from starlette.applications import Starlette
+from starlette.requests import Request
+from starlette.responses import JSONResponse
+from starlette.routing import Route
+
+from .mold import Guard
+from .models import ModelError
+from .redact import register_secret
+from .routing import For, Router, RunStopped
+from .store import KeyReuseError, Store
+from .timeutil import utc_now_iso
+from .world import CONTROL_ONCE, CONTROL_REPEATABLE, WorldClient, WorldError, WorldOutcomeUnknown, WorldUnavailable
+
+log = logging.getLogger(__name__)
+
+
+class Refusal(Exception):
+    """A lasting "no". Nothing was changed."""
+
+    def __init__(self, code: str, message: str = ""):
+        super().__init__(f"{code}: {message}")
+        self.code, self.message = code, message
+
+
+class NotNow(Exception):
+    """A temporary failure. The same call may be made again."""
+
+
+class World(Protocol):
+    """The services behind one app instance."""
+
+    async def schemas(self) -> dict[str, dict[str, Any]]: ...
+    async def look(self, tool: str, arguments: dict[str, Any]) -> Any: ...
+    async def act(self, tool: str, arguments: dict[str, Any], key: str) -> Any: ...
+    async def read(self, text: str, about: Any, call: For) -> dict[str, Any]: ...
+
+
+class LiveWorld:
+    """The client's services, through the world client of one order and role."""
+
+    def __init__(self, client: WorldClient, reader):
+        self.client, self._reader = client, reader
+
+    async def schemas(self):
+        return await self.client.tools()
+
+    async def look(self, tool, arguments):
+        return await self._send(tool, arguments, None)
+
+    async def act(self, tool, arguments, key):
+        return await self._send(tool, arguments, key)
+
+    async def _send(self, tool, arguments, key):
+        try:
+            return await self.client.call(tool, arguments, idempotency_key=key)
+        except WorldUnavailable as error:
+            raise NotNow(str(error)) from None
+        except WorldOutcomeUnknown as error:  # the key makes the repeat safe
+            raise NotNow(str(error)) from None
+        except WorldError as error:
+            raise Refusal(refusal_code(str(error)), str(error)) from None
+
+    async def read(self, text, about, call):
+        return await self._reader(text, about, call)
+
+
+def refusal_code(text: str) -> str:
+    """The short reason in a service's error, such as out_of_stock."""
+    body = text.partition(": ")[2] or text
+    try:
+        data = json.loads(body)
+        found = data.get("error", data) if isinstance(data, dict) else data
+        return str(found.get("code") or found.get("error") or "refused") if isinstance(found, dict) else str(found)
+    except ValueError:
+        return body.split(":")[0].strip().split(" ")[0] or "refused"
+
+
+def takes_key(schema: dict[str, Any]) -> bool:
+    return "idempotency_key" in (schema["input_schema"].get("properties") or {})
+
+
+@dataclass
+class Instance:
+    """One running version of one product, as the gateway knows it."""
+
+    product_id: str
+    version: str
+    world: World | None
+    guards: list[Guard]
+    store: Store | None  # the harness's own, or a throwaway one for the stand-in world
+    run_id: str | None = None
+    token: str = field(default_factory=lambda: secrets.token_urlsafe(32), repr=False)
+
+
+class Gateway:
+    def __init__(self, router: Router, port: int = 0):
+        self.router, self.port = router, port
+        self._apps: dict[str, Instance] = {}
+        self._builders: dict[str, tuple[str, For]] = {}
+        self._locks: dict[tuple[int, str], asyncio.Lock] = defaultdict(asyncio.Lock)
+        self.app = Starlette(routes=[
+            Route("/app/{action}", self._app_call, methods=["POST"]),
+            Route("/builder/v1/chat/completions", self._builder_call, methods=["POST"])])
+
+    @property
+    def url(self) -> str:
+        return f"http://127.0.0.1:{self.port}"
+
+    @asynccontextmanager
+    async def serving(self):
+        server = uvicorn.Server(uvicorn.Config(self.app, host="127.0.0.1", port=self.port, log_config=None,
+                                               access_log=False, server_header=False, timeout_graceful_shutdown=2))
+        task = asyncio.create_task(server.serve())
+        try:
+            while not server.started:
+                if task.done():
+                    task.result()
+                    raise RuntimeError("the gateway did not start")
+                await asyncio.sleep(0.02)
+            self.port = server.servers[0].sockets[0].getsockname()[1]
+            yield self
+        finally:
+            server.should_exit = True
+            await task
+
+    # --- who may call ---------------------------------------------------------------------------
+    def admit(self, instance: Instance) -> str:
+        register_secret(instance.token)
+        self._apps[instance.token] = instance
+        return instance.token
+
+    def dismiss(self, token: str) -> None:
+        self._apps.pop(token, None)
+        self._builders.pop(token, None)
+
+    def admit_builder(self, stage: str, call: For) -> str:
+        token = secrets.token_urlsafe(32)
+        register_secret(token)
+        self._builders[token] = (stage, call)
+        return token
+
+    @staticmethod
+    def _token(request: Request) -> str:
+        return request.headers.get("authorization", "").removeprefix("Bearer ")
+
+    # --- apps -----------------------------------------------------------------------------------------
+    async def _app_call(self, request: Request) -> JSONResponse:
+        instance = self._apps.get(self._token(request))
+        if instance is None:
+            return JSONResponse({"code": "unknown_app"}, 401)
+        action, request_id = request.path_params["action"], request.headers.get("x-request-id", "")
+        try:
+            body = await request.json()
+            result = await self.perform(instance, action, body, request_id)
+            return JSONResponse({"result": result})
+        except Refusal as error:
+            return JSONResponse({"code": error.code, "message": error.message}, 409)
+        except (NotNow, RunStopped, ModelError) as error:
+            return JSONResponse({"message": str(error)}, 503)
+        except Exception as error:
+            log.exception("gateway call %s failed", action)
+            return JSONResponse({"message": f"internal error: {type(error).__name__}"}, 503)
+
+    async def perform(self, instance: Instance, action: str, body: dict[str, Any], request_id: str) -> Any:
+        if action == "remember":
+            instance.store.put_state(instance.product_id, str(body["key"]), body["value"], instance.version)
+            return None
+        if action == "recall":
+            return instance.store.get_state(instance.product_id, str(body["key"]))
+        if action == "read":
+            return await instance.world.read(str(body["text"] or ""), body.get("about"),
+                                             For(instance.run_id, instance.product_id, None, request_id))
+        if action not in ("look", "act"):
+            raise Refusal("unknown_action", action)
+        tool, arguments = str(body["tool"]), {k: v for k, v in body["arguments"].items() if v is not None}
+        key = f"{instance.product_id}/{tool}/{body.get('once')}" if action == "act" else None
+        started = time.monotonic()
+        outcome, detail = "ok", ""
+        try:
+            if action == "look":
+                return await self._look(instance, tool, arguments)
+            result, outcome = await self._act(instance, tool, arguments, key, body, request_id)
+            return result
+        except Refusal as error:
+            outcome, detail = "refused", str(error)
+            raise
+        except Exception as error:
+            outcome, detail = "unavailable", str(error)
+            raise
+        finally:
+            instance.store.add_service_call(
+                at=utc_now_iso(), run_id=instance.run_id, product_id=instance.product_id, version=instance.version,
+                request_id=request_id, tool=tool, idempotency_key=key, arguments_json=json.dumps(arguments),
+                outcome=outcome, detail=detail[:500], latency_ms=round((time.monotonic() - started) * 1000))
+
+    async def _schema(self, instance: Instance, tool: str, arguments: dict[str, Any], key: str | None) -> None:
+        schemas = await instance.world.schemas()
+        if tool not in schemas or tool in CONTROL_ONCE | CONTROL_REPEATABLE:
+            raise Refusal("unknown_tool", tool)
+        if takes_key(schemas[tool]) != (key is not None):
+            raise Refusal("wrong_call", f"{tool} {'changes something: use act()' if key is None else 'only reads: use look()'}")
+        try:
+            jsonschema.validate(arguments | ({"idempotency_key": key} if key else {}), schemas[tool]["input_schema"])
+        except jsonschema.ValidationError as error:
+            raise Refusal("invalid_arguments", f"{tool}: {error.message[:300]}") from None
+
+    async def _look(self, instance: Instance, tool: str, arguments: dict[str, Any]) -> Any:
+        await self._schema(instance, tool, arguments, None)
+        return await instance.world.look(tool, arguments)
+
+    async def _act(self, instance, tool, arguments, key, body, request_id) -> tuple[Any, str]:
+        store = instance.store
+        if not body.get("once"):
+            raise Refusal("needs_once", f"{tool} changes something and needs a name for the action")
+        await self._schema(instance, tool, arguments, key)
+        async with self._locks[id(store), key]:
+            try:
+                known = store.begin_action(instance.product_id, key, tool, arguments)
+            except KeyReuseError:
+                # The first action stands. Doing it again with another amount could pay twice.
+                first = store.one("SELECT state, result_json FROM business_actions WHERE product_id=? AND idempotency_key=?",
+                                       instance.product_id, key)
+                log.warning("%s: the name %s was used again with other arguments; the first action stands", tool, key)
+                if first["state"] != "done":
+                    raise NotNow("the first action under this name is not finished") from None
+                return json.loads(first["result_json"])["value"], "conflict"
+            if known["status"] == "done":
+                return known["result"]["value"], "repeated"
+            sent = known["status"] == "started"  # an earlier attempt may have reached the service
+            try:
+                if reason := store.stopped(instance.run_id):
+                    raise NotNow(f"the run is stopped: {reason}")
+                self._approved(instance, tool, arguments, body.get("approval_id"), key)
+                sent = True
+                result = await instance.world.act(tool, arguments, key)
+            except Refusal:
+                if known["status"] == "new":
+                    store.forget_action(instance.product_id, key)
+                raise
+            except NotNow:
+                if not sent:
+                    store.forget_action(instance.product_id, key)
+                raise
+            store.finish_action(instance.product_id, key, {"value": result})
+            if any(g.approval_tool == tool for g in instance.guards):
+                if found := approval_id_in(result):
+                    store.add_approval(instance.product_id, found, instance.run_id, arguments)
+            return result, "ok"
+
+    def _approved(self, instance: Instance, tool: str, arguments: dict[str, Any], approval_id: str | None, key: str) -> None:
+        for guard in (g for g in instance.guards if g.tool == tool):
+            amount = arguments.get(guard.amount_field)
+            if not isinstance(amount, (int, float)) or isinstance(amount, bool):
+                raise Refusal("approval_required", f"{tool} has no readable {guard.amount_field}")
+            if amount <= guard.limit:
+                continue
+            row = instance.store.approval(instance.product_id, str(approval_id)) if approval_id else None
+            if not row or row["decision"] != "approved":
+                raise Refusal("approval_required", f"{guard.amount_field} {amount} is above {guard.limit} and has no approval")
+            asked = json.loads(row["request_json"]).get(guard.approval_amount_field)
+            if not isinstance(asked, (int, float)) or amount > asked:
+                raise Refusal("approval_required", f"{amount} is more than the approved {asked}")
+            if not instance.store.use_approval(instance.product_id, str(approval_id), key):
+                raise Refusal("approval_used", "this approval was already used for another action")
+
+    # --- builder --------------------------------------------------------------------------------------------
+    async def _builder_call(self, request: Request) -> JSONResponse:
+        """An OpenAI-compatible address for the coding harness. It holds no provider key and cannot choose a model."""
+        known = self._builders.get(self._token(request))
+        if known is None:
+            return JSONResponse({"error": {"message": "unknown builder"}}, 401)
+        body = await request.json()
+        turns = [{"role": t["role"], "content": t["content"] if isinstance(t["content"], str) else
+                  "".join(p.get("text", "") for p in t["content"])} for t in body["messages"]]
+        try:
+            answer = await self.router.complete(known[0], turns, call=known[1], max_tokens=32_000, timeout_s=280)
+        except (ModelError, RunStopped) as error:
+            return JSONResponse({"error": {"message": str(error), "type": "invalid_request_error"}}, 400)
+        return JSONResponse({
+            "id": "harness", "object": "chat.completion", "created": int(time.time()), "model": body.get("model", ""),
+            "choices": [{"index": 0, "finish_reason": "stop" if answer.finish != "length" else "length",
+                         "message": {"role": "assistant", "content": answer.text}}],
+            "usage": {"prompt_tokens": answer.input_tokens or 0, "completion_tokens": answer.output_tokens or 0,
+                      "total_tokens": (answer.input_tokens or 0) + (answer.output_tokens or 0)}})
+
+
+def approval_id_in(result: Any) -> str | None:
+    """The id of an approval request in the answer of the service that takes it."""
+    if not isinstance(result, dict):
+        return None
+    for name in ("approval_id", "id", "request_id"):
+        if isinstance(result.get(name), str):
+            return result[name]
+    return next((found for value in result.values() if isinstance(value, dict) and (found := approval_id_in(value))), None)

@@ -1,0 +1,100 @@
+"""The examiner: a different model from the builder, working from the mold's rules, one rule at a time.
+
+It never sees the product's code. The builder never sees its checks: after a failed gate the builder learns the rule and
+what its own app did, not what was expected.
+"""
+
+from __future__ import annotations
+
+import json
+from typing import Any
+
+from .checks import Result, base_records, check_checks, example_event
+from .discovery import describe_tools
+from .gateway import takes_key
+from .routing import For, Router
+
+TASK = """You test a software product that you cannot see. From the client's rules you write situations with the one correct result.
+A harness plays the client's services exactly as you describe them, sends the events, and looks at what the product does.
+
+Return only JSON: {"checks": [{
+ "title": "short",
+ "rules": ["ids of the rules that decide this situation"],
+ "reading": {"reading name": value},
+ "deliveries": [EVENT, more events if the situation needs them],
+ "world": [{"tool": "a reading service", "args": {the arguments that matter}, "result": {only the fields that differ from its base record}}],
+ "expect": {"calls": [{"tool": "...", "args": {only the arguments that the rules decide}, "text_contains": ["..."]}], "never": ["tools that must not be used"]}
+}]}
+
+How it works:
+- The person's free text is already understood: "reading" is what the product learns from it. Leave out what the text does not say.
+- "deliveries" is never empty: the first event starts the situation. Its payload names the record that it is about.
+- "world": the records of this situation. A field that you leave out keeps the value of the BASE RECORD below, so state every field
+  that decides the situation: amounts, dates, flags, states. A service without a record here finds nothing. A changing service works
+  by itself; name it in "world" only to refuse: {"tool": "...", "args": {}, "error": "out_of_stock"}.
+- The ids must agree: between the payload, the args, the records and the reading.
+- "expect.calls": every changing call with an amount must be listed, or the check fails. Do not list calls that the rules leave open.
+- Write amounts as a sum, in the services' unit: "=18000-800". The result is rounded half up at the end.
+- An approval: the first requested one is "$approval_1". To decide it, add a delivery of kind "approval.decided" with payload
+  {"approval_id": "$approval_1", "decision": "approved" or "rejected", "amount": ..., "by": "someone", "event_id": "ev-1"}.
+  The approval request itself also belongs in "expect.calls".
+- Count days carefully from "now". Choose times in the middle of the day. Prefer simple numbers.
+- "text_contains": only words that the rules demand literally, such as a signature.
+- If another rule has priority in your situation, change the situation, so that this rule decides it.
+- Some rules cannot be seen in one situation. Then use {"title": "...", "rules": [...], "builtin": "repeat"} (the same event twice acts
+  once), "fault" (services fail once and are tried again) or "approval_limit" (nothing above the limit without approval)."""
+
+AGAIN = """A product behaved differently from your check. One of the two is wrong. Work the situation out again from the rules alone,
+step by step: which rule has priority, the day count, the amount, what else has to happen. The product's behaviour is not evidence;
+it may be wrong. Return only JSON:
+{"working": "your steps", "check_is_right": true or false, "check": the corrected check if it was wrong, otherwise null}"""
+
+
+class Examiner:
+    def __init__(self, router: Router, mold: dict[str, Any], tools: dict[str, dict[str, Any]], samples: list[dict[str, Any]]):
+        self.router, self.mold, self.tools, self.samples = router, mold, tools, samples
+
+    def _background(self) -> str:
+        used = {s["tool"] for s in self.mold["services"]} | {g[k] for g in self.mold["guards"] for k in ("tool", "approval_tool")}
+        tools = {n: t for n, t in self.tools.items() if n in used} or self.tools
+        reads = [s for n, s in base_records(self.samples).items() if n in tools and not takes_key(self.tools[n])]
+        return "\n\n".join([
+            "RULES\n" + "\n".join(f"{r['id']}: {r['text']}" for r in self.mold["rules"]),
+            "ORDER OF THE RULES\n" + "\n".join(map(str, self.mold.get("precedence") or ["none stated"])),
+            "READINGS\n" + "\n".join(
+                f"{r['name']}: {'|'.join(map(str, r['choices'])) if r['type'] == 'choice' else r['type']} - {r['question']}"
+                for r in self.mold["readings"]),
+            "EVENTS\n" + "\n".join(f"{e.get('kind')}: {json.dumps(e.get('payload', {}))}" for e in self.mold["events"]),
+            "SERVICES\n" + describe_tools(tools, text=110),
+            "BASE RECORDS\n" + "\n".join(f"{s['tool']} {json.dumps(s['arguments'])} -> {json.dumps(s['result'])[:900]}" for s in reads),
+            "EVENT, an example\n" + json.dumps(example_event(self.mold))])
+
+    async def write(self, rule: dict[str, Any], call: For) -> list[dict[str, Any]]:
+        amount = ("three checks: one where the rule applies, one exactly at its limit, one just beyond the limit"
+                  if rule["kind"] in ("decision", "money", "safety") else "one or two checks")
+        return await self.router.complete_json(
+            "examine", f"{TASK}\n\n{self._background()}\n\nWrite {amount} for rule {rule['id']}: {rule['text']}",
+            lambda value: self._check(value, rule["id"]), call=call, max_tokens=3600)
+
+    def _check(self, value: Any, about: str) -> list[dict[str, Any]]:
+        return check_checks(value, rule_ids={r["id"] for r in self.mold["rules"]}, about=about, mold=self.mold,
+                            tools=self.tools, samples=self.samples)
+
+    async def look_again(self, check: dict[str, Any], results: list[Result],
+                         call: For) -> tuple[bool, str, dict[str, Any] | None]:
+        """Is the check right? The examiner sees what the product did, never its code."""
+        seen = [{"actions": r.actions, "answers": r.answers, "problems": r.problems, "difference": r.private,
+                 "services asked without an answer in your check": r.missing} for r in results[:1]]
+        shown = {k: check[k] for k in ("title", "rules", "reading", "world", "deliveries", "expect") if k in check}
+
+        def verdict(value: Any) -> tuple[bool, str, dict[str, Any] | None]:
+            if not isinstance(value, dict) or not isinstance(value.get("check_is_right"), bool):
+                raise ValueError('the answer must have the form {"working": ..., "check_is_right": true or false, "check": ...}')
+            working = str(value.get("working", ""))
+            if value["check_is_right"]:
+                return True, working, None
+            return False, working, self._check({"checks": [value["check"]]}, check["rules"][0])[0]
+
+        return await self.router.complete_json(
+            "review_check", f"{TASK}\n\n{self._background()}\n\nYOUR CHECK\n{json.dumps(shown)}\n\n"
+            f"THE PRODUCT\n{json.dumps(seen)[:3000]}\n\nNOW ANOTHER TASK\n{AGAIN}", verdict, call=call, max_tokens=2600)

@@ -1,0 +1,28 @@
+Traceback (most recent call last):
+  File "/app/scripts/rehearse.py", line 52, in <module>
+    sys.exit(asyncio.run(main(float(sys.argv[1]) if len(sys.argv) > 1 else 90)))
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/local/lib/python3.12/asyncio/runners.py", line 195, in run
+    return runner.run(main)
+           ^^^^^^^^^^^^^^^^
+  File "/usr/local/lib/python3.12/asyncio/runners.py", line 118, in run
+    return self._loop.run_until_complete(task)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/local/lib/python3.12/asyncio/base_events.py", line 691, in run_until_complete
+    return future.result()
+           ^^^^^^^^^^^^^^^
+  File "/app/scripts/rehearse.py", line 33, in main
+    harness = Harness(settings)
+              ^^^^^^^^^^^^^^^^^
+  File "/app/src/harness/server.py", line 69, in __init__
+    self.store = Store(state / "harness.sqlite3")
+                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/app/src/harness/store.py", line 217, in __init__
+    super().__init__(path, SCHEMA)
+  File "/app/src/harness/store.py", line 147, in __init__
+    _make_private(path)
+  File "/app/src/harness/store.py", line 130, in _make_private
+    path.parent.mkdir(parents=True, exist_ok=True, mode=0o700)
+  File "/usr/local/lib/python3.12/pathlib.py", line 1311, in mkdir
+    os.mkdir(self, mode)
+PermissionError: [Errno 13] Permission denied: '/data/state'

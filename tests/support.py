@@ -51,11 +51,13 @@ class Running:
 
 
 @asynccontextmanager
-async def running(workdir, secret=None, *, deadline=60.0, allowed_origins=frozenset(), **options):
+async def running(workdir, secret=None, *, deadline=60.0, allowed_origins=frozenset(), settings=None, prepare=None, **options):
     secret = secret or make_secret()
-    extra = {"allowed_origins": allowed_origins} if allowed_origins else {}
+    extra = (settings or {}) | ({"allowed_origins": allowed_origins} if allowed_origins else {})
     harness = Harness(Settings(port=free_port(), workdir=Path(workdir), registration_secret=secret,
                                deliver_deadline_s=deadline, **extra), **options)
+    if prepare:
+        prepare(harness)
     task = asyncio.create_task(harness.serve())
     try:
         await wait_http(f"http://127.0.0.1:{harness.settings.port}/healthz")

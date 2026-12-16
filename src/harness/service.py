@@ -37,25 +37,25 @@ class Delivery:
 
 
 class Dispatcher(Protocol):
-    """Passes a delivery to one running version of a product. Real apps arrive with M2."""
+    """Passes a delivery to one running version of a product: see apps.py."""
 
     async def dispatch(self, delivery: Delivery) -> DeliverOutput: ...
 
 
 class OrderProcessor(Protocol):
-    """Builds an order in the background. The build pipeline arrives with M2."""
+    """Builds an order in the background: see pipeline.py."""
 
     async def process(self, order_id: str) -> None: ...
 
 
 class NoPipeline:
-    """Keeps orders queued and says so. It never pretends that something was built."""
+    """For a harness without models or a Git home. Keeps orders queued and never pretends that something was built."""
 
     def __init__(self, store: Store):
         self.store = store
 
     async def process(self, order_id: str) -> None:
-        self.store.set_order_state(order_id, "queued", "awaiting_pipeline", "No build pipeline is installed yet.")
+        self.store.set_order_state(order_id, "queued", "awaiting_pipeline", "No build pipeline is configured.")
 
 
 def _event_id(request: DeliverInput) -> str | None:
@@ -63,11 +63,13 @@ def _event_id(request: DeliverInput) -> str | None:
     guessing for the others could drop real work, such as tomorrow's daily summary."""
     payload = request.payload
     found = {"ticket.created": [payload.get("ticket_id")],
+             # The same decision can come as a delivery and as a webhook, so the approval counts, not the message.
+             "approval.decided": [payload.get("approval_id"), payload.get("decision")],
              "schedule.packing_report": [payload.get("job"), payload.get("week")]}.get(request.kind, [])
-    if isinstance(payload.get("event_id"), str) and payload["event_id"]:
-        return payload["event_id"]
     if found and all(isinstance(part, str) and part for part in found):
         return canonical([request.kind, *found])
+    if isinstance(payload.get("event_id"), str) and payload["event_id"]:
+        return payload["event_id"]
     return None
 
 
@@ -130,6 +132,10 @@ class FrontDoorService:
         # With no time left the work is still stored and started, and the answer is "deferred" at once.
         budget = max(0.0, self.answer_budget_s(request.product_id) - spent_s)
         key = (request.product_id, request.request_id)
+        if spent_s >= self.deliver_limit_s(request.product_id) and self.store.delivery(*key) is None:
+            # Sim Hours has given up on this call and may send it again. Starting now could act on the world for a
+            # request that counts as missed, so nothing is stored and a new call in time is handled as the first one.
+            raise ContractError("the deadline had passed before this request could be accepted; nothing was done")
         row, _ = self.store.claim_delivery(
             product_id=request.product_id, request_id=request.request_id, kind=request.kind,
             virtual_now=request.virtual_now, request=request.model_dump(), retry_after_s=budget)
@@ -147,6 +153,19 @@ class FrontDoorService:
         return DeliverOutput(**self.store.answer_delivery(*key, DeliverOutput(
             request_id=request.request_id, status="deferred", served_by_version=stored["served_by_version"],
             summary="Accepted; the app will finish this later.").model_dump()))
+
+    def accept_webhook(self, run_id: str, webhook_id: str, kind: str, data: dict[str, Any], at: str) -> None:
+        """An event of the world for the app, such as a decision on an approval. Kept and started like a delivery;
+        the sender only needs to know that it arrived, and the same webhook id starts nothing twice."""
+        product_id = self.store.product_run(run_id)
+        if product_id is None:
+            raise ContractError(f"no product belongs to run {run_id!r}")
+        request = DeliverInput(product_id=product_id, request_id=f"webhook:{webhook_id}", kind=kind, virtual_now=at, payload=data)
+        key = (product_id, request.request_id)
+        row, _ = self.store.claim_delivery(product_id=product_id, request_id=request.request_id, kind=kind, virtual_now=at,
+                                           request=request.model_dump(), retry_after_s=self.answer_budget_s(product_id))
+        if row["state"] == "processing":
+            self._start_delivery(key, DeliverInput(**json.loads(row["request_json"])))
 
     def deliver_limit_s(self, product_id: str) -> float:
         row = self.store.one("SELECT deliver_deadline_s FROM products WHERE product_id=?", product_id)
@@ -204,12 +223,14 @@ class FrontDoorService:
         except Exception as error:
             log.exception("order %s failed on attempt %d", order_id, attempts)
             uncertain = isinstance(error, WorldOutcomeUnknown)  # running it again could act twice
-            final = uncertain or attempts >= MAX_ATTEMPTS
-            self.store.settle_work("order", order_id, "failed" if final else "waiting", delay_s=min(2 ** attempts, 60),
+            final = uncertain or attempts >= MAX_ATTEMPTS or getattr(error, "final", False)
+            delay = getattr(error, "retry_after_s", min(2 ** attempts, 60))
+            self.store.settle_work("order", order_id, "failed" if final else "waiting", delay_s=delay,
                                    error=f"outcome unknown: {error}" if uncertain else repr(error))
             if final and self.store.order(order_id)["state"] != "live":
                 self.store.set_order_state(order_id, "failed", note="Stopped: the outcome of one operation has to be checked."
-                                           if uncertain else "The build stopped after repeated errors.")
+                                           if uncertain else str(error) if getattr(error, "final", False)
+                                           else "The build stopped after repeated errors.")
 
     async def run_worker(self, poll_s: float = 1.0) -> None:
         """Carry out pending work, including work left over from before a restart."""

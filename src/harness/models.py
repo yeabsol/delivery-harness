@@ -36,6 +36,7 @@ class ModelAnswer:
     output_tokens: int | None
     latency_ms: int
     quota: dict[str, str]
+    finish: str | None = None  # "length" means that the answer was cut off
 
     def record(self) -> dict[str, Any]:
         return asdict(self)
@@ -69,33 +70,42 @@ def resolve(settings: Settings, name: str) -> tuple[Provider, str]:
     return known[provider], model
 
 
+def model_id(name: str) -> str:
+    """The model itself, whichever provider serves it."""
+    return name.partition(":")[2].rsplit("/", 1)[-1].removesuffix(":free").lower()
+
+
 def require_distinct(settings: Settings) -> tuple[str, str]:
     """The examiner must be a different model from the builder, even through another provider."""
     builder, examiner = settings.builder_model, settings.examiner_model
     if not builder or not examiner:
         raise ModelError("HARNESS_BUILDER_MODEL and HARNESS_EXAMINER_MODEL must both be set")
-    ids = [name.partition(":")[2].rsplit("/", 1)[-1].lower() for name in (builder, examiner)]
+    ids = [model_id(name) for name in (builder, examiner)]
     if ids[0] == ids[1]:
         raise ModelError("the examiner must use a different model from the builder")
     return builder, examiner
 
 
-async def ask(provider: Provider, model: str, prompt: str, *, system: str | None = None, max_tokens: int = 1024,
-              timeout_s: float = 60, transport: httpx2.AsyncBaseTransport | None = None) -> ModelAnswer:
-    """One request, no hidden retries: the caller owns the quota."""
+async def ask(provider: Provider, model: str, prompt: str | list[dict[str, Any]], *, system: str | None = None,
+              max_tokens: int = 1024, timeout_s: float = 60, temperature: float | None = None, transport: httpx2.AsyncBaseTransport | None = None) -> ModelAnswer:
+    """One request, no hidden retries: the caller owns the quota. `prompt` is a text or a list of messages."""
+    turns = [{"role": "user", "content": prompt}] if isinstance(prompt, str) else list(prompt)
     if provider.dialect == "anthropic":
         # The base address may or may not end in /v1; the sandbox page has not been seen yet.
         url = provider.base_url.removesuffix("/v1") + "/v1/messages"
         headers = {"x-api-key": provider.api_key, "anthropic-version": "2023-06-01"}
+        system = "\n\n".join([system or "", *(t["content"] for t in turns if t["role"] == "system")]).strip()
         body: dict[str, Any] = {"model": model, "max_tokens": max_tokens,
-                                "messages": [{"role": "user", "content": prompt}]}
+                                "messages": [t for t in turns if t["role"] != "system"]}
         if system:
             body["system"] = system
     else:
         url = provider.base_url + "/chat/completions"
         headers = {"Authorization": f"Bearer {provider.api_key}"}
-        messages = ([{"role": "system", "content": system}] if system else []) + [{"role": "user", "content": prompt}]
-        body = {"model": model, "max_tokens": max_tokens, "messages": messages}
+        body = {"model": model, "max_tokens": max_tokens,
+                "messages": ([{"role": "system", "content": system}] if system else []) + turns}
+    if temperature is not None:
+        body["temperature"] = temperature
 
     started = time.monotonic()
     try:
@@ -113,10 +123,12 @@ async def ask(provider: Provider, model: str, prompt: str, *, system: str | None
     if provider.dialect == "anthropic":
         text = "".join(part.get("text", "") for part in data.get("content", []))
         tokens = usage.get("input_tokens"), usage.get("output_tokens")
+        finish = {"max_tokens": "length"}.get(data.get("stop_reason"), data.get("stop_reason"))
     else:
-        text = (data.get("choices") or [{}])[0].get("message", {}).get("content") or ""
+        choice = (data.get("choices") or [{}])[0]
+        text, finish = choice.get("message", {}).get("content") or "", choice.get("finish_reason")
         tokens = usage.get("prompt_tokens"), usage.get("completion_tokens")
-    return ModelAnswer(text, provider.name, model, data.get("model"), *tokens, latency, quota)
+    return ModelAnswer(text, provider.name, model, data.get("model"), *tokens, latency, quota, finish)
 
 
 async def list_models(provider: Provider, *, transport: httpx2.AsyncBaseTransport | None = None) -> list[str]:

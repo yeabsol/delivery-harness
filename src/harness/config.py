@@ -52,6 +52,9 @@ class Settings:
     openrouter_api_key: str | None = field(default=None, repr=False)
     builder_model: str | None = None
     examiner_model: str | None = None
+    pipeline: bool = False  # build and run products; needs models and a home for repositories
+    local_world: bool = False  # rehearsals only: accept a world on this machine without https
+    recordings: Path | None = None  # rehearsals only: use model answers kept here again
 
     @classmethod
     def from_env(cls, env: Mapping[str, str] | None = None) -> Settings:
@@ -84,6 +87,8 @@ class Settings:
             openrouter_api_key=_optional(env, "OPENROUTER_API_KEY"),
             builder_model=_optional(env, "HARNESS_BUILDER_MODEL"),
             examiner_model=_optional(env, "HARNESS_EXAMINER_MODEL"),
+            pipeline=env.get("HARNESS_PIPELINE") == "1",
+            recordings=Path(env["HARNESS_MODEL_RECORDINGS"]) if _optional(env, "HARNESS_MODEL_RECORDINGS") else None,
         )
         if settings.deliver_deadline_s <= 0:
             raise ValueError("HARNESS_DELIVER_DEADLINE_S must be positive")

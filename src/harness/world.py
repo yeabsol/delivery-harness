@@ -127,6 +127,7 @@ class WorldClient:
                     for tool in page.tools:
                         found[tool.name] = {
                             "description": tool.description or "", "input_schema": tool.input_schema,
+                            "output_schema": tool.output_schema,
                             "read_only": tool.annotations.read_only_hint if tool.annotations else None}
                     cursor = page.next_cursor
                     if not cursor:

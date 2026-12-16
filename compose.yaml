@@ -2,7 +2,7 @@
 name: trp2-week2
 services:
   harness:
-    image: trp2-harness:m1
+    image: trp2-harness:m2
     build: { context: ., target: runtime, platforms: [linux/amd64] }
     platform: linux/amd64
     restart: unless-stopped
@@ -23,11 +23,12 @@ services:
       OPENROUTER_API_KEY: ${OPENROUTER_API_KEY:-}
       HARNESS_BUILDER_MODEL: ${HARNESS_BUILDER_MODEL:-}
       HARNESS_EXAMINER_MODEL: ${HARNESS_EXAMINER_MODEL:-}
+      HARNESS_PIPELINE: ${HARNESS_PIPELINE:-1}
     volumes:
       - harness-data:/data
       - ./secrets:/run/harness:ro
     ports: ["127.0.0.1:8080:8080"]
-    mem_limit: 1g
+    mem_limit: 2g
     security_opt: ["no-new-privileges:true"]
     cap_drop: [ALL]
 

@@ -1,0 +1,143 @@
+"""The mold: the versioned description that a product is built from. Code is made from it, never the other way round.
+
+Every rule names its source and the reason for it. Where nobody answered, the harness decides, and the rule says so:
+its source is `default`. The shape is the same for every client.
+"""
+
+from __future__ import annotations
+
+import re
+from dataclasses import dataclass
+from typing import Any
+
+FORMAT = 1
+KINDS = ("decision", "money", "safety", "communication", "operation")
+SOURCES = ("person", "document", "request", "default")
+READING_TYPES = ("choice", "yes_no", "text", "number", "list")
+
+
+@dataclass(frozen=True)
+class Guard:
+    """An amount above `limit` needs an approval. The gateway enforces it, whatever the app does."""
+
+    tool: str
+    amount_field: str
+    limit: float
+    approval_tool: str
+    approval_amount_field: str
+
+
+SHAPE = """{
+ "purpose": "what the product does, in one or two sentences",
+ "success": [{"measure": "...", "target": "...", "source": "Q3"}],
+ "events": [{"kind": "exact delivery kind", "means": "...", "payload": {"field": "meaning"}, "product_must": "..."}],
+ "rules": [{"id": "R1", "kind": "decision|money|safety|communication|operation",
+            "text": "one exact rule: limits with their unit and whether the limit itself is included, rounding, order of steps",
+            "source": {"type": "person|document|request|default", "ref": "Q4 | document name | request", "reason": "why this rule is in the product"}}],
+ "precedence": ["R11 before every other rule, because ..."],
+ "readings": [{"name": "snake_case", "type": "choice|yes_no|text|number|list", "choices": ["only for choice"],
+               "question": "the exact question that a reader answers from the person's free text"}],
+ "services": [{"tool": "exact tool name", "use": "when and for what"}],
+ "guards": [{"tool": "tool that moves money", "amount_field": "its amount argument", "limit": 0,
+             "approval_tool": "tool that asks for approval", "approval_amount_field": "its amount argument"}],
+ "decisions": [{"decision": "a design choice", "reason": "...", "source": "Q2"}],
+ "open_points": ["what the client should confirm"]
+}"""
+
+
+def check_mold(mold: Any, tools: dict[str, dict[str, Any]], answers: int, documents: set[str]) -> dict[str, Any]:
+    """Raises ValueError with everything that is wrong, so a model can correct it in one go."""
+    problems: list[str] = []
+
+    def need(ok: Any, text: str) -> bool:
+        if not ok:
+            problems.append(text)
+        return bool(ok)
+
+    def fields(tool: str) -> dict[str, Any]:
+        return (tools.get(tool) or {}).get("input_schema", {}).get("properties") or {}
+
+    if not isinstance(mold, dict):
+        raise ValueError("the mold must be a JSON object")
+    for name, kind in (("purpose", str), ("rules", list), ("readings", list), ("services", list), ("guards", list), ("events", list)):
+        need(isinstance(mold.get(name), kind), f"{name} is missing or has the wrong type")
+    if problems:
+        raise ValueError("; ".join(problems))
+    seen: set[str] = set()
+    need(mold["rules"], "there are no rules")
+    for rule in mold["rules"]:
+        label = str(rule.get("id"))
+        need(re.fullmatch(r"[A-Z][A-Za-z0-9._-]{0,39}", label), f"rule id {label!r} is not short and simple, such as R1")
+        need(label not in seen, f"rule id {label} is used twice")
+        seen.add(label)
+        need(rule.get("kind") in KINDS, f"{label}: kind must be one of {KINDS}")
+        need(isinstance(rule.get("text"), str) and len(rule["text"]) > 10, f"{label}: text is missing")
+        source = rule.get("source") if isinstance(rule.get("source"), dict) else {}
+        need(source.get("type") in SOURCES, f"{label}: source.type must be one of {SOURCES}")
+        need(source.get("reason"), f"{label}: source.reason is missing")
+        for number in re.findall(r"Q(\d+)", str(source.get("ref"))):
+            need(1 <= int(number) <= answers, f"{label}: there is no answer Q{number}")
+        if source.get("type") == "person":
+            need(re.search(r"Q\d+", str(source.get("ref"))), f"{label}: a rule from a person must name the answer, such as Q4")
+        if source.get("type") == "document":
+            need(any(d in str(source.get("ref")) for d in documents), f"{label}: source.ref must name one of the documents {sorted(documents)}")
+    for item in mold["readings"]:
+        name = str(item.get("name"))
+        need(re.fullmatch(r"[a-z][a-z0-9_]{0,40}", name), f"reading {name!r} is not snake_case")
+        need(item.get("type") in READING_TYPES, f"reading {name}: type must be one of {READING_TYPES}")
+        need(item.get("type") != "choice" or len(item.get("choices") or []) > 1, f"reading {name}: choices are missing")
+        need(item.get("question"), f"reading {name}: question is missing")
+    for item in mold["services"]:
+        need(item.get("tool") in tools, f"service {item.get('tool')!r} does not exist")
+    for guard in mold["guards"]:
+        for tool, amount in (("tool", "amount_field"), ("approval_tool", "approval_amount_field")):
+            need(guard.get(amount) in fields(str(guard.get(tool))),
+                 f"guard: {guard.get(tool)!r} has no argument {guard.get(amount)!r}; its arguments are {sorted(fields(str(guard.get(tool))))}")
+        need(isinstance(guard.get("limit"), (int, float)), "guard: limit must be a number in the service's own unit")
+    if problems:
+        raise ValueError("; ".join(problems[:15]))
+    return mold
+
+
+def guards(mold: dict[str, Any]) -> list[Guard]:
+    return [Guard(g["tool"], g["amount_field"], g["limit"], g["approval_tool"], g["approval_amount_field"])
+            for g in mold["guards"]]
+
+
+def defaults(mold: dict[str, Any]) -> list[dict[str, Any]]:
+    return [rule for rule in mold["rules"] if rule["source"]["type"] == "default"]
+
+
+def render(mold: dict[str, Any]) -> str:
+    """The mold for a person to read. `mold.json` is the one that counts."""
+    def table(title: str, names: list[str], rows: list[list[Any]]) -> list[str]:
+        clean = [[str(c).replace("|", "/").replace("\n", " ") for c in row] for row in rows]
+        return ["", f"## {title}", "", "| " + " | ".join(names) + " |", "|" + "---|" * len(names),
+                *("| " + " | ".join(row) + " |" for row in clean)] if rows else []
+
+    def source(rule: dict[str, Any]) -> str:
+        s = rule["source"]
+        return "**DEFAULT, not confirmed by the client**" if s["type"] == "default" else f"{s['type']}: {s.get('ref', '')}"
+
+    lines = [f"# Mold {mold['version']}: {mold['client']}", "", mold["purpose"], "",
+             f"Made by order `{mold['order_id']}` in run `{mold['run_id']}`. Q numbers refer to `conversation.jsonl`."]
+    lines += table("Rules", ["Id", "Kind", "Rule", "Source", "Reason"],
+                   [[r["id"], r["kind"], r["text"], source(r), r["source"]["reason"]] for r in mold["rules"]])
+    if mold.get("precedence"):
+        lines += ["", "## Order of the rules", "", *(f"{i}. {p}" for i, p in enumerate(mold["precedence"], 1))]
+    lines += table("What is read from free text", ["Fact", "Type", "Question"],
+                   [[r["name"], ", ".join(map(str, r["choices"])) if r["type"] == "choice" else r["type"], r["question"]] for r in mold["readings"]])
+    lines += table("Events", ["Kind", "Meaning", "What the product must do"],
+                   [[e.get("kind"), e.get("means", ""), e.get("product_must", "")] for e in mold["events"]])
+    lines += table("Services", ["Tool", "Use"], [[s["tool"], s.get("use", "")] for s in mold["services"]])
+    lines += table("Approval limits enforced by the gateway", ["Tool", "Amount", "Above", "Approval by"],
+                   [[g["tool"], g["amount_field"], g["limit"], g["approval_tool"]] for g in mold["guards"]])
+    lines += table("Success", ["Measure", "Target", "Source"],
+                   [[s.get("measure"), s.get("target"), s.get("source", "")] for s in mold.get("success", [])])
+    lines += table("Decisions", ["Decision", "Reason", "Source"],
+                   [[d.get("decision"), d.get("reason"), d.get("source", "")] for d in mold.get("decisions", [])])
+    if mold.get("open_points"):
+        lines += ["", "## To confirm with the client", "", *(f"- {p}" for p in mold["open_points"])]
+    if mold.get("history"):
+        lines += table("Versions", ["Version", "Order", "What changed"], [[h["version"], h["order_id"], h["change"]] for h in mold["history"]])
+    return "\n".join(lines) + "\n"

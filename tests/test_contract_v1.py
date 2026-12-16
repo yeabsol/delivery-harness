@@ -359,4 +359,4 @@ def test_a_version_2_database_gains_webhook_results(tmp_path):
     store.keep_webhook_result("old", {"n": 2})
     assert store.claim_webhook_id("old", 3, "a") == {"conflict": False, "result": {"n": 1}}
     assert store.claim_webhook_id("old", 3, "b")["conflict"]
-    assert store.one("SELECT value FROM meta WHERE key='schema_version'")["value"] == "3"
+    assert store.one("SELECT value FROM meta WHERE key='schema_version'")["value"] == "4"
