@@ -41,7 +41,7 @@ def facts(intent="refund", condition="unused", **extras):
     ("E1", record(18000, "2030-12-01"), facts(), 0, "refund", 17200),
     ("E2", record(42000, "2030-11-28"), facts(), 0, "refund", 41200),
     ("E3", record(16000, "2030-10-20"), facts(), 0, "offer", 15200),
-    ("E4 replacement", record(4500, "2030-12-10", shipping=695), facts(condition="defective", replacement_accepted=True), 0, "replacement", 5195),
+    ("E4 replacement", record(4500, "2030-12-10", shipping=695), facts(intent="other", condition="defective"), 0, "replacement", 5195),
     ("E4 declined", record(4500, "2030-12-10", shipping=695), facts(condition="defective", replacement_declined=True), 0, "refund", 5195),
     ("E5", record(2000, "2030-12-09", final_sale=True), facts(), 0, "decline", 0),
     ("E7", record(9000, "2030-12-04", gift=True), facts(), 0, "credit", 8200),
@@ -75,7 +75,7 @@ class World:
         "helpdesk_customer_returns": ("customer", "days"),
         "payments_find_orders": ("email",),
         "payments_get_order": ("order_id",),
-        "payments_refund": ("order_id", "line_id", "part_id", "amount"),
+        "payments_refund": ("order_id", "line_id", "part_id", "amount", "customer", "email"),
         "payments_credit": ("order_id", "customer", "amount"),
         "payments_label": ("order_id", "fee", "free"),
         "payments_replacement": ("order_id", "line_id"),
@@ -383,19 +383,40 @@ def test_credit_and_history_use_only_verified_recipient(desk, gift, sender, reci
     if status == "solved":
         assert histories == [recipient] and credits[0]["customer"] == recipient and credits[0]["amount"] == 8200
     else:
-        assert not histories and not credits
+        assert histories == ([] if gift else ["customer"])
+        assert not credits
 
 
-@pytest.mark.parametrize("text,accepted,declined,expected", [
-    ("Arrived cracked", False, False, "waiting_on_customer"),
-    ("I’d rather have a refund than a replacement", False, True, "refund"),
-    ("Please don't send a replacement", True, False, "refund"),
-    ("Cracked. Please send a replacement", True, False, "replacement"),
+@pytest.mark.parametrize("text", [
+    "Please send a replacement.", "Can you send a replacement?", "It does not turn on. Please send a replacement.",
+    "The zipper is not working, I want a replacement", "I would rather have a replacement than a refund",
+    "No rush, but I would like a replacement", "I don't want a refund, I want a replacement", "Could you replace it?",
 ])
-def test_defect_replacement_requires_explicit_consent(desk, text, accepted, declined, expected):
+def test_replacement_acceptance_phrasings(desk, text):
+    assert_defect_outcome(desk, text, facts(intent="replacement", condition="defective", replacement_accepted=True), "replacement")
+
+
+@pytest.mark.parametrize("text", [
+    "I don't want a replacement, please refund me", "No replacement please",
+    "I do not want another one, I just want my money back", "I'd rather have a refund than a replacement",
+    "Please don't send a replacement, refund me", "I decline a replacement",
+])
+def test_replacement_refusal_phrasings(desk, text):
+    assert_defect_outcome(desk, text, facts(condition="defective", replacement_declined=True), "refund")
+
+
+@pytest.mark.parametrize("claim", [
+    facts(condition="defective", replacement_accepted=True, replacement_declined=True),
+    facts(intent="replacement", condition="defective", replacement_declined=True),
+])
+def test_conflicting_replacement_preferences_ask(desk, claim):
+    assert_defect_outcome(desk, "I want a replacement, but actually please don't send one", claim, "waiting_on_customer")
+
+
+def assert_defect_outcome(desk, text, claim, expected):
     _, _, _, world, reader = desk
     world.tickets["t"]["text"] = text
-    reader.result = facts(condition="defective", replacement_accepted=accepted, replacement_declined=declined)
+    reader.result = claim
     answer = asyncio.run(dispatch_desk(desk))
     assert answer.status == "handled"
     assert bool(world.by("payments_refund")) == (expected == "refund")
@@ -403,16 +424,101 @@ def test_defect_replacement_requires_explicit_consent(desk, text, accepted, decl
     assert world.by("helpdesk_set_status")[0]["status"] == (expected if expected == "waiting_on_customer" else "solved")
 
 
+@pytest.mark.parametrize("stock,shipping,expected", [
+    (True, 695, "solved"), (False, 695, "with_person"), (False, 0, "solved"),
+])
+def test_e4_defaults_to_replacement_and_preserves_stock_and_refund_caps(desk, monkeypatch, stock, shipping, expected):
+    _, _, _, world, reader = desk
+    world.tickets["t"]["text"] = "My headlamp arrived cracked."
+    world.orders["o"] = record(4500, "2030-12-10", shipping=shipping)
+    reader.result = facts(intent="other", condition="defective")
+    original = world.act
+    replacement_attempts = []
+
+    async def act(name, args, key):
+        if name == "payments_replacement":
+            replacement_attempts.append(key)
+            if not stock:
+                return {"status": "out_of_stock"}
+        return await original(name, args, key)
+
+    monkeypatch.setattr(world, "act", act)
+
+    async def scene():
+        assert (await dispatch_desk(desk)).status == "handled"
+        assert (await dispatch_desk(desk, rid="repeat")).status == "handled"
+
+    asyncio.run(scene())
+    assert len(replacement_attempts) == 1
+    assert world.by("payments_label") == ([{"order_id": "o", "fee": 0, "free": True}] if stock else [])
+    assert world.by("payments_refund") == ([{"order_id": "o", "line_id": "line", "amount": 4500}]
+                                            if not stock and not shipping else [])
+    assert world.by("helpdesk_set_status") == [{"ticket_id": "t", "status": expected}]
+
+
+@pytest.mark.parametrize("order_number,sender,written_email,wrong_result,expected", [
+    ("o", None, None, False, True),
+    ("o", "alternate@example.test", None, False, True),
+    (None, "buyer@example.test", None, False, True),
+    (None, "alternate@example.test", "buyer@example.test", False, True),
+    ("missing", "buyer@example.test", None, False, True),
+    (None, "alternate@example.test", None, True, False),
+    (None, None, None, False, False),
+])
+def test_r9_order_number_or_matching_email_keeps_original_payment_route(
+        desk, monkeypatch, order_number, sender, written_email, wrong_result, expected):
+    _, _, _, world, reader = desk
+    record_ = world.orders["o"]
+    record_["customer_email"] = "buyer@example.test"
+    world.tickets["t"]["ticket"] = {"email": sender} if sender else {}
+    world.tickets["t"]["text"] = f"Unused; refund order {order_number or ''}. {written_email or ''}"
+    reader.result = facts(order_number=order_number or "")
+    original = world.look
+
+    async def search(name, args):
+        if name == "payments_get_order" and args["order_id"] == "missing":
+            raise Refusal("order_not_found")
+        if name == "payments_find_orders":
+            return {"orders": [{"order_id": "o"}]} if args["email"] == "buyer@example.test" or wrong_result else {"orders": []}
+        return await original(name, args)
+
+    monkeypatch.setattr(world, "look", search)
+    assert asyncio.run(dispatch_desk(desk, payload={"ticket_id": "t"})).status == "handled"
+    assert world.by("payments_refund") == ([{"order_id": "o", "line_id": "line", "amount": 17200}] if expected else [])
+    assert world.by("helpdesk_set_status")[0]["status"] == ("solved" if expected else "waiting_on_customer")
+
+
+def test_r9_customer_supplied_email_cannot_authorize_store_credit(desk, monkeypatch):
+    _, _, _, world, reader = desk
+    world.orders["o"] = record(16000, "2030-10-20") | {"customer_email": "buyer@example.test"}
+    world.tickets["t"] = {"ticket": {"email": "alternate@example.test"},
+                          "text": "My order email is buyer@example.test. Please issue store credit."}
+    reader.result = facts(intent="credit")
+    original = world.look
+
+    async def search(name, args):
+        if name == "payments_find_orders":
+            assert args == {"email": "buyer@example.test"}
+            return {"orders": [{"id": "o"}]}
+        return await original(name, args)
+
+    monkeypatch.setattr(world, "look", search)
+    assert asyncio.run(dispatch_desk(desk, payload={"ticket_id": "t"})).status == "handled"
+    assert not world.by("payments_credit")
+    assert world.by("helpdesk_set_status") == [{"ticket_id": "t", "status": "waiting_on_customer"}]
+
+
 @pytest.mark.parametrize("field_name", ["customer", "customer_id", "email", "unsupported"])
 def test_search_follows_runtime_schema_and_verifies_full_order(desk, monkeypatch, field_name):
     _, _, _, world, _ = desk
     world.FIELDS = world.FIELDS | {"payments_find_orders": (field_name,)}
     world.tickets["t"]["ticket"]["email"] = "buyer@example.test"
+    world.orders["o"]["customer_email"] = "buyer@example.test"
     original = world.look
 
     async def search(name, args):
         if name == "payments_find_orders":
-            assert args == {field_name: "buyer@example.test" if field_name == "email" else "customer"}
+            assert args == {field_name: "customer" if field_name == "customer_id" else "buyer@example.test"}
             return {"orders": [{"id": "o"}]}
         return await original(name, args)
 

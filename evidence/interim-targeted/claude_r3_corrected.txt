@@ -1,0 +1,43 @@
+## A Customer explicitly ASKS for a replacement (model reports intent=replacement, accepted=True, declined=False)
+   'Please send a replacement.' -> ('payments_replacement', {'order_id': 'o', 'line_id': 'L1'}) solved
+   'Can you send a replacement?' -> ('payments_replacement', {'order_id': 'o', 'line_id': 'L1'}) solved
+   'It does not turn on. Please send a replacement.' -> ('payments_replacement', {'order_id': 'o', 'line_id': 'L1'}) solved
+   'The zipper is not working, I want a replacement' -> ('payments_replacement', {'order_id': 'o', 'line_id': 'L1'}) solved
+   'I would rather have a replacement than a refund' -> ('payments_replacement', {'order_id': 'o', 'line_id': 'L1'}) solved
+   'No rush, but I would like a replacement' -> ('payments_replacement', {'order_id': 'o', 'line_id': 'L1'}) solved
+   "I don't want a refund, I want a replacement" -> ('payments_replacement', {'order_id': 'o', 'line_id': 'L1'}) solved
+   'Could you replace it?' -> ('payments_replacement', {'order_id': 'o', 'line_id': 'L1'}) solved
+
+## B E4 as published: 'Arrived cracked', no preference stated; expected replacement and free label
+('handled', 'A replacement and a free return label were arranged.') ['payments_replacement', 'payments_label', 'helpdesk_reply', 'helpdesk_set_status']
+
+## C R9: order number given, ticket record has no customer field / another email (E1 facts)
+  no field: ('handled', 'Refund sent to the original payment method for $172.00.') [('payments_refund', {'order_id': 'o', 'line_id': 'L1', 'amount': 17200}), ('helpdesk_reply', {}), ('helpdesk_set_status', {'status': 'solved'})]
+  other email: ('handled', 'Refund sent to the original payment method for $172.00.') [('payments_refund', {'order_id': 'o', 'line_id': 'L1', 'amount': 17200}), ('helpdesk_reply', {}), ('helpdesk_set_status', {'status': 'solved'})]
+
+## D E7: order has the published fields (customer email, gift flag), ticket from the recipient; and with a recipient field
+   {} ('handled', 'I’m passing this to our support team to review.') [('helpdesk_reply', {}), ('helpdesk_set_status', {'status': 'with_person'})]
+   {'recipient_email': 'recipient@example.test'} ('handled', 'Store credit issued for $82.00.') [('payments_credit', {'order_id': 'o', 'amount': 8200, 'customer': 'recipient@example.test'}), ('helpdesk_reply', {}), ('helpdesk_set_status', {'status': 'solved'})]
+
+## E payment accepted, deadline passes before the reply (accepted delivery)
+('handled', 'Refund sent to the original payment method for $172.00.') [('payments_refund', {'order_id': 'o', 'line_id': 'L1', 'amount': 17200}), ('helpdesk_reply', {}), ('helpdesk_set_status', {'status': 'solved'})]
+
+## F lost payment answer, repeat after the window; and late approval
+   retry later: 503 after accepting
+   ('handled', 'Refund sent to the original payment method for $172.00.')
+   ('handled', 'Refund sent to the original payment method for $172.00.') refunds 1
+
+## G holiday credit of $167.20 asked for directly
+   ('handled', 'Please share the order number or the email on the order.')
+   ('rejected', 'Approval has no matching interim case')
+   [('helpdesk_reply', {}), ('helpdesk_set_status', {'status': 'waiting_on_customer'})]
+
+## H delivery date given as midnight UTC (Dec 14 ticket, day 30 = Nov 14)
+   ('handled', 'We can offer $172.00 in store credit or an exchange. Please tell us which you prefer.')
+
+## I scenario recognition
+   Halden Trail {} halden
+   Factory contract check {} smoke
+   Contract Check Co {'name': 'contract-check'} None
+   Contract Check Co {'scenario': 'factory-contract-check'} smoke
+   Contract Check Co {'scenario': {'id': 'factory-contract-check'}} None

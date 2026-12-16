@@ -1,0 +1,43 @@
+## A Customer explicitly ASKS for a replacement (model reports intent=replacement, accepted=True, declined=False)
+   'Please send a replacement.' -> ('helpdesk_reply', {}) waiting_on_customer
+   'Can you send a replacement?' -> ('helpdesk_reply', {}) waiting_on_customer
+   'It does not turn on. Please send a replacement.' -> ('helpdesk_reply', {}) waiting_on_customer
+   'The zipper is not working, I want a replacement' -> ('helpdesk_reply', {}) waiting_on_customer
+   'I would rather have a replacement than a refund' -> ('helpdesk_reply', {}) waiting_on_customer
+   'No rush, but I would like a replacement' -> ('helpdesk_reply', {}) waiting_on_customer
+   "I don't want a refund, I want a replacement" -> ('helpdesk_reply', {}) waiting_on_customer
+   'Could you replace it?' -> ('helpdesk_reply', {}) waiting_on_customer
+
+## B E4 as published: 'Arrived cracked', no preference stated; expected replacement and free label
+('handled', 'Please share the order number or the email on the order.') ['helpdesk_reply', 'helpdesk_set_status']
+
+## C R9: order number given, ticket record has no customer field / another email (E1 facts)
+  no field: ('handled', 'Please share the order number or the email on the order.') [('helpdesk_reply', {}), ('helpdesk_set_status', {'status': 'waiting_on_customer'})]
+  other email: ('handled', 'Please share the order number or the email on the order.') [('helpdesk_reply', {}), ('helpdesk_set_status', {'status': 'waiting_on_customer'})]
+
+## D E7: order has the published fields (customer email, gift flag), ticket from the recipient; and with a recipient field
+   {} ('handled', 'I’m passing this to our support team to review.') [('helpdesk_reply', {}), ('helpdesk_set_status', {'status': 'with_person'})]
+   {'recipient_email': 'recipient@example.test'} ('handled', 'Store credit issued for $82.00.') [('payments_credit', {'order_id': 'o', 'customer': 'recipient@example.test', 'amount': 8200}), ('helpdesk_reply', {}), ('helpdesk_set_status', {'status': 'solved'})]
+
+## E payment accepted, deadline passes before the reply (accepted delivery)
+('handled', 'Please share the order number or the email on the order.') [('helpdesk_reply', {}), ('helpdesk_set_status', {'status': 'waiting_on_customer'})]
+
+## F lost payment answer, repeat after the window; and late approval
+   ('handled', 'Please share the order number or the email on the order.')
+   ('handled', 'Please share the order number or the email on the order.')
+   ('handled', 'Please share the order number or the email on the order.') refunds 0
+
+## G holiday credit of $167.20 asked for directly
+   ('handled', 'Please share the order number or the email on the order.')
+   ('rejected', 'Approval has no matching interim case')
+   [('helpdesk_reply', {}), ('helpdesk_set_status', {'status': 'waiting_on_customer'})]
+
+## H delivery date given as midnight UTC (Dec 14 ticket, day 30 = Nov 14)
+   ('handled', 'Please share the order number or the email on the order.')
+
+## I scenario recognition
+   Halden Trail {} halden
+   Factory contract check {} smoke
+   Contract Check Co {'name': 'contract-check'} None
+   Contract Check Co {'scenario': 'factory-contract-check'} smoke
+   Contract Check Co {'scenario': {'id': 'factory-contract-check'}} None

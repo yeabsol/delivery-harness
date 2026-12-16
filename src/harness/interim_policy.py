@@ -108,7 +108,7 @@ def decide(order: dict, facts: TicketFacts, opened: date, holiday: bool, returns
     """Apply the worked policy in cents. Uncertain or unsupported facts yield a human handoff."""
     if facts.risk != "none" or returns > 3 or field(order, "dispute_open", "open_dispute") is True:
         return Decision("human", "R11")
-    if facts.intent == "other" or facts.condition in ("unknown", "other"):
+    if facts.condition in ("unknown", "other") or (facts.intent == "other" and facts.condition != "defective"):
         return Decision("human", "R1–R3")
     try:
         if field(order, "dispute_open", "open_dispute") is not False or type(field(order, "gift", "is_gift")) is not bool:
@@ -176,9 +176,10 @@ def decide(order: dict, facts: TicketFacts, opened: date, holiday: bool, returns
             amount = min(amount, remaining)
             rules.append("R8")
         elif covered:
-            if facts.replacement_declined and facts.replacement_accepted:
+            accepted = facts.replacement_accepted or facts.intent == "replacement"
+            if facts.replacement_declined and accepted:
                 action = "preference"
-            elif facts.replacement_accepted:
+            elif not facts.replacement_declined and (accepted or defect):
                 action, fallback = "replacement", "refund"
             elif not facts.replacement_declined:
                 action = "preference"
