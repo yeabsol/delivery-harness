@@ -10,6 +10,7 @@ import httpx2
 import pytest
 import uvicorn
 from mcp.server.lowlevel import Server
+from pydantic import ValidationError
 
 from harness.config import Settings
 from harness.contracts import DeliverInput
@@ -35,6 +36,25 @@ def record(paid, delivered, *, shipping=0, gift=False, final_sale=False, parts=N
 
 def facts(intent="refund", condition="unused", **extras):
     return TicketFacts(intent=intent, condition=condition, risk=extras.pop("risk", "none"), **extras)
+
+
+@pytest.mark.parametrize("field_name", ["item", "kit_part", "order_number"])
+def test_ticket_facts_normalizes_null_text_only(field_name):
+    baseline = facts().model_dump()
+    for value, expected in ((None, ""), ("text", "text")):
+        assert getattr(TicketFacts.model_validate(baseline | {field_name: value}), field_name) == expected
+    for value in (42, False, [], {}, "x" * 101):
+        with pytest.raises(ValidationError):
+            TicketFacts.model_validate(baseline | {field_name: value})
+
+
+@pytest.mark.parametrize("invalid", [
+    {"intent": None}, {"condition": None}, {"risk": None}, {"intent": "approve"}, {"condition": 1},
+    {"missing_parts": "false"}, {"replacement_accepted": None}, {"replacement_declined": 1}, {"amount": 4200},
+])
+def test_ticket_facts_rejects_invalid_model_fields(invalid):
+    with pytest.raises(ValidationError):
+        TicketFacts.model_validate(facts().model_dump() | invalid)
 
 
 @pytest.mark.parametrize("label,order,claim,count,action,amount", [

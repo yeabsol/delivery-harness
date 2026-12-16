@@ -1,0 +1,10 @@
+E1 expected refund observed human 0 R1–R12
+E2 expected refund observed human 0 R1–R12
+E3 expected offer observed human 0 R1–R12
+E4 expected replacement observed human 0 R1–R12
+E5 expected decline observed decline 0 R4
+E6 order-identification path; no order fixture
+E7 expected credit observed human 0 R1–R3
+E8 expected human observed human 0 R11
+E9 expected refund observed human 0 R1–R12
+E10 expected human observed human 0 R11

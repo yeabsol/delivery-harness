@@ -9,7 +9,7 @@ from decimal import Decimal, ROUND_HALF_UP
 from typing import Literal
 from zoneinfo import ZoneInfo
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 EASTERN = ZoneInfo("America/New_York")
 
@@ -27,6 +27,11 @@ class TicketFacts(BaseModel):
     item: str = Field(default="", max_length=100)
     kit_part: str = Field(default="", max_length=100)
     order_number: str = Field(default="", max_length=100)
+
+    @field_validator("item", "kit_part", "order_number", mode="before")
+    @classmethod
+    def empty_text_for_null(cls, value):
+        return "" if value is None else value
 
 
 @dataclass(frozen=True)
