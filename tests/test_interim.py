@@ -974,8 +974,9 @@ def halden_order(paid, delivered, *, sku="JKT", name="Rain jacket", ship=695, **
             "refunded": 0, "credited": 0, "remaining": paid} | ({"parts": extra.pop("parts")} if "parts" in extra else {})
     fee = {"line_id": "SHIP", "sku": "SHIP", "name": "Shipping", "paid": ship, "list_price": ship, "final_sale": False,
            "refunded": 0, "credited": 0, "remaining": ship}
-    return {"order_id": "o", "customer": "C-1", "email": "buyer@example.test", "delivered_on": delivered, "gift": False,
-            "dispute_open": False, "lines": [line, fee]} | extra
+    # As Run 2 showed: lines are a lookup by line id, and the order calls its own number "id".
+    return {"id": "o", "customer": "C-1", "email": "buyer@example.test", "delivered_on": delivered, "gift": False, "dispute_open": False,
+            "lines": {entry.pop("line_id"): entry for entry in ([line, fee] if ship else [line])}} | extra
 
 
 class HaldenWorld:
@@ -1017,7 +1018,7 @@ class HaldenWorld:
         return self.reply(envelope(name, {
             "helpdesk_get_ticket": lambda: {"ticket_id": "t", "text": self.text, "replies": 0, "merged_into": None,
                                             "ticket": {"customer": "C-1", "order_id": "o", "channel": "email", "text": "", "status": "open"}},
-            "payments_get_order": lambda: self.order, "payments_find_orders": lambda: {"orders": ["o"]},
+            "payments_get_order": lambda: {"order": self.order}, "payments_find_orders": lambda: {"orders": ["o"]},
             "helpdesk_customer_returns": lambda: {"count": self.returns, "returns": []},
         }[name]()))
 
@@ -1074,6 +1075,10 @@ MONEY = ("payments_refund", "payments_credit", "payments_replacement", "payments
      [("replacement", "L1", None), ("label", "L1", None)], "solved"),
     (halden_order(4500, "2030-12-10"), "It arrived cracked.", facts(condition="defective"), {"out_of_stock": True},
      [("refund", "L1", 4500), ("refund", "SHIP", 695)], "solved"),
+    (halden_order(4500, "2030-12-10", ship=0), "It arrived cracked.", facts(condition="defective"), {"out_of_stock": True},
+     [("refund", "L1", 4500)], "solved"),
+    (halden_order(12000, "2030-12-10", name="Cook kit", parts={"pan": {"list_price": 6000}, "pot": {"list_price": 8000}}),
+     "I want to return only the unused pan.", facts(kit_part="pan"), {}, [("refund", "L1", 4343)], "solved"),
     (halden_order(2000, "2030-12-10", final_sale=True), "Changed my mind.", facts(), {}, [], "solved"),
     (halden_order(18000, "2030-12-01"), "Unused.", facts(), {"returns": 4}, [], "with_person"),
     (halden_order(18000, "2030-12-01", dispute_open=True), "Unused.", facts(), {}, [], "with_person"),

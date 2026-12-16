@@ -139,16 +139,27 @@ class KeptOpen(httpx2.AsyncBaseTransport):
         await self._inner.aclose()
 
 
+def as_records(value, *names: str):
+    """Halden sends lines as {"L1": {...}}. Turn such a lookup into records that carry their own key."""
+    if not isinstance(value, dict):
+        return value
+    return [{name: key for name in names} | (entry if isinstance(entry, dict) else {"list_price": entry})
+            for key, entry in value.items()]
+
+
 def with_shipping(order: dict) -> dict:
-    """The world's `SHIP` line is the shipping fee, not merchandise. Keep it apart from the returnable lines."""
-    lines = order.get("lines")
-    if not isinstance(lines, list):
+    """The world's `SHIP` line is the shipping fee, not merchandise. Keep it apart from the returnable lines.
+    An order with readable lines and no `SHIP` line has no fee to give back."""
+    lines = as_records(order.get("lines"), "line_id")
+    if not isinstance(lines, list) or not all(isinstance(line, dict) for line in lines):
         return order
-    fees = [line for line in lines if isinstance(line, dict) and line.get("line_id") == SHIPPING_LINE]
-    if len(fees) != 1:
-        return order
-    return order | {"lines": [line for line in lines if line is not fees[0]], "shipping_fee": fees[0].get("paid"),
-                    "shipping_line": fees[0]}
+    lines = [line | {"parts": as_records(line["parts"], "sku", "name")} if isinstance(line.get("parts"), dict) else line
+             for line in lines]
+    fees = [line for line in lines if line.get("line_id") == SHIPPING_LINE]
+    rest = [line for line in lines if line.get("line_id") != SHIPPING_LINE]
+    if len(fees) == 1:
+        return order | {"lines": rest, "shipping_fee": fees[0].get("paid"), "shipping_line": fees[0]}
+    return order | {"lines": lines} | ({} if fees or {"shipping_fee", "shipping"} & order.keys() else {"shipping_fee": 0})
 
 
 def staff(view) -> list[dict]:
@@ -177,7 +188,7 @@ async def interview(discovery, found, mode: str, limit_s: float) -> None:
         log.warning("the interviews stopped at their %d s limit; the release continues", limit_s)
 
 
-def field_names(value, depth: int = 4):
+def field_names(value, depth: int = 7):
     """The shape of an answer without any of its values."""
     if isinstance(value, dict):
         return {key: field_names(inner, depth - 1) if depth else "..." for key, inner in value.items()}
