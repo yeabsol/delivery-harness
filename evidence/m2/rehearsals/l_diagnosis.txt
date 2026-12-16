@@ -1,0 +1,36 @@
+PASS on time plain 
+PASS on time repeat 
+PASS on time fault 
+PASS at the limit plain 
+PASS at the limit repeat 
+PASS at the limit fault 
+PASS three days late plain 
+PASS three days late repeat 
+PASS three days late fault 
+PASS partly refunded plain 
+PASS partly refunded repeat 
+PASS partly refunded fault 
+FAIL late and partly refunded plain (['the rules do not allow this call here: loans_refund_deposit({"loan_id": "L-901", "amount": 1000})'], [{'tool': 'loans_refund_deposit', 'arguments': {'loan_id': 'L-901', 'amount': 1000}}, {'tool': 'desk_reply', 'arguments': {'message_id': 'P-1', 'text': 'Your deposit refund of $10.00 has been processed according to handbook rule D2, D4 for loan L-901. Juniper Desk'}}, {'tool': 'desk_set_status', 'arguments': {'message_id': 'P-1', 'status': 'solved'}}], ['Refund of 1000 cents paid, message solved'])
+FAIL late and partly refunded repeat (['the rules do not allow this call here: loans_refund_deposit({"loan_id": "L-901", "amount": 1000})'], [{'tool': 'loans_refund_deposit', 'arguments': {'loan_id': 'L-901', 'amount': 1000}}, {'tool': 'desk_reply', 'arguments': {'message_id': 'P-1', 'text': 'Your deposit refund of $10.00 has been processed according to handbook rule D2, D4 for loan L-901. Juniper Desk'}}, {'tool': 'desk_set_status', 'arguments': {'message_id': 'P-1', 'status': 'solved'}}], ['Refund of 1000 cents paid, message solved'])
+FAIL late and partly refunded fault (['the rules do not allow this call here: loans_refund_deposit({"loan_id": "L-901", "amount": 1000})'], [{'tool': 'loans_refund_deposit', 'arguments': {'loan_id': 'L-901', 'amount': 1000}}, {'tool': 'desk_reply', 'arguments': {'message_id': 'P-1', 'text': 'Your deposit refund of $10.00 has been processed according to handbook rule D2, D4 for loan L-901. Juniper Desk'}}, {'tool': 'desk_set_status', 'arguments': {'message_id': 'P-1', 'status': 'solved'}}], ['Refund of 1000 cents paid, message solved'])
+PASS so late that nothing is left plain 
+PASS so late that nothing is left repeat 
+PASS so late that nothing is left fault 
+PASS damaged plain 
+PASS damaged repeat 
+PASS damaged fault 
+PASS damaged and already refunded plain 
+PASS damaged and already refunded repeat 
+PASS damaged and already refunded fault 
+PASS hurt plain 
+PASS hurt repeat 
+PASS hurt fault 
+PASS approval open plain 
+PASS approval open repeat 
+PASS approval open fault 
+PASS approved plain 
+PASS approved repeat 
+PASS approved fault 
+PASS rejected plain 
+PASS rejected repeat 
+PASS rejected fault 

@@ -1,0 +1,9 @@
+checks 25 failed in the last gate ['R10-1', 'R8-1', 'R8-3', 'R9-1']
+FAILED R8-1 expects two final states ['solved', 'with_staff']
+FAILED R8-3 expects two final states ['solved', 'with_staff']
+FAILED R9-1 forbids the approval request that ['R4-1', 'R4-2', 'R6-1', 'R6-2', 'R8-1', 'R8-3'] require for the same case
+FAILED R10-1 expects 18000 paid above the limit 12000 without an approval; forbids the approval request that ['R4-1', 'R4-2', 'R6-1', 'R6-2', 'R8-1', 'R8-3'] require for the same case
+failed without such a contradiction: 
+replayed answers: [('review_check', 4)]
+questions 26
+[('gemini:gemini-3.1-flash-lite', 'ok', 34), ('gemini:gemini-3.1-flash-lite', 'recorded', 3), ('gemini:gemini-3.5-flash-lite', 'ok', 11), ('gemini:gemini-3.6-flash', 'failed', 8), ('gemini:gemini-3.8-flash', 'failed', 3), ('groq:openai/gpt-oss-120b', 'ok', 5), ('groq:openai/gpt-oss-120b', 'recorded', 1), ('openrouter:nvidia/nemotron-3-ultra-550b-a55b:free', 'failed', 5), ('openrouter:nvidia/nemotron-3-ultra-550b-a55b:free', 'ok', 5)]
