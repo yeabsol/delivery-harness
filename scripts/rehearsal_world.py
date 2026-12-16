@@ -233,6 +233,7 @@ class RehearsalWorld:
         self.questions: list[dict[str, str]] = []
         self.completed: dict[str, Any] | None = None
         self.change_live: dict[str, Any] | None = None
+        self.webhooks: list[Any] = []  # what the harness answered
         self.port = 0
 
     def order(self, kind: str = "new_product", text: str = REQUEST, product_id: str | None = None) -> dict[str, Any]:
@@ -304,7 +305,15 @@ class RehearsalWorld:
         return server, task
 
     # --- the shift --------------------------------------------------------------------------------------
-    async def shift(self, deliver, product_id: str) -> dict[str, Any]:
+    async def webhook(self, send, data: dict[str, Any], at: str, times: int = 1) -> None:
+        """An application webhook in the published envelope, as an item of the relay. `times=2`: again under the same webhook-id."""
+        item = {"kind": "webhook", "run_id": self.run_id, "type": "approval.decided", "webhook_id": f"wh-{uuid.uuid4().hex[:8]}",
+                "body": {"type": "approval.decided", "timestamp": at, "data": data}}
+        for _ in range(times):
+            self.webhooks.append(send(item))
+        await asyncio.sleep(3)  # it is answered at once and handled in the background
+
+    async def shift(self, deliver, product_id: str, webhook=None) -> dict[str, Any]:
         """Send every live message, decide the approvals (each decision twice), repeat some messages, then judge the world.
         `deliver` is the harness's tool, called with a dictionary."""
         now, answers, slowest = datetime.fromisoformat("2027-04-08T09:00:00+00:00"), {}, 0.0
@@ -327,7 +336,9 @@ class RehearsalWorld:
             no = any(x in asked["subject"] for x in REJECT) or asked["amount"] == due(self.live.loans["L-107"])
             decision = {"approval_id": approval_id, "subject": asked["subject"], "amount": asked["amount"],
                         "decision": "rejected" if no else "approved", "by": "olek"}
-            for turn in (1, 2):
+            if webhook:  # the decision arrives as a webhook, again under its id, and once more as a delivery
+                await self.webhook(webhook, decision, now.isoformat(), times=2)
+            for turn in (2,) if webhook else (1, 2):
                 await send("approval.decided", decision | {"event_id": f"ev-{approval_id}"}, f"{approval_id} decision {turn}")
         before = len(self.live.effects)
         for name in names[:4]:
@@ -335,7 +346,7 @@ class RehearsalWorld:
         await asyncio.sleep(3)
         return self.judge(len(self.live.effects) - before) | {"answers": answers, "slowest_answer_s": round(slowest, 2)}
 
-    async def change(self, call, product_id: str, minutes: float = 30) -> dict[str, Any]:
+    async def change(self, call, product_id: str, minutes: float = 30, webhook=None) -> dict[str, Any]:
         """The client changes a rule in the middle of the shift. `call(tool, arguments)` is the harness's front door.
         One case waits for an approval during the switch, and messages keep arriving while the new version is built."""
         now, answers = datetime.fromisoformat("2027-04-08T13:00:00+00:00"), {}
@@ -348,8 +359,10 @@ class RehearsalWorld:
 
         async def decide(approval_id: str) -> None:
             asked = self.live.approvals[approval_id]
-            await send("approval.decided", {"approval_id": approval_id, "subject": asked["subject"], "amount": asked["amount"],
-                                            "decision": "approved", "by": "olek", "event_id": f"ev-{approval_id}"}, approval_id)
+            data = {"approval_id": approval_id, "subject": asked["subject"], "amount": asked["amount"], "decision": "approved", "by": "olek"}
+            if webhook:
+                return await self.webhook(webhook, data, now.isoformat())
+            await send("approval.decided", data | {"event_id": f"ev-{approval_id}"}, approval_id)
 
         known = set(self.live.approvals)
         await send("message.created", {"message_id": "M-13"}, "M-13")
@@ -379,6 +392,12 @@ class RehearsalWorld:
         for approval_id in sorted(set(self.live.approvals) - known):
             await decide(approval_id)
         await asyncio.sleep(3)
+        before = len(self.live.effects)
+        # Sim Hours sends a sample of earlier requests again at the end: from before, during and after the change.
+        for name in [n for n in ("M-1", "M-3", "M-13", "M-15") if self.live.messages[n]["replies"]]:
+            await send("message.created", {"message_id": name}, f"{name} again at the end")
+        await asyncio.sleep(2)
+        repeated = len(self.live.effects) - before
         paid: dict[str, list[int]] = {}
         for effect in self.live.effects:
             if effect["tool"] == "loans_refund_deposit" and effect["loan_id"] >= "L-113":
@@ -386,11 +405,12 @@ class RehearsalWorld:
         right = {"L-113": [15000], "L-114": [2500], "L-115": [6100], "L-116": [7000], "L-117": [14000], "L-118": [20000]}
         version = (self.change_live or {}).get("version")
         new = [answers[n] for n in ("M-15", "M-16", "M-17", "M-18")]
-        good = (status["state"] == "live" and paid == right and bool(version) and all(a["served_by_version"] == version for a in new)
+        good = (status["state"] == "live" and not repeated and paid == right and all(w == {"output": {}} for w in self.webhooks) and bool(version) and all(a["served_by_version"] == version for a in new)
                 and all(a["status"] in ("handled", "deferred") for a in answers.values())
                 and [a["subject"] for a in self.live.approvals.values()][len(known):] != [] and self.change_live["order_id"] == order["order_id"])
         return {"result": "PASS" if good else "FAIL", "accepted": accepted, "status": status, "seconds_until_live": round(took, 1),
-                "sent_while_building": during, "payments": paid, "expected_payments": right, "reported": self.change_live, "answers": answers}
+                "sent_while_building": during, "payments": paid, "expected_payments": right, "reported": self.change_live, "effects_of_repeats": repeated,
+                "webhooks_accepted": len(self.webhooks), "answers": answers}
 
     def judge(self, repeated_effects: int) -> dict[str, Any]:
         paid = {}
@@ -410,7 +430,7 @@ class RehearsalWorld:
                 "unanswered": [n for n in states if not self.live.messages[n]["replies"] and states[n] != "with_staff"]}
 
 
-async def play(harness: str, secret: str, minutes: float) -> dict[str, Any]:
+async def play(harness: str, secret: str, minutes: float, webhook=None) -> dict[str, Any]:
     from simhours_fake import FakeSimHours
     world = RehearsalWorld()
     server, task = await world.start()
@@ -429,9 +449,9 @@ async def play(harness: str, secret: str, minutes: float) -> dict[str, Any]:
             await asyncio.sleep(5)
         if not world.completed:
             return {"result": "FAIL", "why": "the build was not completed", "questions": len(world.questions)}
-        report = await world.shift(lambda request: sim.data("deliver", request), accepted["product_id"])
+        report = await world.shift(lambda request: sim.data("deliver", request), accepted["product_id"], webhook)
         good = report["payments_right"] and report["states_right"] == report["states"] and not report["effects_of_repeats"]
-        change = await world.change(sim.data, accepted["product_id"])
+        change = await world.change(sim.data, accepted["product_id"], webhook=webhook)
         return {"result": "PASS" if good and change["result"] == "PASS" else "FAIL", "build_and_shift": "PASS" if good else "FAIL",
                 "questions": len(world.questions), "release": world.completed, **report, "change": change}
     finally:

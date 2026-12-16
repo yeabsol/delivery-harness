@@ -139,6 +139,7 @@ def check_checks(value: Any, *, rule_ids: set[str], about: str, mold: dict[str, 
     kinds = {e.get("kind") for e in mold["events"]} | {"approval.decided"}
     bases = base_records(samples)
     real = {tool: sample["result"] for tool, sample in bases.items()}
+    approvals, rule_texts = {g.approval_tool for g in guards(mold)}, [_plain(r["text"]) for r in mold["rules"]]
     problems: list[str] = []
     bad: set[int] = set()
     if not checks:
@@ -161,6 +162,9 @@ def check_checks(value: Any, *, rule_ids: set[str], about: str, mold: dict[str, 
                 if value is None:
                     problems.append(f"{at}: {name} must be true or false")
                 check["reading"][name] = value
+        if unstated := [n for n, r in readings.items() if r["type"] == "yes_no" and (check.get("reading") or {}).get(n) is None]:
+            # Never filled in here: the product would read a missing fact as "no", and nobody would know what was tested.
+            problems.append(f"{at}: reading must state as true or false: {', '.join(unstated)}")
         for item in check.get("world") or []:
             tool = item.get("tool")
             if tool not in tools:
@@ -206,6 +210,13 @@ def check_checks(value: Any, *, rule_ids: set[str], about: str, mold: dict[str, 
                 isinstance(v, str) and " " in v.strip() and not v.startswith("=") and "enum" not in fields.get(k, {}))}
             if unknown := set(call["args"]) - known:
                 problems.append(f"{at}: {tool} has no arguments {sorted(unknown)}; it has {sorted(known)}")
+        if any(c.get("tool") in approvals for c in expect.get("calls") or []) and all(
+                d.get("kind") != "approval.decided" for d in check.get("deliveries") or []):
+            for call in expect["calls"]:
+                words = _plain(call.get("demanded_by"))
+                if call.get("tool") not in approvals and (len(words) < 12 or not any(words in text for text in rule_texts)):
+                    problems.append(f"{at}: the approval is still open, so {call.get('tool')} is expected only if a rule demands it before "
+                                    'the decision; give its exact words in "demanded_by", add the decision, or leave the call out')
         if unknown := [t for t in expect.get("never") or [] if t not in tools]:
             problems.append(f"{at}: unknown tools in never: {unknown}")
         if not expect.get("calls") and not expect.get("never"):
@@ -216,13 +227,17 @@ def check_checks(value: Any, *, rule_ids: set[str], about: str, mold: dict[str, 
             add_event_records(check, tools, bases)
         check["expect"] = {"calls": expect.get("calls") or [], "never": expect.get("never") or [], "status": expect.get("status")}
     good = [c for n, c in enumerate(checks, 1) if n not in bad]
-    if not any(about in c["rules"] for c in good if keep_good or not problems):  # or it would count as checked although nothing tests it
+    if not any(about in c["rules"] for c in (good if keep_good else checks)):  # or it would count as checked although nothing tests it
         problems.append(f"rule {about} must decide the result of at least one check; change a situation until it does")
     elif keep_good:
         return good
     if problems:
         raise ValueError("; ".join(problems[:10]))
     return checks
+
+
+def _plain(text: Any) -> str:
+    return " ".join(str(text or "").lower().split())
 
 
 def _matches(wanted: Any, found: Any) -> bool:

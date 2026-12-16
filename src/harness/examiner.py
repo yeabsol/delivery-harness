@@ -27,7 +27,8 @@ Return only JSON: {"checks": [{
 }]}
 
 How it works:
-- The person's free text is already understood: "reading" is what the product learns from it. Leave out what the text does not say.
+- The person's free text is already understood: "reading" is what the product learns from it. State every yes_no fact as true
+  or false, also when it plays no part; a check without one is refused. Leave out other facts that the text does not say.
 - "deliveries" is never empty: the first event starts the situation. Its payload names the record that it is about.
 - "world": the records of this situation. A field that you leave out keeps the value of the BASE RECORD below, so state every field
   that decides the situation: amounts, dates, flags, states. A service without a record here finds nothing. A changing service works
@@ -38,6 +39,9 @@ How it works:
 - An approval: the first requested one is "$approval_1". To decide it, add a delivery of kind "approval.decided" with payload
   {"approval_id": "$approval_1", "decision": "approved" or "rejected", "amount": ..., "by": "someone", "event_id": "ev-1"}.
   The approval request itself also belongs in "expect.calls".
+- While an approval is still open, expect only the request, unless a rule demands something else before the decision. Then that call
+  needs "demanded_by": the exact words of that rule. A rule about how messages look does not demand a message. To test what follows
+  the decision, add the decision.
 - Count days carefully from "now". Choose times in the middle of the day. Prefer simple numbers.
 - Wording is not compared. "text_contains": only words that the rules demand literally, such as a signature. If
   several words could be right, leave them out.
@@ -63,7 +67,8 @@ class Examiner:
         reads = [s for n, s in base_records(self.samples).items() if n in tools and not takes_key(self.tools[n])]
         return "\n\n".join([
             "RULES\n" + "\n".join(f"{r['id']}: {r['text']}" for r in self.mold["rules"]),
-            "ORDER OF THE RULES\n" + "\n".join(map(str, self.mold.get("precedence") or ["none stated"])),
+            "ORDER OF THE RULES\nWhen two rules apply to one case, the earlier one decides: " + ", ".join(self.mold.get("order") or [])
+            + "\n" + "\n".join(map(str, self.mold.get("precedence") or [])),
             "READINGS\n" + "\n".join(
                 f"{r['name']}: {'|'.join(map(str, r['choices'])) if r['type'] == 'choice' else r['type']} - {r['question']}"
                 for r in self.mold["readings"]),

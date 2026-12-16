@@ -25,7 +25,8 @@ services:
       HARNESS_EXAMINER_MODEL: ${HARNESS_EXAMINER_MODEL:-}
       HARNESS_PIPELINE: ${HARNESS_PIPELINE:-1}
     volumes:
-      - harness-data:/data
+      # A volume of its own: M1's volume holds old synthetic orders that M2 would start to build. M1's data stays in harness-data.
+      - harness-data-m2:/data
       - ./secrets:/run/harness:ro
     ports: ["127.0.0.1:8080:8080"]
     mem_limit: 2g
@@ -51,3 +52,4 @@ services:
 
 volumes:
   harness-data:
+  harness-data-m2:

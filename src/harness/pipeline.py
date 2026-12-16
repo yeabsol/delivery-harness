@@ -432,11 +432,13 @@ class Pipeline:
                     raise GateRefused(f"rules without a check: {gate['rules_without_check']}")
                 written_again, checks = True, await self._examine(order, folder, mold, findings)
                 continue
+            if still := _unmoved(gates, corrections):
+                raise GateRefused(f"two corrections did not help with {still}")
             if fixes >= MAX_FIXES:
                 raise GateRefused(f"still {len(gate['failed_checks'])} failed checks after {fixes} corrections")
             fixes += 1
             self._state(order_id, "building", "fix", f"Correcting {len(gate['failed_checks'])} failed checks.")
-            report = _report(mold, results)
+            report = _report(mold, results, checks, findings.tools)
             issue = await asyncio.to_thread(self.forge.create_issue, repository,
                                             f"The gate refused version {mold['version']}, round {len(gates)}", report)
             gate["fix_issue"] = issue
@@ -534,12 +536,50 @@ def _bundle(product: Path, target: Path) -> None:
     shutil.copy(product / "mold" / "mold.json", target / "mold" / "mold.json")
 
 
-def _report(mold, results: list[Result]) -> str:
-    """What the builder may know: the rules, and what its own app did. Not the situation, and not what was expected."""
+def _unmoved(gates: list[dict[str, Any]], corrections: list[dict[str, Any]]) -> list[str]:
+    """Checks that failed unchanged before and after two corrections of the product. A third one costs quota and has never helped."""
+    if len(gates) < 3 or not all("fix_issue" in g for g in gates[-3:-1]):
+        return []
+    renewed = {c["check"] for c in corrections if c["after"] and c["at"] >= gates[-3]["at"]}
+    return sorted(set.intersection(*(set(g["failed_checks"]) for g in gates[-3:])) - renewed)
+
+
+def _report(mold, results: list[Result], checks: dict[str, list[dict[str, Any]]], tools: dict[str, dict[str, Any]]) -> str:
+    """What the builder may know: the rule under test, what its own app did and answered, and what kind of fault that is.
+    Not the situation and not what was expected: values that are not in the mold come from the check and are masked."""
     texts = {r["id"]: r["text"] for r in mold["rules"]}
-    seen: dict[str, set[str]] = {}
-    for result in results:
-        for problem in result.problems if not result.passed else []:
-            seen.setdefault(problem, set()).update(result.rules)
-    return "\n".join(f"- {problem[:700]}\n  Rules that decide it: " + "; ".join(f"{r}: {texts[r]}" for r in sorted(rules))
-                     for problem, rules in list(seen.items())[:12])
+    by_id = {c["id"]: c for group in checks.values() for c in group}
+    public = json.dumps([mold, tools], ensure_ascii=False)
+    found: list[str] = []
+    for result in (r for r in results if not r.passed):
+        def clean(text: Any) -> str:
+            return _mask(str(text), by_id.get(result.check_id) or {}, public)[:700]
+
+        tested = result.check_id.rpartition("-")[0]
+        rules = [r for r in dict.fromkeys([tested, *result.rules]) if r in texts]
+        did = "; ".join(f"{a['tool']}({json.dumps(a['arguments'], ensure_ascii=False)[:300]})" for a in result.actions) or "nothing"
+        said = "; ".join(f"{a.get('status')}, \"{a.get('summary', '')}\"" for a in result.answers if isinstance(a, dict)) or "nothing"
+        faults = ["an action that these rules require is missing" if p.startswith("the app did not call ") else
+                  "an action is not what these rules require" if p.endswith(", which is not what the rules say") else
+                  "an action is not allowed by these rules" if p.startswith("the rules do not allow this call here") else clean(p)
+                  for p in result.problems]
+        entry = "\n".join([f"- Rule under test: {tested}", *(f"  {r}: {texts[r]}" for r in rules), f"  Your app did: {clean(did)}",
+                           f"  Your app answered: {clean(said)}", f"  Fault: {'; '.join(dict.fromkeys(faults))}"])
+        if entry not in found:
+            found.append(entry)
+    return "\n".join(found[:12])
+
+
+def _mask(text: str, check: dict[str, Any], public: str) -> str:
+    """Replace what the app took from the test situation: its ids, dates, amounts and texts. Words of the mold stay."""
+    def values(item: Any):
+        if isinstance(item, dict):
+            yield from (v for x in item.values() for v in values(x))
+        elif isinstance(item, list):
+            yield from (v for x in item for v in values(x))
+        elif isinstance(item, str) and len(item) > 2:
+            yield item
+    hidden = {v for v in values([check.get(k) for k in ("reading", "world", "deliveries")]) if v not in public}
+    for value in sorted(hidden, key=len, reverse=True):
+        text = text.replace(value, "<value>")
+    return re.sub(r"(?<![\w.,:-])(?<!line )[$]?\d[\d.,:T+-]*\d(?!\w)", lambda m: m[0] if f" {m[0]} " in public else "<value>", text)

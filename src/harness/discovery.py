@@ -15,7 +15,7 @@ from dataclasses import dataclass, field
 from typing import Any
 
 from .gateway import refusal_code, takes_key
-from .mold import SHAPE, check_mold
+from .mold import SHAPE, check_mold, check_order
 from .routing import For, Router
 from .store import Store, digest
 from .world import CONTROL_ONCE, CONTROL_REPEATABLE, WorldClient, WorldError, WorldOutcomeUnknown, WorldUnavailable
@@ -78,7 +78,10 @@ below. The people's answers and documents are the truth; do not add rules from y
   above the limit needs approval. Leave the list empty if the client has no such limit.
 - "events": use the exact kinds. A decision on an approval arrives as kind "approval.decided" with payload
   {"approval_id", "subject", "amount", "decision": "approved" or "rejected", "by"}, possibly twice.
-- "precedence": the order in which the rules are applied, most important first.
+- "precedence": what the material says about which rule wins, with the reason.
+- "order": all rule ids in one list. When two rules apply to the same case, the earlier one decides. Go through the pairs that can
+  meet in one case. Where nobody said which one decides, put the careful rule first (no payment, a person decides) and add the pair to
+  "order_defaults" with the reason. Never hide such a choice.
 Return only JSON in this shape:
 """ + SHAPE
 
@@ -91,6 +94,7 @@ Otherwise return only what is different from the specification that is live now:
  "rules": [complete new versions of changed rules under their old ids, and new rules under new ids],
  "removed": ["ids of rules that no longer exist"],
  "precedence": null or the complete new list, "guards": null or the complete new list,
+ "order": null or the complete new order of all rule ids (needed when a rule is new), "order_defaults": null or the complete new list,
  "readings": [new or changed readings], "services": [...], "events": [new or changed events]}
 Every rule has "id", "kind" (decision, money, safety, communication or operation), "text" and "source"
 {"type": "person, document, request or default", "ref": "Q1, a document name, or request", "reason": "..."}; the change itself is type "request".
@@ -302,7 +306,7 @@ class Discovery:
         """The mold of a live product with one change applied. The model states only what is different."""
         order_id, tools = self.order["order_id"], self.findings.tools
         known = {p["id"] for p in people(self.findings.view)}
-        base = {k: old.get(k) for k in ("purpose", "rules", "precedence", "readings", "events", "services", "guards")}
+        base = {k: old.get(k) for k in ("purpose", "rules", "precedence", "order", "order_defaults", "readings", "events", "services", "guards")}
         documents = "\n".join(f"[{n}] {short(t, 4000)}" for n, t in self.findings.documents.items()) or "none"
 
         def apply(value: Any) -> dict[str, Any]:
@@ -316,16 +320,21 @@ class Discovery:
                 raise ValueError("a change must change, add or remove at least one rule")
             if unknown := removed - {r["id"] for r in base["rules"]}:
                 raise ValueError(f"removed names rules that do not exist: {sorted(unknown)}")
-            new = {k: value[k] if value.get(k) is not None else base[k] for k in ("precedence", "guards")}
+            new = {k: value[k] if value.get(k) is not None else base[k] for k in ("precedence", "guards", "order", "order_defaults")}
+            if value.get("order") is None:
+                new["order"] = [r for r in base["order"] or [] if r not in removed]
+                new["order_defaults"] = [d for d in new["order_defaults"] or [] if not {d["first"], d["then"]} & removed]
             for name, key in (("readings", "name"), ("services", "tool"), ("events", "kind")):
                 new[name] = list(({x.get(key): x for x in base[name]} | {x.get(key): x for x in value.get(name) or []}).values())
             # Rules that stay keep their old sources, whose Q numbers belong to the first conversation. Only new ones are checked.
             check_mold({"purpose": base["purpose"], **new, "rules": list(rules.values()) or base["rules"][:1]} if rules else
                        {"purpose": base["purpose"], **new, "rules": [base["rules"][0] | {"source": {
                            "type": "default", "ref": "", "reason": "unchanged"}}]},
-                       tools, len(self.store.conversation(order_id)), set(self.findings.documents))
+                       tools, len(self.store.conversation(order_id)), set(self.findings.documents), whole=False)
             kept = [rules.pop(r["id"], r) for r in base["rules"] if r["id"] not in removed]
             changed = [str(r["id"]) for r in value.get("rules") or []]
+            if wrong := check_order(new | {"rules": kept + list(rules.values())}):
+                raise ValueError("; ".join(wrong))
             return old | new | {"rules": kept + list(rules.values()), "changed_rules": changed, "removed_rules": sorted(removed),
                                 "change": " ".join(str(value["summary"]).split())[:300]}
 

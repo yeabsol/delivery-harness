@@ -21,7 +21,7 @@ from harness.examiner import Examiner
 from harness.forge import DirectoryForge
 from harness.gateway import Gateway, Instance, NotNow, Refusal
 from harness.mold import Guard, check_mold, render
-from harness.pipeline import SKELETON, verdict
+from harness.pipeline import SKELETON, _report, verdict
 from harness.routing import LIMITS, For, NoModel, Router, RunStopped, read_json
 from harness.store import Store
 
@@ -41,7 +41,8 @@ def rule(name, text, kind="decision", source=None):
 
 
 MOLD = {
-    "purpose": "Pays deposits back.", "success": [], "precedence": ["R5 first"], "open_points": ["R6"], "decisions": [],
+    "purpose": "Pays deposits back.", "success": [], "precedence": ["R5 first"], "order": ["R5", "R3", "R6", "R1", "R4", "R2"],
+    "order_defaults": [{"first": "R5", "then": "R6", "reason": "a person decides"}], "open_points": ["R6"], "decisions": [],
     "events": [{"kind": "message.created", "means": "a message", "payload": {"message_id": "id"}, "product_must": "answer"}],
     "rules": [rule("R1", "On time and undamaged: the whole deposit.", "money"),
               rule("R2", "Above 12000 cents needs approval.", "money"), rule("R3", "A damaged tool goes to staff."),
@@ -81,7 +82,7 @@ CHECKS = {
     "R3": [situation("damaged", ["R3"], {"damaged": True}, [(STATUS, {"status": "with_staff"})], [PAY])],
     "R4": [situation("three days late", ["R4"], {"returned_on": "2027-01-13"}, [(PAY, {"amount": "=5000-3*500"})])],
     "R5": [situation("hurt", ["R5"], {}, [(STATUS, {"status": "with_staff"})], [PAY], reading={"loan_id": "L-1", "injury": True})],
-    "R6": [situation("no number", ["R6"], {}, [(STATUS, {"status": "waiting_on_member"})], [PAY], reading={})],
+    "R6": [situation("no number", ["R6"], {}, [(STATUS, {"status": "waiting_on_member"})], [PAY], reading={"injury": False})],
 }
 
 
@@ -556,6 +557,57 @@ def test_the_gate_refuses_broken_versions(tmp_path, bug):
         assert min(gate["runs_of_money_rules"].values()) >= 3 and gate["rules_without_check"] == []
 
 
+def checked(check, about="R2"):
+    return check_checks({"checks": [fresh(check)]}, rule_ids={r["id"] for r in MOLD["rules"]}, about=about, mold=MOLD, tools=TOOLS, samples=[])
+
+
+def test_a_check_must_state_every_yes_no_fact():
+    good = CHECKS["R1"][0]
+    assert checked(good, "R1")
+    for reading in ({}, {"loan_id": "L-1"}, {"loan_id": "L-1", "injury": None}):
+        with pytest.raises(ValueError, match="reading must state as true or false: injury"):
+            checked(good | {"reading": reading}, "R1")
+
+
+def test_while_an_approval_is_open_only_a_quoted_rule_demands_more():
+    reply = {"tool": "desk_reply", "args": {"message_id": "m1"}}
+    open_case = situation("asked", ["R2"], {"deposit": 20000}, [(ASK, {"amount": 20000})], [PAY])
+    assert checked(open_case) and checked(CHECKS["R2"][1])
+    more = fresh(open_case)
+    more["expect"]["calls"].append(reply)
+    for words in (None, "R2", "every reply is signed by the desk"):  # nothing, too short, not a rule of this mold
+        more["expect"]["calls"][1]["demanded_by"] = words
+        with pytest.raises(ValueError, match="approval is still open"):
+            checked(more)
+    more["expect"]["calls"][1]["demanded_by"] = "Above 12000 cents  needs approval"
+    assert checked(more)
+
+
+def test_the_mold_needs_an_order_and_marks_what_nobody_said():
+    def verdict_on(**other):
+        return check_mold(fresh(MOLD | other), TOOLS, 1, set())
+    assert verdict_on() and "R5 | R6 | a person decides" in render(MOLD | {"version": "1", "client": "c", "order_id": "o", "run_id": "r"})
+    for order in (None, ["R1"], [*MOLD["order"], "R1"]):
+        with pytest.raises(ValueError, match="order must hold each"):
+            verdict_on(order=order)
+    with pytest.raises(ValueError, match="puts R2 before R5"):
+        verdict_on(order_defaults=[{"first": "R2", "then": "R5", "reason": "x"}])
+
+
+def test_the_report_names_the_rule_and_the_behaviour_but_nothing_of_the_test():
+    check = checked(situation("secret title", ["R3"], {"damaged": True, "deposit": 43210}, [(STATUS, {"status": "with_staff"})], [PAY]), "R3")[0] | {"id": "R3-1"}
+    result = Result("R3-1", ["R3"], "plain", False,
+                    ['the app called desk_set_status({"status": "solved"}), which is not what the rules say', "the app did not call desk_reply",
+                     "the app failed: KeyError 'x' in line 80"],
+                    ["expected desk_set_status with_staff"], [{"tool": PAY, "arguments": {"loan_id": "L-1", "amount": 43210}}],
+                    [{"status": "handled", "summary": "R1: paid 43210 on 2027-01-10 to a@example.test"}])
+    text = _report(MOLD, [result], {"R3": [check]}, TOOLS)
+    assert "Rule under test: R3" in text and "A damaged tool goes to staff." in text and "R1: paid" in text and "line 80" in text
+    assert PAY in text and "an action that these rules require is missing" in text
+    for hidden in ("43210", "2027-01-10", "a@example.test", "secret title", "with_staff", "expected", "desk_reply"):
+        assert hidden not in text
+
+
 def test_a_rule_without_a_check_stops_the_release():
     checks = {k: v for k, v in CHECKS.items() if k != "R6"}
     gate = verdict(MOLD, checks, [Result(f"{r}-1", [r], "plain", True) for r in checks])
@@ -575,7 +627,7 @@ async def build(workdir, builder, models, world, *, until=("live", "failed"), sh
     options = KEYS | dict(pipeline=True, local_world=True, git_remote=str(Path(workdir) / "remotes"))
     try:
         async with running(workdir, make_secret(), settings=options, prepare=prepare) as r:
-            store = r.harness.store
+            store, hook = r.harness.store, r.harness.relay._accept_webhook
             if not store.all("SELECT 1 FROM orders"):
                 await r.sim.data("submit_order", world.order())
             order = store.one("SELECT * FROM orders")
@@ -584,8 +636,8 @@ async def build(workdir, builder, models, world, *, until=("live", "failed"), sh
                 if status["state"] in until:
                     break
                 await asyncio.sleep(0.05)
-            report = await world.shift(lambda request: r.sim.data("deliver", request), order["product_id"]) if shift else None
-            changed = await world.change(r.sim.data, order["product_id"], minutes=1) if then_change else None
+            report = await world.shift(lambda request: r.sim.data("deliver", request), order["product_id"], hook) if shift else None
+            changed = await world.change(r.sim.data, order["product_id"], minutes=1, webhook=hook) if then_change else None
             running_now = sorted(v for (_, v), app in r.harness.host._apps.items() if app.running) if then_change else None
             export(store, Path(workdir) / "evidence")
             return dict(status=status, report=report, changed=changed, running=running_now,
@@ -639,7 +691,7 @@ def test_a_change_goes_live_beside_the_old_version_without_losing_a_request(tmp_
     builder, models, world = ScriptedBuilder(GOOD, CHANGED), ScriptedModels(), RehearsalWorld()
     run = asyncio.run(build(tmp_path, builder, models, world, then_change=True))
     changed = run["changed"]
-    assert changed["result"] == "PASS", changed
+    assert changed["result"] == "PASS", json.dumps(changed)
     assert [(r["version"], r["state"]) for r in run["releases"]] == [("1.0.0", "retired"), ("1.1.0", "live")] and run["running"] == ["1.1.0"]
     assert world.change_live["commit_sha"] == run["releases"][1]["commit_sha"] != run["releases"][0]["commit_sha"]
     assert changed["answers"]["M-13"]["served_by_version"] == changed["answers"]["M-14 during the change, 0"]["served_by_version"] == "1.0.0"
@@ -686,8 +738,8 @@ def test_nothing_is_released_when_the_gate_keeps_refusing(tmp_path):
     builder = ScriptedBuilder(*(broken("damage is ignored") + f"# {n}\n" for n in range(9)))
     world = RehearsalWorld()
     run = asyncio.run(build(tmp_path, builder, ScriptedModels(), world))
-    assert run["status"]["state"] == "failed" and "failed checks" in run["status"]["note"]
-    assert run["releases"] == [] and world.completed is None and len(builder.tasks) == 5
+    assert run["status"]["state"] == "failed" and "two corrections did not help with ['R3-1']" in run["status"]["note"]
+    assert run["releases"] == [] and world.completed is None and len(builder.tasks) == 3
 
 
 @linux

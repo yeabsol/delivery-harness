@@ -35,6 +35,8 @@ SHAPE = """{
             "text": "one exact rule: limits with their unit and whether the limit itself is included, rounding, order of steps",
             "source": {"type": "person|document|request|default", "ref": "Q4 | document name | request", "reason": "why this rule is in the product"}}],
  "precedence": ["R11 before every other rule, because ..."],
+ "order": ["every rule id exactly once; when two rules apply to one case, the earlier one decides"],
+ "order_defaults": [{"first": "R11", "then": "R3", "reason": "nobody said which of the two decides; this is the careful order"}],
  "readings": [{"name": "snake_case", "type": "choice|yes_no|text|number|list", "choices": ["only for choice"],
                "question": "the exact question that a reader answers from the person's free text"}],
  "services": [{"tool": "exact tool name", "use": "when and for what"}],
@@ -45,8 +47,22 @@ SHAPE = """{
 }"""
 
 
-def check_mold(mold: Any, tools: dict[str, dict[str, Any]], answers: int, documents: set[str]) -> dict[str, Any]:
-    """Raises ValueError with everything that is wrong, so a model can correct it in one go."""
+def check_order(mold: dict[str, Any]) -> list[str]:
+    """Every pair of rules needs a stated priority. Where the client gave none, the mold records a default with its reason."""
+    ids, order, problems = [str(r.get("id")) for r in mold["rules"]], mold.get("order"), []
+    if not isinstance(order, list) or sorted(map(str, order)) != sorted(ids):
+        return [f"order must hold each of these rule ids exactly once, the rule that decides first at the top: {ids}"]
+    for pair in mold.get("order_defaults") or []:
+        first, then = (str(pair.get(k)) for k in ("first", "then")) if isinstance(pair, dict) else ("", "")
+        if first not in order or then not in order or not pair.get("reason"):
+            problems.append("order_defaults: each entry needs first, then (two rule ids) and a reason")
+        elif order.index(first) > order.index(then):
+            problems.append(f"order_defaults puts {first} before {then}, but order does not")
+    return problems
+
+
+def check_mold(mold: Any, tools: dict[str, dict[str, Any]], answers: int, documents: set[str], *, whole: bool = True) -> dict[str, Any]:
+    """Raises ValueError with everything that is wrong, so a model can correct it in one go. `whole=False`: some of the rules only."""
     problems: list[str] = []
 
     def need(ok: Any, text: str) -> bool:
@@ -94,6 +110,8 @@ def check_mold(mold: Any, tools: dict[str, dict[str, Any]], answers: int, docume
             need(guard.get(amount) in fields(str(guard.get(tool))),
                  f"guard: {guard.get(tool)!r} has no argument {guard.get(amount)!r}; its arguments are {sorted(fields(str(guard.get(tool))))}")
         need(isinstance(guard.get("limit"), (int, float)), "guard: limit must be a number in the service's own unit")
+    if whole:
+        problems += check_order(mold)
     if problems:
         raise ValueError("; ".join(problems[:15]))
     return mold
@@ -125,6 +143,10 @@ def render(mold: dict[str, Any]) -> str:
                    [[r["id"], r["kind"], r["text"], source(r), r["source"]["reason"]] for r in mold["rules"]])
     if mold.get("precedence"):
         lines += ["", "## Order of the rules", "", *(f"{i}. {p}" for i, p in enumerate(mold["precedence"], 1))]
+    if mold.get("order"):
+        lines += ["", "When two rules apply to one case, the earlier one decides: " + ", ".join(mold["order"]) + "."]
+    lines += table("Order chosen by the harness, not confirmed by the client", ["First", "Then", "Reason"],
+                   [[d["first"], d["then"], d["reason"]] for d in mold.get("order_defaults") or []])
     lines += table("What is read from free text", ["Fact", "Type", "Question"],
                    [[r["name"], ", ".join(map(str, r["choices"])) if r["type"] == "choice" else r["type"], r["question"]] for r in mold["readings"]])
     lines += table("Events", ["Kind", "Meaning", "What the product must do"],

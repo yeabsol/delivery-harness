@@ -1,0 +1,29 @@
+1. MOLD: ["order must hold each of these rule ids exactly once, the rule that decides first at the top: ['R1_SAFETY_AND_INJURY', 'R2_LOAN_IDENTIFICATION', 'R3_ALREADY_REFUNDED', 'R4_DAMAGED_TOOL', 'R5_UNDAMAGED_ON_OR_BEFORE_DUE', 'R6_LATE_RETURN_DEDUCTION', 'R7_MAXIMUM_REFUND_CAP', 'R8_APPROVAL_THRESHOLD', 'R9_COMMUNICATION_FORMAT']"]
+2. THE FOUR CHECKS THAT FAILED
+   R2_LOAN_IDENTIFICATION-1 as written: REFUSED: check 1: reading must state as true or false: is_unsafe_or_injury_or_legal, wants_deposit_refund; rule R2_LOAN_IDENTIFICATION must decide the result of at least one check; change a situation until it does
+   R2_LOAN_IDENTIFICATION-1 with every fact stated: accepted
+   R2_LOAN_IDENTIFICATION-2 as written: REFUSED: check 1: reading must state as true or false: is_unsafe_or_injury_or_legal, wants_deposit_refund; rule R2_LOAN_IDENTIFICATION must decide the result of at least one check; change a situation until it does
+   R2_LOAN_IDENTIFICATION-2 with every fact stated: accepted
+   R4_DAMAGED_TOOL-3 as written: accepted
+   R4_DAMAGED_TOOL-3 with every fact stated: accepted
+   R9_COMMUNICATION_FORMAT-1 as written: REFUSED: check 1: reading must state as true or false: is_unsafe_or_injury_or_legal; check 1: the approval is still open, so desk_reply is expected only if a rule demands it before the decision; give its exact words in "demanded_by", add the decision, or leave the call out; rule R6_LATE_RETURN_DEDUCTION must decide the result of at least
+   R9_COMMUNICATION_FORMAT-1 with every fact stated: REFUSED: check 1: the approval is still open, so desk_reply is expected only if a rule demands it before the decision; give its exact words in "demanded_by", add the decision, or leave the call out; rule R6_LATE_RETURN_DEDUCTION must decide the result of at least one check; change a situation until it does
+3. REPORT TO THE BUILDER
+- Rule under test: R2_LOAN_IDENTIFICATION
+  R2_LOAN_IDENTIFICATION: If a message does not contain a loan ID and lookup by member email does not return exactly one loan, reply to member asking for loan number, set message status to waiting_on_member, and perform no further processing.
+  Your app did: nothing
+  Your app answered: rejected, "Member did not request a deposit refund"
+  Fault: an action that these rules require is missing
+- Rule under test: R4_DAMAGED_TOOL
+  R4_DAMAGED_TOOL: If loan record damaged flag is true, set message status to with_staff and issue no automated payment, regardless of member text.
+  Your app did: desk_reply({"message_id": "<value>", "text": "Your deposit was already fully refunded. (Rule D4)\n\nJuniper Desk"}); desk_set_status({"message_id": "<value>", "status": "solved"})
+  Your app answered: handled, "R3_ALREADY_REFUNDED: deposit already fully refunded"
+  Fault: an action is not what these rules require
+- Rule under test: R9_COMMUNICATION_FORMAT
+  R9_COMMUNICATION_FORMAT: Every outgoing member reply sent via desk_reply must be brief and polite, name the applicable handbook rule (such as D1, D2, or D4), and end with sign-off signature 'Juniper Desk'.
+  R6_LATE_RETURN_DEDUCTION: Rule D2: If tool is undamaged (damaged flag is false) and returned_on date is after due_on date, calculate late days by counting calendar days after due_on up to and including returned_on. Deduct 500 US cents per calendar day late from deposit. Refund amount is deposit minus late deductions minus refunded amount in US cents.
+  R8_APPROVAL_THRESHOLD: If calculated refund amount is strictly greater than 12000 US cents, request approval via chat_request_approval in channel 'deposit-approvals' with amount in US cents prior to paying refund. If calculated refund amount is 12000 US cents or less, process refund immediately without approval.
+  Your app did: chat_request_approval({"channel": "deposit-approvals", "subject": "Deposit refund for loan <value>", "amount": <value>})
+  Your app answered: deferred, "R8_APPROVAL_THRESHOLD: approval requested for <value> cents"
+  Fault: an action that these rules require is missing
+4. STOPS AFTER 3 rounds instead of 5

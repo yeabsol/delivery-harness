@@ -37,7 +37,7 @@ async def main(minutes: float) -> int:
             if serving.done():
                 serving.result()
             await asyncio.sleep(0.05)
-        report = await play(f"http://127.0.0.1:{settings.port}/mcp", secret, minutes)
+        report = await play(f"http://127.0.0.1:{settings.port}/mcp", secret, minutes, webhook=harness.relay._accept_webhook)
     finally:
         harness.server.should_exit = True
         await asyncio.gather(serving, return_exceptions=True)

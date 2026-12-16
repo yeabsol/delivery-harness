@@ -29,7 +29,8 @@ rules), app/kit.py (everything the code may use) and mold/services.md (the clien
 The code must:
 - define handle(event, ctx). event has "kind", "payload", "virtual_now" and "duplicate_event". Return handled(...), deferred(...) or
   rejected(...) from the kit.
-- follow the rules of the mold exactly, in their stated order, and name the deciding rule ids in the summary
+- follow the rules of the mold exactly. When two rules apply to one case, the one that comes first in the mold's "order" decides, so test
+  it first. Name the deciding rule ids in the summary
 - use ctx.look for services that read and ctx.act for services that change something, with the exact argument names
 - give every action a `once` name made of the business object and the action, such as f"{ticket_id}/refund/{line_id}"; never of the
   request id, the time, or a counter. The same event can arrive twice, also under a new request id; that must give the same names.
