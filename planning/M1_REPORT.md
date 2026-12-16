@@ -2,9 +2,9 @@
 
 For the coordinator and the owner. 16 December 2026.
 
-**Approved code:** `bff5a05` on branch `m1-foundation`. It contains `01e2426` (contract corrections) and adds the Relay transport. Nothing is pushed.
+**Approved code:** `bff5a05` on branch `m1-foundation`. It contains `01e2426` (contract corrections) and adds the Relay transport. 
 
-**Status: not complete.** The contract differences are corrected ([CONTRACT_V1_GAPS.md](CONTRACT_V1_GAPS.md)) and Relay is added ([RELAY.md](RELAY.md)). The official **Check health over Relay passed** (832 ms). Codex approved `bff5a05` on 16 December, and the coordinator accepted that. Still open: the official checks on this version, and then the coordinator's approval to push and to start M2.
+**Status: complete.** Codex approved `bff5a05`, the official Check health and Check contract passed on it on 16 December, and the coordinator closed M1 and authorized the push and M2. Contract differences: [CONTRACT_V1_GAPS.md](CONTRACT_V1_GAPS.md). Relay: [RELAY.md](RELAY.md).
 
 ## Acceptance criteria
 
@@ -28,9 +28,9 @@ Evidence paths start from `evidence/`.
 | Health check from another network | PASS, owner's phone | `m1-final/external_owner_check.json` |
 | **Official Check health** (replaces the manual test from another network) | HTTPS: **FAIL**, `endpoint_unreachable`. **Relay: PASS**, 832 ms | [HEALTH_CHECK_DIAGNOSIS.md](HEALTH_CHECK_DIAGNOSIS.md), [RELAY.md](RELAY.md) |
 | Relay: repeats, crashes, lost replies, deadlines, key storage | PASS, with an imitated relay | `m1-relay-expired/tests.txt` |
-| Official Check health on `bff5a05` | **NOT TESTED** | `m1-official/` |
-| Official Check contract | **NOT TESTED**. `deliver` will answer `rejected`, because nothing is live before M2. | [RELAY.md](RELAY.md) |
-| Relay: Factory calls from the real platform | **NOT TESTED**. The fields are official, but no real call has come yet; Check contract will send the first. | [RELAY.md](RELAY.md) |
+| **Official Check health on `bff5a05`** | **PASS**, 724 ms, 16 Dec 06:31:25 EAT | `m1-official/official_results.json` |
+| **Official Check contract** | **PASS, 9 of 9**, 16 Dec 06:33:12 EAT. It accepted `rejected` from `deliver`. | `m1-official/official_results.json`, `relay_messages.json` |
+| Relay: Factory calls from the real platform | PASS: orders, a status, deliveries and a change, all answered with at least 3.9 s left | `m1-official/harness_log.txt` |
 | Credentials separate, and absent from Git, logs, image and exports | PASS | `m1-final/secret_scan.json`, `m1-final/compose_isolation.json` |
 | **Independent Codex review** | `731f495`: PASS for local behaviour. `a2b0d55`: two defects found, both corrected. `c0f4376`: one defect found, corrected. `91c864b`: deadlines PASS, one related defect found, corrected. **`bff5a05`: APPROVED**, 10 of 10 independent checks | [M1_FINAL.md](M1_FINAL.md) |
 
@@ -48,9 +48,9 @@ Evidence paths start from `evidence/`.
 |---|---|
 | Keys and personal data in all 23 commits | None found |
 | Saved official pages | Not in Git, only their index |
-| Commit author | All commits carry `Claude-Code`. The owner decides whether that stays (Q20). Changing it later would change every commit id. |
+| Commit author | `Claude-Code`, unchanged by decision of the coordinator (D37) |
 | Remote repository | `yeabsol/delivery-harness`, no branches yet |
-| Approval | **Waiting for the coordinator** |
+| Approval | Given by the coordinator on 16 December |
 
 ## Carried into M2
 

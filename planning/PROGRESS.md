@@ -8,7 +8,7 @@ Started 15 Dec 00:27 EAT. Local work finished 15 Dec about 01:40 EAT. Target 14:
 The first Codex review of `71d307d` found defects. The corrections the coordinator approved were made on 15 Dec, 07:41 to about 08:10 EAT: [M1_CORRECTIONS.md](M1_CORRECTIONS.md).
 The last two corrections and the live checks were done the same day, 12:52 to about 14:00 EAT: [M1_FINAL.md](M1_FINAL.md).
 Codex independently verified the local corrections in `731f495`. GitHub, model and coding-adapter results below are recorded live probes.
-The official contract was published later the same day. Its five differences were corrected in `01e2426`, 19:20 to about 20:30 EAT: [CONTRACT_V1_GAPS.md](CONTRACT_V1_GAPS.md). Still open: the official checks on `bff5a05` and the coordinator's approval. Relay was added in `a2b0d55`, 20:21 to about 20:30 EAT: [RELAY.md](RELAY.md).
+The official contract was published later the same day. Its five differences were corrected in `01e2426`, 19:20 to about 20:30 EAT: [CONTRACT_V1_GAPS.md](CONTRACT_V1_GAPS.md). **M1 was closed on 16 December**: Check health and Check contract (9 of 9) passed on `bff5a05`. Relay was added in `a2b0d55`, 20:21 to about 20:30 EAT: [RELAY.md](RELAY.md).
 
 | # | Acceptance criterion | Status | Evidence |
 |---|---|---|---|

@@ -45,7 +45,7 @@ An answer may be `error` with a `code` instead. Codes have small letters, digits
 
 ## Limits
 
-1. **No real `call` has been seen yet.** Its fields come from the official description and match the real health check. Check contract will be the first real proof.
+1. The fields of a real `call` were confirmed by Check contract on 16 December: `evidence/m1-official/harness_log.txt`.
 2. **`probe`:** the form of the answer is known, but not the fields of `request`, the type of `body`, or what is being probed. The harness refuses instead of inventing a status. To be settled in M2, when an app exists.
 3. **Webhooks** are not acted on before M2.
 4. **The tests use an imitated relay** that we wrote. A test compares its fields with the recorded real message.
@@ -85,7 +85,7 @@ Codex then found in `91c864b` that an expired message got a new acknowledgement 
 
 Nothing real. M1 has no build pipeline and no app: the server does not load the GitHub or model code, and an order stays `queued`. `test_a_contract_check_cannot_start_a_model_a_repository_or_a_world_call` sends an order, its repeat, a change and deliveries.
 
-**Expect `deliver` to answer `rejected`**, because no product is live. That fits the schema, but whether the check accepts it is not known (Q16). The synthetic orders stay in the records. They are finished work, so M2 will not pick them up by itself.
+**Expect `deliver` to answer `rejected`**, because no product is live. Check contract accepted it on 16 December. The synthetic orders stay in the records. They are finished work, so M2 will not pick them up by itself.
 
 ## Evidence
 

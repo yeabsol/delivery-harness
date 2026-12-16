@@ -7,7 +7,7 @@ This is the single source of truth for ChatGPT, Claude Code, Codex and the proje
 | Item | State |
 |---|---|
 | Planning agreement | ChatGPT approved; Codex approved (as reported by the owner); Claude Code AGREE |
-| Implementation | **M1 only**, authorized by the owner on 15 Dec 2026. M2 needs a new approval. Status: [PROGRESS.md](PROGRESS.md) |
+| Implementation | M1 closed and **M2 authorized** by the coordinator on 16 Dec 2026. Status: [PROGRESS.md](PROGRESS.md) |
 
 **Rules for this file**
 

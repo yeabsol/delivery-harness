@@ -1,0 +1,20 @@
+2026-12-16 03:31:25,262 INFO harness.relay relay health received 4.6 s before its deadline; fields: {message_id: str, run_id: NoneType, kind: str, sent_at: str, deadline: str, deadline_ms: int, delivery: int, tool: str, args: {}}
+2026-12-16 03:31:25,978 INFO harness.relay relay health msg_-efM5mOY5VVOqUHOnpKTvfBd: reply accepted 3.9 s before its deadline
+2026-12-16 03:33:08,604 INFO harness.relay relay health received 4.6 s before its deadline; fields: {message_id: str, run_id: NoneType, kind: str, sent_at: str, deadline: str, deadline_ms: int, delivery: int, tool: str, args: {}}
+2026-12-16 03:33:09,328 INFO harness.relay relay health msg_RgmhXt4_pvZQ5N_o10Yv42Kk: reply accepted 3.9 s before its deadline
+2026-12-16 03:33:09,357 INFO harness.relay relay call received 9.6 s before its deadline; fields: {message_id: str, run_id: NoneType, kind: str, sent_at: str, deadline: str, deadline_ms: int, delivery: int, tool: str, args: {kind: str, world: {mcp_url: str, app_token: str, expires_at: str, factory_token: str}, run_id: str, order_id: str, client_name: str, virtual_now: str, request_text: str}}
+2026-12-16 03:33:09,374 INFO harness.service order check-order_id accepted for product prd-05afcb7b8483
+2026-12-16 03:33:09,836 INFO harness.relay relay call msg_FcMbQJ_TrtdWuB_kiLLjSHvU: reply accepted 9.1 s before its deadline
+2026-12-16 03:33:09,863 INFO harness.relay relay health received 4.6 s before its deadline; fields: {message_id: str, run_id: NoneType, kind: str, sent_at: str, deadline: str, deadline_ms: int, delivery: int, tool: str, args: {}}
+2026-12-16 03:33:10,313 INFO harness.relay relay health msg_FakqRHcpY_PeJx1mYm-ukiHL: reply accepted 4.1 s before its deadline
+2026-12-16 03:33:10,326 INFO harness.relay relay call received 4.6 s before its deadline; fields: {message_id: str, run_id: NoneType, kind: str, sent_at: str, deadline: str, deadline_ms: int, delivery: int, tool: str, args: {order_id: str}}
+2026-12-16 03:33:10,706 INFO harness.relay relay call msg_RRevTVYLEGfxy40LuI9IRXkg: reply accepted 4.2 s before its deadline
+2026-12-16 03:33:10,739 INFO harness.relay relay call received 59.6 s before its deadline; fields: {message_id: str, run_id: NoneType, kind: str, sent_at: str, deadline: str, deadline_ms: int, delivery: int, tool: str, args: {kind: str, payload: {}, product_id: str, request_id: str, virtual_now: str}}
+2026-12-16 03:33:11,178 INFO harness.relay relay call msg_Uj4-gx_1kubqcl-vrKbCvAiV: reply accepted 59.1 s before its deadline
+2026-12-16 03:33:11,183 INFO harness.relay relay call received 9.6 s before its deadline; fields: {message_id: str, run_id: NoneType, kind: str, sent_at: str, deadline: str, deadline_ms: int, delivery: int, tool: str, args: {kind: str, world: {mcp_url: str, app_token: str, expires_at: str, factory_token: str}, run_id: str, order_id: str, client_name: str, virtual_now: str, request_text: str}}
+2026-12-16 03:33:11,641 INFO harness.relay relay call msg_lqFwwlNIVkG6oiJkbpbT_9fI: reply accepted 9.1 s before its deadline
+2026-12-16 03:33:11,729 INFO harness.relay relay call received 59.5 s before its deadline; fields: {message_id: str, run_id: NoneType, kind: str, sent_at: str, deadline: str, deadline_ms: int, delivery: int, tool: str, args: {kind: str, payload: {}, product_id: str, request_id: str, virtual_now: str}}
+2026-12-16 03:33:12,119 INFO harness.relay relay call msg_crCk_UaF4o0XStvCT9WKimft: reply accepted 59.1 s before its deadline
+2026-12-16 03:33:12,167 INFO harness.relay relay call received 9.6 s before its deadline; fields: {message_id: str, run_id: NoneType, kind: str, sent_at: str, deadline: str, deadline_ms: int, delivery: int, tool: str, args: {kind: str, world: {mcp_url: str, app_token: str, expires_at: str, factory_token: str}, run_id: str, order_id: str, product_id: str, client_name: str, virtual_now: str, request_text: str}}
+2026-12-16 03:33:12,177 INFO harness.service order check-order_id-change accepted for product prd-05afcb7b8483
+2026-12-16 03:33:12,591 INFO harness.relay relay call msg_jeA5944FusJr0lSD1BWKH8Ov: reply accepted 9.1 s before its deadline

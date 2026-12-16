@@ -14,7 +14,7 @@ Numbers Q1 to Q12 match section 3 of [PLAN.md](PLAN.md). Nothing here may be tre
 | Q26 | Does `halden-trail` started from the practice library leave the assignment's attempts untouched? The help pages suggest so. | Starts no Halden run | Before the first Halden run |
 | Q14 | Answered 15 Dec: the secret is shown once at registration, before the health check. | Reads the secret from a file at each request. | - |
 | Q15 | Answered 15 Dec: the contract is published. The world's exact tool schemas are read at run time. | Follows it: [CONTRACT_V1_GAPS.md](CONTRACT_V1_GAPS.md) | - |
-| Q16 | What should `deliver` answer for a product with no live release? | `rejected`, with `served_by_version` empty. | Before the contract check |
+| Q16 | Answered 16 Dec: Check contract accepts `rejected` when no release is live. | `rejected`, without `served_by_version` | - |
 | Q17 | How does the world report an outage: HTTP 503, or an error inside the tool result? | Handles both. | First practice call |
 | Q18 | Answered 15 Dec: Sim Hours supplies no models for the hosted Halden and Friday runs. | Uses our own keys. A `model_gateway` in an order is still accepted and its key stored safely. | - |
 | Q23 | Which submission pages accept attached files? The interim and Friday pages say there is nothing to upload. | Files are prepared for every submission. | Before the interim |
@@ -32,4 +32,4 @@ Numbers Q1 to Q12 match section 3 of [PLAN.md](PLAN.md). Nothing here may be tre
 | Q19 | Done 15 Dec: the Relay endpoint `yeabsol-factory-relay` is registered and Check health passed | - |
 | Q7 | Must repositories be public? (also for the tutors) | M4 |
 | Q8 | Working hours and interview times | M4 |
-| Q20 | Which name and email should development commits carry? | Before publishing the harness repository |
+| Q20 | Answered 16 Dec: commits keep their present author. | - |

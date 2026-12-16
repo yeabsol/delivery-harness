@@ -1,0 +1,146 @@
+[
+ {
+  "kind": "health",
+  "settled_as": "accepted",
+  "received_at": "2026-12-16T03:31:25.253Z",
+  "settled_at": "2026-12-16T03:31:25.974Z",
+  "reply_fields": [
+   "contract_version",
+   "harnesses",
+   "models",
+   "name",
+   "repo_url",
+   "version"
+  ],
+  "status": null,
+  "state": null,
+  "accepted": null,
+  "error": null
+ },
+ {
+  "kind": "health",
+  "settled_as": "accepted",
+  "received_at": "2026-12-16T03:33:08.595Z",
+  "settled_at": "2026-12-16T03:33:09.324Z",
+  "reply_fields": [
+   "contract_version",
+   "harnesses",
+   "models",
+   "name",
+   "repo_url",
+   "version"
+  ],
+  "status": null,
+  "state": null,
+  "accepted": null,
+  "error": null
+ },
+ {
+  "kind": "call",
+  "settled_as": "accepted",
+  "received_at": "2026-12-16T03:33:09.349Z",
+  "settled_at": "2026-12-16T03:33:09.831Z",
+  "reply_fields": [
+   "accepted",
+   "message",
+   "product_id"
+  ],
+  "status": null,
+  "state": null,
+  "accepted": true,
+  "error": null
+ },
+ {
+  "kind": "health",
+  "settled_as": "accepted",
+  "received_at": "2026-12-16T03:33:09.857Z",
+  "settled_at": "2026-12-16T03:33:10.309Z",
+  "reply_fields": [
+   "contract_version",
+   "harnesses",
+   "models",
+   "name",
+   "repo_url",
+   "version"
+  ],
+  "status": null,
+  "state": null,
+  "accepted": null,
+  "error": null
+ },
+ {
+  "kind": "call",
+  "settled_as": "accepted",
+  "received_at": "2026-12-16T03:33:10.321Z",
+  "settled_at": "2026-12-16T03:33:10.700Z",
+  "reply_fields": [
+   "note",
+   "stage",
+   "state"
+  ],
+  "status": null,
+  "state": "queued",
+  "accepted": null,
+  "error": null
+ },
+ {
+  "kind": "call",
+  "settled_as": "accepted",
+  "received_at": "2026-12-16T03:33:10.734Z",
+  "settled_at": "2026-12-16T03:33:11.172Z",
+  "reply_fields": [
+   "request_id",
+   "status",
+   "summary"
+  ],
+  "status": "rejected",
+  "state": null,
+  "accepted": null,
+  "error": null
+ },
+ {
+  "kind": "call",
+  "settled_as": "accepted",
+  "received_at": "2026-12-16T03:33:11.178Z",
+  "settled_at": "2026-12-16T03:33:11.637Z",
+  "reply_fields": [
+   "accepted",
+   "message",
+   "product_id"
+  ],
+  "status": null,
+  "state": null,
+  "accepted": true,
+  "error": null
+ },
+ {
+  "kind": "call",
+  "settled_as": "accepted",
+  "received_at": "2026-12-16T03:33:11.719Z",
+  "settled_at": "2026-12-16T03:33:12.115Z",
+  "reply_fields": [
+   "request_id",
+   "status",
+   "summary"
+  ],
+  "status": "rejected",
+  "state": null,
+  "accepted": null,
+  "error": null
+ },
+ {
+  "kind": "call",
+  "settled_as": "accepted",
+  "received_at": "2026-12-16T03:33:12.158Z",
+  "settled_at": "2026-12-16T03:33:12.581Z",
+  "reply_fields": [
+   "accepted",
+   "message",
+   "product_id"
+  ],
+  "status": null,
+  "state": null,
+  "accepted": true,
+  "error": null
+ }
+]

@@ -1,0 +1,9 @@
+{
+  "reported_by": "owner and coordinator, from the Sim Hours page",
+  "endpoint": "yeabsol-factory-relay", "contract": "factory@1.0.0", "transport": "relay",
+  "deployed": "bff5a05",
+  "check_health": {"result": "PASS", "time": "2026-12-16T06:31:25+03:00", "response_ms": 724},
+  "check_contract": {"result": "PASS", "time": "2026-12-16T06:33:12+03:00", "passed": 9, "applicable": 9},
+  "halden_attempts_remaining": "3/3",
+  "harness_side": ["harness_log.txt", "relay_messages.json"]
+}
