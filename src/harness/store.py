@@ -312,6 +312,10 @@ class Store(_Database):
     def order(self, order_id: str) -> dict[str, Any] | None:
         return self.one("SELECT * FROM orders WHERE order_id=?", order_id)
 
+    def set_delivery_limit(self, product_id: str, seconds: float) -> None:
+        with self.tx() as db:
+            db.execute("UPDATE products SET deliver_deadline_s=? WHERE product_id=?", (seconds, product_id))
+
     def set_order_state(self, order_id: str, state: str, stage: str | None = None, note: str = "") -> None:
         with self.tx() as db:
             row = db.execute("SELECT state FROM orders WHERE order_id=?", (order_id,)).fetchone()
@@ -548,10 +552,13 @@ class Store(_Database):
         return row["product_id"] if row else None
 
     def put_state(self, product_id: str, key: str, value: Any, version: str) -> None:
+        self.put_states(product_id, {key: value}, version)
+
+    def put_states(self, product_id: str, values: dict[str, Any], version: str) -> None:
         with self.tx() as db:
-            db.execute("""INSERT INTO app_state VALUES (?,?,?,?,?) ON CONFLICT(product_id,key) DO UPDATE SET
+            db.executemany("""INSERT INTO app_state VALUES (?,?,?,?,?) ON CONFLICT(product_id,key) DO UPDATE SET
                           value_json=excluded.value_json, written_by=excluded.written_by, updated_at=excluded.updated_at""",
-                       (product_id, key, canonical(value), version, utc_now_iso()))
+                           [(product_id, key, canonical(value), version, utc_now_iso()) for key, value in values.items()])
 
     def get_state(self, product_id: str, key: str) -> Any:
         row = self.one("SELECT value_json FROM app_state WHERE product_id=? AND key=?", product_id, key)

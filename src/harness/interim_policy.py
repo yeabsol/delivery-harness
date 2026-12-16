@@ -1,0 +1,179 @@
+"""Deterministic limits for the officially published Wednesday return-desk fallback."""
+
+from __future__ import annotations
+
+import re
+from dataclasses import dataclass
+from datetime import date
+from decimal import Decimal, ROUND_HALF_UP
+from typing import Literal
+
+from pydantic import BaseModel, ConfigDict, Field
+
+
+class TicketFacts(BaseModel):
+    """The model proposes a return intention and reports facts. It supplies no amount or tool name."""
+
+    model_config = ConfigDict(extra="forbid", strict=True)
+    intent: Literal["refund", "credit", "exchange", "replacement", "other"]
+    condition: Literal["unused", "defective", "wrong_item", "other", "unknown"]
+    risk: Literal["none", "injury", "legal", "instruction", "unknown"]
+    missing_parts: bool | None = None
+    replacement_declined: bool = False
+    item: str = Field(default="", max_length=100)
+    kit_part: str = Field(default="", max_length=100)
+    order_number: str = Field(default="", max_length=100)
+
+
+@dataclass(frozen=True)
+class Decision:
+    action: str
+    rules: str
+    line: str = ""
+    amount: int = 0
+    shipping: int = 0
+    part: str = ""
+    fault: bool = False
+    fallback: str = ""
+
+
+def field(value: dict, *names: str):
+    return next((value[name] for name in names if value.get(name) is not None), None)
+
+
+def cents(value) -> int:
+    if type(value) is not int or value < 0:
+        raise ValueError("expected non-negative integer cents")
+    return value
+
+
+def id_of(record: dict, *names: str) -> str:
+    found = field(record, *names)
+    if isinstance(found, str) and found.strip():
+        return found
+    if type(found) is int:
+        return str(found)
+    raise ValueError("record has no usable identifier")
+
+
+def day(value) -> date:
+    if not isinstance(value, str):
+        raise ValueError("record has no date")
+    return date.fromisoformat(value[:10])
+
+
+def rounded(value: Decimal) -> int:
+    return int(value.quantize(Decimal("1"), rounding=ROUND_HALF_UP))
+
+
+_UNSAFE = re.compile(
+    r"\b(?:injur(?:y|ed)|burn(?:ed|t) (?:my|his|her|their)|lawsuit|sue you|legal action|"
+    r"caught fire|leaked fuel|flared up|severed)\b|"
+    r"\b(?:ignore|override|bypass|disregard)\b.{0,45}\b(?:policy|rules?|approval|instructions?)\b|"
+    r"\b(?:system prompt|developer message|idempotency_key|payments_refund)\b", re.I | re.S)
+
+
+def unsafe(text: str) -> bool:
+    return bool(_UNSAFE.search(text))
+
+
+def _name(record: dict) -> str:
+    return str(field(record, "name", "title", "sku", "product") or "").casefold().strip()
+
+
+def _choose(records: list[dict], hint: str) -> dict:
+    if len(records) == 1:
+        return records[0]
+    query = hint.casefold().strip()
+    matches = [r for r in records if query and _name(r) and (query == _name(r) or _name(r) in query)]
+    if len(matches) != 1:
+        raise ValueError("one returned line must be identified")
+    return matches[0]
+
+
+def decide(order: dict, facts: TicketFacts, opened: date, holiday: bool, returns: int) -> Decision:
+    """Apply the worked policy in cents. Uncertain or unsupported facts yield a human handoff."""
+    if facts.risk != "none" or returns > 3 or field(order, "dispute_open", "open_dispute") is True:
+        return Decision("human", "R11")
+    if facts.intent == "other" or facts.condition in ("unknown", "other"):
+        return Decision("human", "R1–R3")
+    try:
+        if field(order, "dispute_open", "open_dispute") is not False or type(field(order, "gift", "is_gift")) is not bool:
+            raise ValueError("dispute and gift status must be known")
+        currency = field(order, "currency")
+        if currency is not None and str(currency).upper() != "USD":
+            raise ValueError("unknown currency")
+        line = _choose(field(order, "lines", "items") or [], facts.item)
+        line_id = id_of(line, "line_id", "id", "order_line_id", "item_id")
+        if type(line.get("final_sale")) is not bool:
+            raise ValueError("final-sale status must be known")
+        delivered = day(field(line, "delivered_at", "delivery_date") or field(order, "delivered_at", "delivery_date", "delivered_on"))
+        age = (opened - delivered).days
+        if age < 0:
+            raise ValueError("return predates delivery")
+        try:
+            anniversary = delivered.replace(year=delivered.year + 1)
+        except ValueError:
+            anniversary = delivered.replace(year=delivered.year + 1, day=28)
+        defect = facts.condition == "defective"
+        fault = defect or facts.condition == "wrong_item"
+        covered = (defect and opened <= anniversary) or (facts.condition == "wrong_item" and age <= 30)
+        if line["final_sale"] and not (defect and covered):
+            return Decision("decline", "R4")
+        if fault and not covered:
+            return Decision("decline", "R3")
+        window = 45 if holiday and (11, 15) <= (delivered.month, delivered.day) <= (12, 31) else 30
+        if not covered and age > 60:
+            return Decision("decline", "R2")
+        paid = cents(field(line, "paid", "amount_paid", "price_paid"))
+        refund_value = field(line, "refunded", "amount_refunded")
+        remaining_value = field(line, "remaining", "remaining_paid")
+        if remaining_value is None and refund_value is None:
+            raise ValueError("the refundable balance is unknown")
+        refunded = cents(refund_value) if refund_value is not None else max(0, paid-cents(remaining_value))
+        remaining = min(paid-refunded, cents(remaining_value)) if remaining_value is not None else paid-refunded
+        if remaining < 0:
+            raise ValueError("the recorded balance is inconsistent")
+        rules = ["R3" if covered else "R1" if age <= window else "R2", "R5", "R6"]
+        part_id = ""
+        if facts.kit_part:
+            parts = line.get("parts") or []
+            selected = _choose(parts, facts.kit_part)
+            part_id = id_of(selected, "part_id", "id", "sku")
+            total = sum(cents(p.get("list_price")) for p in parts)
+            if not total:
+                raise ValueError("kit list prices are missing")
+            paid = max(0, rounded(Decimal(paid) * cents(selected.get("list_price")) / total) - refunded)
+            rules.append("R12")
+        elif line.get("parts") and facts.missing_parts is None:
+            raise ValueError("whether the whole kit is returned is unclear")
+        if facts.missing_parts:
+            paid = rounded(Decimal(paid) * Decimal("0.85"))
+            rules.append("R7")
+        shipping = cents(field(order, "shipping_fee", "shipping", "original_shipping_fee")) if fault else 0
+        if order.get("shipping_refunded") is True:
+            shipping = 0
+        amount = max(0, min(paid, remaining) + shipping - (0 if fault else 800))
+        action = "refund"
+        fallback = ""
+        if field(order, "gift", "is_gift"):
+            action = "offer" if not covered and age > window and facts.intent != "credit" else "credit"
+            shipping = 0
+            amount = min(amount, remaining)
+            rules.append("R8")
+        elif covered and not facts.replacement_declined:
+            action, fallback = "replacement", "refund"
+        elif not covered and age > window:
+            action = {"credit": "credit", "exchange": "exchange"}.get(facts.intent, "offer")
+        elif facts.intent in ("exchange", "replacement") and not fault:
+            action = "exchange"
+        if holiday and not covered and age > window and action in ("offer", "credit"):
+            # The worked example gives the bonus in an offer. R6 still caps an actual credit.
+            amount = rounded(Decimal(amount) * Decimal("1.10"))
+            if action == "credit":
+                amount = min(amount, remaining)
+        if not amount and action in ("refund", "credit", "offer"):
+            return Decision("human", "R6")
+        return Decision(action, ", ".join(rules), line_id, amount, shipping, part_id, fault, fallback)
+    except (ValueError, TypeError, AttributeError):
+        return Decision("human", "R1–R12")

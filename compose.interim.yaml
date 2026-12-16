@@ -1,0 +1,28 @@
+name: trp2-week2-interim
+services:
+  harness:
+    image: ${HARNESS_INTERIM_IMAGE:-trp2-harness:interim}
+    build: {context: ., target: runtime, platforms: [linux/amd64]}
+    platform: linux/amd64
+    restart: unless-stopped
+    environment:
+      PORT: "8080"
+      SIMHOURS_WORKDIR: /data
+      HARNESS_INTERIM_DIRECT: "1"
+      HARNESS_PIPELINE: "0"
+      HARNESS_RELAY_KEY_FILE: /run/interim/relay_key
+      HARNESS_REPO_URL: ${HARNESS_REPO_URL:-}
+      HARNESS_GITHUB_OWNER: ${HARNESS_GITHUB_OWNER:-}
+      HARNESS_GITHUB_TOKEN: ${HARNESS_GITHUB_TOKEN:-}
+      GEMINI_API_KEY: ${GEMINI_API_KEY:-}
+    volumes:
+      - interim-data:/data
+      - type: bind
+        source: ./secrets/interim_relay_key
+        target: /run/interim/relay_key
+        read_only: true
+        bind: {create_host_path: false}
+    security_opt: ["no-new-privileges:true"]
+    cap_drop: [ALL]
+volumes:
+  interim-data:

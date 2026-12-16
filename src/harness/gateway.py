@@ -114,6 +114,7 @@ class Instance:
     store: Store | None  # the harness's own, or a throwaway one for the stand-in world
     run_id: str | None = None
     token: str = field(default_factory=lambda: secrets.token_urlsafe(32), repr=False)
+    effects_until: float | None = None
 
 
 class Gateway:
@@ -252,11 +253,20 @@ class Gateway:
                 return known["result"]["value"], "repeated"
             sent = known["status"] == "started"  # an earlier attempt may have reached the service
             try:
+                left = instance.effects_until - time.time() if instance.effects_until is not None else None
+                if left is not None and left <= 0:
+                    raise Refusal("deadline_passed", "No action was sent on this attempt")
                 if reason := store.stopped(instance.run_id):
                     raise NotNow(f"the run is stopped: {reason}")
                 self._approved(instance, tool, arguments, body.get("approval_id"), key)
                 sent = True
-                result = await instance.world.act(tool, arguments, key)
+                try:
+                    async with asyncio.timeout(left):
+                        result = await instance.world.act(tool, arguments, key)
+                except TimeoutError as error:
+                    if left is None:
+                        raise
+                    raise NotNow("The action deadline elapsed; the keyed outcome may still be pending") from error
             except Refusal:
                 if known["status"] == "new":
                     store.forget_action(instance.product_id, key)

@@ -69,7 +69,11 @@ class Harness:
         self.store = Store(state / "harness.sqlite3")
         self.credentials = CredentialStore(state / "credentials.sqlite3")
         self.gateway = self.host = None
-        if settings.pipeline:
+        if settings.pipeline and settings.interim_direct:
+            raise ValueError("Select the generated pipeline or the interim direct-answer mode")
+        if settings.interim_direct:
+            service_options = self._interim() | service_options
+        elif settings.pipeline:
             service_options = self._pipeline() | service_options
         self.service = FrontDoorService(settings, self.store, self.credentials, **service_options)
         # Waits quietly until there is a key. Messages over the relay carry no signature: the key is the proof.
@@ -101,6 +105,19 @@ class Harness:
         pipeline = Pipeline(work, self.store, self.credentials, router, self.gateway, self.host, open_forge, builder,
                             local_world=settings.local_world)
         return {"dispatcher": self.host, "processor": pipeline, "harnesses": [builder.name, DIRECT], "models": router.models()}
+
+    def _interim(self) -> dict[str, Any]:
+        from .interim import InterimHost, InterimPipeline, interim_router
+
+        settings = self.settings
+        router = interim_router(settings, self.store)
+        gateway = Gateway(router)
+        self.host = InterimHost(self.store, self.credentials, router, gateway, settings.workdir / "releases")
+        processor = InterimPipeline(
+            settings.workdir, self.store, self.credentials, router, gateway, self.host,
+            lambda: DirectoryForge(Path(settings.git_remote)) if settings.git_remote else GitHubForge(
+                settings.github_owner or "", settings.github_token or ""), None, local_world=settings.local_world)
+        return {"dispatcher": self.host, "processor": processor, "harnesses": ["interim-direct"], "models": router.models()}
 
     async def serve(self) -> None:
         if self.gateway is None:

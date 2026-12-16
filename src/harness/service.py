@@ -5,6 +5,7 @@ from __future__ import annotations
 import asyncio
 import json
 import logging
+import time
 from dataclasses import dataclass
 from typing import Any, Protocol
 
@@ -136,9 +137,11 @@ class FrontDoorService:
             # Sim Hours has given up on this call and may send it again. Starting now could act on the world for a
             # request that counts as missed, so nothing is stored and a new call in time is handled as the first one.
             raise ContractError("the deadline had passed before this request could be accepted; nothing was done")
-        row, _ = self.store.claim_delivery(
+        row, created = self.store.claim_delivery(
             product_id=request.product_id, request_id=request.request_id, kind=request.kind,
             virtual_now=request.virtual_now, request=request.model_dump(), retry_after_s=budget)
+        if created and self.settings.interim_direct:
+            self._interim_deadline(request, time.time() + self.deliver_limit_s(request.product_id) - spent_s)
         if row["input_hash"] != digest(request.model_dump()):
             log.warning("request %s was repeated with different content; the first one stands", request.request_id)
         if row["response_json"]:
@@ -162,8 +165,10 @@ class FrontDoorService:
             raise ContractError(f"no product belongs to run {run_id!r}")
         request = DeliverInput(product_id=product_id, request_id=f"webhook:{webhook_id}", kind=kind, virtual_now=at, payload=data)
         key = (product_id, request.request_id)
-        row, _ = self.store.claim_delivery(product_id=product_id, request_id=request.request_id, kind=kind, virtual_now=at,
+        row, created = self.store.claim_delivery(product_id=product_id, request_id=request.request_id, kind=kind, virtual_now=at,
                                            request=request.model_dump(), retry_after_s=self.answer_budget_s(product_id))
+        if created and self.settings.interim_direct:
+            self._interim_deadline(request, time.time() + self.deliver_limit_s(product_id))
         if row["state"] == "processing":
             self._start_delivery(key, DeliverInput(**json.loads(row["request_json"])))
 
@@ -260,3 +265,5 @@ class FrontDoorService:
         finally:
             for task in [*self._orders, *self._inflight.values()]:
                 task.cancel()
+    def _interim_deadline(self, request: DeliverInput, deadline: float) -> None:
+        self.store.put_state(request.product_id, "interim-deadline/" + request.request_id, deadline, "transport")
