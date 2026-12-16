@@ -1212,7 +1212,27 @@ def test_interviews_have_a_time_limit_and_never_raise(behaviour):
     started = time.monotonic()
     asyncio.run(interview(Discovery(), Findings(view=view), "halden", .2))
     assert time.monotonic() - started < 2
-    assert asked[0] == ("rosa", "How do you measure success?") and len(asked) == (1 if behaviour == "slow" else 3)
+    assert asked[0] == ("rosa", "How do you measure success?") and {p for p, _ in asked} == {"rosa", "ivy"}
+    assert len(asked) == (2 if behaviour == "slow" else 21)
+
+
+@pytest.mark.parametrize("change, count", [(False, 36), (True, 6)])
+def test_halden_questions_are_distinct_and_fit_the_time_limit(change, count):
+    """Run 2: one answer took about 11 s, so asking one by one reached only ten questions."""
+    asked, busy = [], set()
+
+    class Discovery:
+        async def _ask(self, person, question, why):
+            assert person not in busy and len(question) <= 500
+            busy.add(person)
+            await asyncio.sleep(.011)
+            busy.discard(person)
+            asked.append(question.casefold())
+
+    view = {"data": {"personas": [{"id": name, "suggested_questions": ["Suggested " + name]} for name in ("rosa", "tomas", "ivy", "sam")]}}
+    asyncio.run(interview(Discovery(), Findings(view=view), "halden", .5, change=change))
+    asked = [q for q in asked if not q.startswith("suggested")]
+    assert len(asked) == len(set(asked)) == count
 
 
 def test_the_outage_answer_seen_in_run_1_is_retried_and_paid_once(desk):

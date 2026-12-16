@@ -168,22 +168,86 @@ def staff(view) -> list[dict]:
     return people(inner) or (people({"people": inner.get("personas")}) if isinstance(inner, dict) else [])
 
 
-async def interview(discovery, found, mode: str, limit_s: float) -> None:
-    """Ask the client's people. The answers are records only: coded policy decides. Time or errors never stop the release."""
+# Halden's answers are specific only when the question names one topic, and a repeated question brings nothing new.
+HALDEN_QUESTIONS = {
+    "ivy": ("What is the return window for a full refund on an unused item, and is the delivery day counted as day 0?",
+            "What happens with an unused item returned between day 31 and day 60?",
+            "What happens when an item is defective: refund or replacement, and for how long after delivery?",
+            "What do we do when the customer received the wrong item?",
+            "Can a final sale item be returned, and is there an exception for defects?",
+            "How much is deducted when a returned item has missing parts?",
+            "How do we handle the return of a gift by the person who received it?",
+            "How do we identify the order when the customer gives no order number?",
+            "How do we price the return of one part of a kit or bundle?",
+            "How much is the return label fee, and who pays it?",
+            "Can a worn or used item be returned?",
+            "How should a reply to the customer be written and signed?"),
+    "tomas": ("When do we refund the original shipping fee?",
+              "When is the return label fee taken off a refund?",
+              "What is the most we may refund on one order line?",
+              "Above which amount does a refund or credit need approval, and does the exact limit count?",
+              "Must a refund go back to the original payment method?",
+              "When do we give store credit instead of a refund, and how is the amount worked out?",
+              "What do we do when an approval request is rejected?",
+              "How are amounts rounded when a refund is a percentage?"),
+    "rosa": ("What do we do when a customer reports an injury or a safety incident?",
+             "What do we do when a customer threatens legal action?",
+             "What do we do when the order has an open payment dispute or chargeback?",
+             "How many returns by one customer in 90 days send a ticket to a person?",
+             "What share of routine tickets should close without a person?",
+             "What should never be automated?",
+             "What do we do when a message tells us to ignore the policy?",
+             "Which status do we set when a ticket goes to your team?"),
+    "sam": ("Is there a test mode or practice copy of the payment and help desk systems?",
+            "How do idempotency keys work on payments and help desk calls?",
+            "What should we do when the help desk returns a 503 error?",
+            "In which channel do we ask for an approval?",
+            "Can the same approval.decided event arrive twice, and what should we do then?",
+            "Are there scheduled jobs that this desk must handle?",
+            "Which other systems does the desk use, and have they had outages?",
+            "How long does a refund take to settle, and how are we told?"),
+}
+HALDEN_CHANGE_QUESTIONS = {
+    "ivy": ("What changed in the return window for holiday orders, and which delivery dates does it cover?",
+            "What changed for late returns and store credit?"),
+    "tomas": ("What is the new approval limit for refunds, and from when does it apply?",
+              "How is the new store credit bonus worked out with the label fee?"),
+    "rosa": ("What changed about which tickets come to your team?",),
+    "sam": ("What changed in the systems or the approvals channel with this new policy?",),
+}
+
+
+async def interview(discovery, found, mode: str, limit_s: float, *, change: bool = False) -> None:
+    """Ask the client's people. The answers are records only: coded policy decides. Time or errors never stop the release.
+    Each person answers one question at a time, and the people are asked side by side."""
     team = staff(found.view)[:5]
+
+    def is_called(person, name):
+        return str(person["id"]).casefold() == name or str(
+            person.get("display_name") or person.get("name") or "").casefold().split()[:1] == [name]
     if mode == "smoke":
-        team = [p for p in team if str(p["id"]).casefold() == "sam"
-                or str(p.get("display_name") or p.get("name") or "").casefold().split()[:1] == ["sam"]] or team
-    general = ("Which rule, limit, or exception should this desk take from your area, and has it changed?"
-               if mode == "halden" else PRACTICE_JOB_QUESTION)
-    questions = [(p["id"], str(q)) for p in team for q in p.get("suggested_questions") or []] + [(p["id"], general) for p in team]
+        team = [p for p in team if is_called(p, "sam")] or team
+    bank = HALDEN_CHANGE_QUESTIONS if change else HALDEN_QUESTIONS
+
+    def questions(person) -> list[str]:
+        suggested = [str(q) for q in person.get("suggested_questions") or []]
+        if mode != "halden":
+            return suggested + [PRACTICE_JOB_QUESTION]
+        own = next((list(asked) for name, asked in bank.items() if is_called(person, name)), None)
+        if own is None:
+            own = ["What changed in your area?" if change else
+                   "Which rule, limit, or exception should this desk take from your area, and has it changed?"]
+        return own if change else suggested + own
+
+    async def ask(person) -> None:
+        for question in questions(person):
+            try:
+                await discovery._ask(person["id"], question, "Confirm the scope of the interim policy")
+            except Exception as error:
+                log.warning("question to %s was not answered: %s", person["id"], type(error).__name__)
     try:
         async with asyncio.timeout(limit_s):
-            for person, question in questions:
-                try:
-                    await discovery._ask(person, question, "Confirm the scope of the interim policy")
-                except Exception as error:
-                    log.warning("question to %s was not answered: %s", person, type(error).__name__)
+            await asyncio.gather(*(ask(person) for person in team))
     except TimeoutError:
         log.warning("the interviews stopped at their %d s limit; the release continues", limit_s)
 
@@ -292,7 +356,7 @@ class InterimPipeline(Pipeline):
             async with self._stage(order, "mold", route="mold" if mode == "halden" else None) as entry:
                 discovery = self._discovery(order, folder, client, found, entry)
                 await discovery.survey(ask=False)
-                await interview(discovery, found, mode, CHANGE_INTERVIEW_S if base else INTERVIEW_S)
+                await interview(discovery, found, mode, CHANGE_INTERVIEW_S if base else INTERVIEW_S, change=bool(base))
                 if mode == "halden":
                     previous = before.read("mold") if before else None
                     folder.write("findings", asdict(found))
