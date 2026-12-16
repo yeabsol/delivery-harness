@@ -19,7 +19,7 @@ A harness plays the client's services exactly as you describe them, sends the ev
 
 Return only JSON: {"checks": [{
  "title": "short",
- "rules": ["ids of the rules that decide this situation"],
+ "rules": ["ids of all rules that decide this situation, and no others"],
  "reading": {"reading name": value},
  "deliveries": [EVENT, more events if the situation needs them],
  "world": [{"tool": "a reading service", "args": {the arguments that matter}, "result": {only the fields that differ from its base record}}],
@@ -39,14 +39,17 @@ How it works:
   {"approval_id": "$approval_1", "decision": "approved" or "rejected", "amount": ..., "by": "someone", "event_id": "ev-1"}.
   The approval request itself also belongs in "expect.calls".
 - Count days carefully from "now". Choose times in the middle of the day. Prefer simple numbers.
-- "text_contains": only words that the rules demand literally, such as a signature.
+- Wording is not compared. "text_contains": only words that the rules demand literally, such as a signature. If
+  several words could be right, leave them out.
 - If another rule has priority in your situation, change the situation, so that this rule decides it.
 - Some rules cannot be seen in one situation. Then use {"title": "...", "rules": [...], "builtin": "repeat"} (the same event twice acts
   once), "fault" (services fail once and are tried again) or "approval_limit" (nothing above the limit without approval)."""
 
 AGAIN = """A product behaved differently from your check. One of the two is wrong. Work the situation out again from the rules alone,
 step by step: which rule has priority, the day count, the amount, what else has to happen. The product's behaviour is not evidence;
-it may be wrong. Return only JSON:
+it may be wrong. The check must stay a check of the rule named first below: if another rule decides the situation, correct the records
+(amounts, dates, flags), not only the expected result. Your check is also wrong if it left out a payment, a request or a message that
+the rules require here, or if it demands words that the rules do not demand literally. Return only JSON:
 {"working": "your steps", "check_is_right": true or false, "check": the corrected check if it was wrong, otherwise null}"""
 
 
@@ -72,20 +75,31 @@ class Examiner:
     async def write(self, rule: dict[str, Any], call: For) -> list[dict[str, Any]]:
         amount = ("three checks: one where the rule applies, one exactly at its limit, one just beyond the limit"
                   if rule["kind"] in ("decision", "money", "safety") else "one or two checks")
+        tried = 0
+
+        def check(value: Any) -> list[dict[str, Any]]:
+            nonlocal tried
+            tried += 1
+            return self._check(value, rule["id"], keep_good=tried == 3)
+
         return await self.router.complete_json(
             "examine", f"{TASK}\n\n{self._background()}\n\nWrite {amount} for rule {rule['id']}: {rule['text']}",
-            lambda value: self._check(value, rule["id"]), call=call, max_tokens=3600)
+            check, call=call, max_tokens=3600)
 
-    def _check(self, value: Any, about: str) -> list[dict[str, Any]]:
+    def _check(self, value: Any, about: str, keep_good: bool = False) -> list[dict[str, Any]]:
         return check_checks(value, rule_ids={r["id"] for r in self.mold["rules"]}, about=about, mold=self.mold,
-                            tools=self.tools, samples=self.samples)
+                            tools=self.tools, samples=self.samples, keep_good=keep_good)
 
     async def look_again(self, check: dict[str, Any], results: list[Result],
-                         call: For) -> tuple[bool, str, dict[str, Any] | None]:
-        """Is the check right? The examiner sees what the product did, never its code."""
+                         call: For, second: bool = False) -> tuple[bool, str, dict[str, Any] | None]:
+        """Is the check right? The examiner sees what the product did, never its code. A second look goes to another examiner model."""
+        avoid = tuple(self.router.candidates("review_check")[:1]) if second else ()
         seen = [{"actions": r.actions, "answers": r.answers, "problems": r.problems, "difference": r.private,
                  "services asked without an answer in your check": r.missing} for r in results[:1]]
         shown = {k: check[k] for k in ("title", "rules", "reading", "world", "deliveries", "expect") if k in check}
+
+        about = (check.get("id") or "").rpartition("-")[0]
+        about = about if about in check["rules"] else check["rules"][0]
 
         def verdict(value: Any) -> tuple[bool, str, dict[str, Any] | None]:
             if not isinstance(value, dict) or not isinstance(value.get("check_is_right"), bool):
@@ -93,8 +107,13 @@ class Examiner:
             working = str(value.get("working", ""))
             if value["check_is_right"]:
                 return True, working, None
-            return False, working, self._check({"checks": [value["check"]]}, check["rules"][0])[0]
+            better = value.get("check")
+            if isinstance(better, dict) and better.get("checks"):  # often sent in the form of the first task
+                better = better["checks"][0]
+            if not isinstance(better, dict):
+                raise ValueError("the check was wrong, so the corrected check is needed")
+            return False, working, self._check({"checks": [better]}, about)[0]
 
         return await self.router.complete_json(
             "review_check", f"{TASK}\n\n{self._background()}\n\nYOUR CHECK\n{json.dumps(shown)}\n\n"
-            f"THE PRODUCT\n{json.dumps(seen)[:3000]}\n\nNOW ANOTHER TASK\n{AGAIN}", verdict, call=call, max_tokens=2600)
+            f"THE PRODUCT\n{json.dumps(seen)[:3000]}\n\nNOW ANOTHER TASK, for the check of rule {about}\n{AGAIN}", verdict, call=call, max_tokens=2600, avoid=avoid)

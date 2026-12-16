@@ -17,6 +17,7 @@ from harness.checks import Bench, Result, calculate, check_checks
 from harness.config import Settings
 from harness.discovery import MAX_QUESTIONS, TOPICS
 from harness.evidence import export, reconcile
+from harness.examiner import Examiner
 from harness.forge import DirectoryForge
 from harness.gateway import Gateway, Instance, NotNow, Refusal
 from harness.mold import Guard, check_mold, render
@@ -88,6 +89,16 @@ def fresh(value):
     return json.loads(json.dumps(value))
 
 
+# The client's change: 300 instead of 500 cents per late day, at most 2000, and approval above 15000. Older cases keep the old rule.
+CHANGED_RULES = [rule("R2", "Above 15000 cents needs approval.", "money", {"type": "request", "ref": "request", "reason": "the change"}),
+                 rule("R4", "300 cents less for each late day, at most 2000.", "money", {"type": "request", "ref": "request", "reason": "the change"})]
+CHANGED_CHECKS = {
+    "R2": [situation("at the new limit", ["R2"], {"deposit": 15000}, [(PAY, {"amount": 15000})], [ASK]), *CHECKS["R2"][1:]],
+    "R4": [situation("three days late", ["R4"], {"returned_on": "2027-01-13"}, [(PAY, {"amount": "=5000-3*300"})]),
+           situation("ten days late", ["R4"], {"returned_on": "2027-01-20"}, [(PAY, {"amount": "=5000-2000"})])]}
+CHANGED = GOOD.replace("- 500 * late", "- min(2000, 300 * late)").replace("amount > 12000", "amount > 15000")
+
+
 class ScriptedModels(httpx2.AsyncBaseTransport):
     """Answers like the providers do, by the task in the prompt. Every request is kept."""
 
@@ -111,7 +122,13 @@ class ScriptedModels(httpx2.AsyncBaseTransport):
         if "YOUR CHECK" in prompt:
             return {"working": "done again", "check_is_right": True, "check": None}
         if "You test a software product" in prompt:
-            return {"checks": CHECKS[re.search(r"for rule (R\d)", prompt).group(1)]}
+            name = re.search(r"for rule (R\d)", prompt).group(1)
+            return {"checks": (CHANGED_CHECKS if "300 cents" in prompt else CHECKS)[name]}
+        if "A product is live and its client wants a change" in prompt:
+            if "No more questions are possible" not in prompt:
+                return {"ask": [{"person": "olek", "question": "Does the new rule count for the old messages?", "why": "the date"}]}
+            return {"summary": "300 cents per late day, at most 2000; approval above 15000", "rules": CHANGED_RULES, "removed": [],
+                    "guards": [MOLD["guards"][0] | {"limit": 15000}]}
         if "Compare the specification" in prompt:
             return {"problems": []}
         if "You write the mold" in prompt:
@@ -230,7 +247,7 @@ class Provider(httpx2.AsyncBaseTransport):
 
 def test_a_busy_model_is_passed_over_and_every_call_is_recorded(tmp_path):
     store, clock = store_in(tmp_path), Clock()
-    provider = Provider({"gemini-3.6-flash": 503, "gemini-3.8-flash": 429})
+    provider = Provider({"gemini-3.6-flash": 503, "gemini-3.8-flash": 429})  # no key for the backup here
     router = router_on(store, provider, clock=clock, sleep=clock.sleep)
     answer = asyncio.run(router.complete("implement", "write", call=For("run", "product", "entry")))
     assert answer.requested_model == "gemini-3.5-flash-lite"
@@ -253,6 +270,28 @@ def test_the_daily_limit_is_never_passed(tmp_path):
     assert len(provider.asked) == LIMITS["gemini:gemini-3.6-flash"].rpd == 20
     times = [r["at"] for r in store.all("SELECT at FROM model_calls ORDER BY at")]
     assert all(b - a > 60 for a, b in zip(times, times[5:]))  # at most five in any minute
+
+
+def test_a_cut_off_answer_and_a_slow_model_go_to_the_backup(tmp_path):
+    """Seen on 16 December: one model thought until its answer was cut off, another did not answer in time."""
+    class Awkward(Provider):
+        async def handle_async_request(self, request):
+            body = json.loads(await request.aread())
+            self.asked.append((body["model"], body.get("reasoning_effort")))
+            if len(self.asked) == 1:
+                raise httpx2.ReadTimeout("slow")
+            cut = len(self.asked) == 2
+            return httpx2.Response(200, json={"usage": {"prompt_tokens": 10, "completion_tokens": 5, "total_tokens": 90},
+                                              "choices": [{"finish_reason": "length" if cut else "stop", "message": {"content": "x"}}]})
+    store, provider, clock = store_in(tmp_path), Awkward(), Clock()
+    names = ("gemini:gemini-3.6-flash", "gemini:gemini-3.8-flash", "openrouter:nvidia/nemotron-3-ultra-550b-a55b:free")
+    router = Router(Settings(**KEYS, openrouter_api_key="synthetic"), store, transport=provider, clock=clock, sleep=clock.sleep,
+                    routes={"fix": names})
+    answer = asyncio.run(router.complete("fix", "x", whole=True))
+    assert answer.output_tokens == 80  # with the thinking that only the total shows
+    assert provider.asked == [("gemini-3.6-flash", "low"), ("gemini-3.8-flash", "low"), ("nvidia/nemotron-3-ultra-550b-a55b:free", None)]
+    asyncio.run(router.complete("fix", "y"))
+    assert provider.asked[-1][0] != "gemini-3.6-flash"  # not tried again at once
 
 
 def test_a_request_that_is_too_large_for_a_model_is_not_sent_to_it(tmp_path):
@@ -442,12 +481,37 @@ def test_a_check_must_look_like_the_real_services():
     assert found["world"][0]["result"]["weight"] == 3 and found["world"][0]["result"]["deposit"] == 5000
     assert found["world"][1] == {"tool": "desk_get_message", "args": {"message_id": "m1"},
                                  "result": {"message_id": "m1", "text": "a real text"}}
+    assert look(good | {"reading": {"injury": "no"}})[0]["reading"]["injury"] is False  # the text "no" would count as true in code
+    with pytest.raises(ValueError, match="R1 must decide the result of at least one"):
+        check_checks({"checks": [fresh(good | {"rules": ["R2"]})]}, rule_ids={"R1", "R2"}, about="R1", mold=MOLD, tools=TOOLS, samples=samples)
+    wrong = good | {"deliveries": []}
+    both = {"checks": [fresh(good), fresh(wrong)]}
+    options = dict(rule_ids={"R1"}, about="R1", mold=MOLD, tools=TOOLS, samples=samples)
+    with pytest.raises(ValueError, match="check 2"):
+        check_checks(fresh(both), **options)
+    assert len(check_checks(fresh(both), **options, keep_good=True)) == 1
+    with pytest.raises(ValueError):
+        check_checks({"checks": [fresh(wrong)]}, **options, keep_good=True)
     with pytest.raises(ValueError, match="deliveries is empty.*message.created"):
         look(good | {"deliveries": []})
     with pytest.raises(ValueError, match="first delivery must be"):
         look(good | {"deliveries": [decided("approved")]})
     with pytest.raises(ValueError, match="no reading colour"):
         look(CHECKS["R1"][0] | {"reading": {"colour": "red"}})
+
+
+def test_a_corrected_check_is_accepted_in_both_forms(tmp_path):
+    class Again(Provider):
+        async def handle_async_request(self, request):
+            better = fresh(CHECKS["R1"][0])
+            self.asked.append(1)
+            content = {"working": "w", "check_is_right": False, "check": {"checks": [better]} if len(self.asked) == 1 else better}
+            return httpx2.Response(200, json={"choices": [{"finish_reason": "stop", "message": {"content": json.dumps(content)}}]})
+    examiner = Examiner(router_on(store_in(tmp_path), Again()), MOLD, TOOLS, [])
+    failed = [Result("R1-1", ["R1"], "plain", False)]
+    for _ in range(2):
+        right, _, better = asyncio.run(examiner.look_again(fresh(CHECKS["R1"][0]), failed, For()))
+        assert right is False and better["expect"]["calls"][0]["args"] == {"amount": 5000}
 
 
 BROKEN = {
@@ -500,7 +564,7 @@ def test_a_rule_without_a_check_stops_the_release():
 
 
 # --- the whole way ---------------------------------------------------------------------------------------------------------------
-async def build(workdir, builder, models, world, *, until=("live", "failed"), shift=False, change=None):
+async def build(workdir, builder, models, world, *, until=("live", "failed"), shift=False, change=None, then_change=False):
     """One order through the real front door, with the real pipeline, gateway, app processes and Git."""
     server, task = await world.start()
 
@@ -521,8 +585,11 @@ async def build(workdir, builder, models, world, *, until=("live", "failed"), sh
                     break
                 await asyncio.sleep(0.05)
             report = await world.shift(lambda request: r.sim.data("deliver", request), order["product_id"]) if shift else None
+            changed = await world.change(r.sim.data, order["product_id"], minutes=1) if then_change else None
+            running_now = sorted(v for (_, v), app in r.harness.host._apps.items() if app.running) if then_change else None
             export(store, Path(workdir) / "evidence")
-            return dict(status=status, report=report, describe=await r.sim.data("describe"),
+            return dict(status=status, report=report, changed=changed, running=running_now,
+                        orders=store.all("SELECT * FROM orders ORDER BY created_at"), describe=await r.sim.data("describe"),
                         ledger=store.all("SELECT * FROM ledger ORDER BY rowid"), releases=store.all("SELECT * FROM releases"),
                         calls=store.all("SELECT * FROM model_calls"), questions=store.conversation(order["order_id"]),
                         records=reconcile(store, Path(workdir) / "evidence"), folder=next((Path(workdir) / "orders").iterdir()))
@@ -564,6 +631,40 @@ def test_one_order_goes_from_discovery_to_a_running_version_and_serves_a_shift(t
     assert len(commits) == 3 and all(re.search(rf"Issue: #\d+\nRun: {world.run_id}", c) for c in commits)
     # The questions.
     assert 0 < len(world.questions) == len(run["questions"]) <= MAX_QUESTIONS and all(q["why"] for q in run["questions"])
+
+
+@linux
+def test_a_change_goes_live_beside_the_old_version_without_losing_a_request(tmp_path):
+    """The old version serves during the build, a case that it opened is finished by the new one, and only changed rules get new checks."""
+    builder, models, world = ScriptedBuilder(GOOD, CHANGED), ScriptedModels(), RehearsalWorld()
+    run = asyncio.run(build(tmp_path, builder, models, world, then_change=True))
+    changed = run["changed"]
+    assert changed["result"] == "PASS", changed
+    assert [(r["version"], r["state"]) for r in run["releases"]] == [("1.0.0", "retired"), ("1.1.0", "live")] and run["running"] == ["1.1.0"]
+    assert world.change_live["commit_sha"] == run["releases"][1]["commit_sha"] != run["releases"][0]["commit_sha"]
+    assert changed["answers"]["M-13"]["served_by_version"] == changed["answers"]["M-14 during the change, 0"]["served_by_version"] == "1.0.0"
+    second = [e for e in run["ledger"] if e["order_id"] == run["orders"][1]["order_id"]]
+    assert sorted(e["note"][:7] for e in second if e["stage"] == "examine") == ["rule R2", "rule R4"]
+    assert {e["stage"] for e in second} == {"mold", "scaffold", "implement", "examine", "evaluate", "deploy"}
+    assert run["records"]["result"] == "PASS"
+    folders = {f.name: f for f in (tmp_path / "orders").iterdir()}
+    results = json.loads((folders[run["orders"][1]["order_id"]] / "results-1.json").read_text())
+    assert [r["passed"] for r in results if r["way"] == "handover"] == [True, True]
+    new = json.loads((tmp_path / "releases" / run["orders"][0]["product_id"] / "1.1.0" / "mold" / "mold.json").read_text())
+    assert [h["version"] for h in new["history"]] == ["1.0.0", "1.1.0"] and new["guards"][0]["limit"] == 15000
+    assert [r["text"] for r in new["rules"] if r["id"] in ("R1", "R4")] == [MOLD["rules"][0]["text"], CHANGED_RULES[1]["text"]]
+
+
+@linux
+def test_a_change_that_loses_open_cases_is_refused_and_the_old_version_stays(tmp_path):
+    forgetful = CHANGED.replace('f"approval/{', 'f"pending/{')  # passes every other check
+    assert forgetful != CHANGED
+    builder, world = ScriptedBuilder(GOOD, *(forgetful + f"# {n}\n" for n in range(9))), RehearsalWorld()
+    run = asyncio.run(build(tmp_path, builder, ScriptedModels(), world, then_change=True))
+    assert run["changed"]["status"]["state"] == "failed" and world.change_live is None
+    assert [(r["version"], r["state"]) for r in run["releases"]] == [("1.0.0", "live")] and run["running"] == ["1.0.0"]
+    assert run["changed"]["answers"]["M-15"]["served_by_version"] == "1.0.0"
+    assert any("version that is live now asked for an approval" in task for stage, task in builder.tasks if stage == "fix")
 
 
 @linux

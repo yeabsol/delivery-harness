@@ -46,6 +46,12 @@ must give a complete product for the most common events. Every rule id belongs t
 {"issues": [{"title": "...", "rules": ["R1"], "done_when": "what can be seen from outside"}]}"""
 
 
+CHANGE_TASK = """This product is live. Change app/logic.py only as far as this change needs: {change}
+Changed, new or removed rules: {rules}. mold/mold.json already holds the new state.
+Cases that the live code has open are finished by your code: keep its `once` names, its ctx.remember keys and the fields stored under them,
+and treat a stored field that is missing as the old rule. An approval that was requested before is completed with the stored amount."""
+
+
 class GateRefused(Exception):
     """No version passed the gate, so nothing is released."""
 
@@ -90,11 +96,9 @@ class Pipeline:
             return
         if not address.startswith(("https://", "http://127.0.0.1:") if self.local_world else "https://"):  # such as in Check contract
             self.store.set_order_state(order_id, "queued", "no_world", "This order has no reachable world; nothing is built.")
-        elif order["kind"] != "new_product":
-            self.store.set_order_state(order_id, "queued", "awaiting_change_path", "Changes are not supported yet.")
         else:
             async with self._one_build:
-                await self._build(order)
+                await (self._build(order) if order["kind"] == "new_product" else self._change(order))
 
     async def _build(self, order: dict[str, Any]) -> None:
         order_id = order["order_id"]
@@ -121,6 +125,66 @@ class Pipeline:
             examined.cancel()
         commit = await self._gate(order, folder, mold, findings, checks, repository, product)
         await self._release(order, folder, mold, commit, repository, product, client)
+
+    async def _change(self, order: dict[str, Any]) -> None:
+        """A new version beside the live one, which keeps answering until the new one has passed the gate and is healthy.
+        Only the changed rules get new checks; the others keep theirs, and the gate runs all of them."""
+        order_id, product_id = order["order_id"], order["product_id"]
+        self.forge = self.forge or await asyncio.to_thread(self.open_forge)
+        folder = Folder(self.workdir / "orders", order_id)
+        client = WorldClient.for_order(self.store, self.credentials, order_id, "factory", **self.world_options)
+        base = folder.read("base") or self.store.live_release(product_id)
+        if base is None:
+            raise GateRefused("there is no live version to change")
+        folder.write("base", base)
+        before = Folder(self.workdir / "orders", base["order_id"])
+        self._state(order_id, "discovering", "change", "Working out what changes.")
+        old = before.read("mold")
+        findings = Findings(**(folder.read("findings") or before.read("findings")))
+        mold = folder.read("mold")
+        if mold is None:
+            async with self._stage(order, "mold", route="mold") as entry:
+                findings.view, findings.tools = await client.call("view"), await client.tools()
+                client.reads = await self._reads(client, product_id)
+                folder.write("findings", asdict(findings))
+                mold = folder.write("mold", await self._discovery(order, folder, client, findings, entry).change_mold(
+                    old, _next_version(base["version"])))
+                entry["note"] = f"{len(mold['changed_rules'])} rules changed or new, {len(mold['removed_rules'])} removed"
+        self._state(order_id, "building", "plan", mold["change"])
+        repository, product = await self._change_home(order, folder, before, mold, findings)
+        if folder.read("checks") is None:
+            stale = {*mold["changed_rules"], *mold["removed_rules"]}
+            folder.write("checks", {r: group for r, group in before.read("checks").items() if r not in stale})
+        examined = asyncio.create_task(self._examine(order, folder, mold, findings))
+        try:
+            self._state(order_id, "building", "implement", "The builder is changing the product; the old version keeps serving.")
+            await self._implement(order, folder, mold, product)
+            checks = await examined
+        finally:
+            examined.cancel()
+        commit = await self._gate(order, folder, mold, findings, checks, repository, product, base)
+        await self._release(order, folder, mold, commit, repository, product, client, base)
+
+    async def _change_home(self, order, folder: Folder, before: Folder, mold, findings) -> tuple[Repository, Path]:
+        """The same repository with one more issue and the new mold. The work happens in the change's own copy."""
+        product, home = folder.path / "repository", folder.read("home") or folder.write("home", before.read("home"))
+        repository = Repository(**home)
+        if folder.read("plan") is None:
+            texts = {r["id"]: r["text"] for r in mold["rules"]}
+            body = "\n".join([f"Mold {mold['version']}, order `{order['order_id']}`, run `{order['run_id']}`.", "", mold["change"], "",
+                              *(f"- **{r}** {texts[r]}" for r in mold["changed_rules"]), *(f"- **{r}** is removed" for r in mold["removed_rules"])])
+            number = await asyncio.to_thread(self.forge.create_issue, repository, f"Change: {mold['change'][:100]}", body)
+            folder.write("plan", [{"number": number, "title": f"Change: {mold['change'][:100]}", "change": True,
+                                   "rules": [r["id"] for r in mold["rules"]], "done_when": "the changed rules decide new cases"}])
+        if folder.read("scaffold") is None:
+            issue = folder.read("plan")[0]["number"]
+            shutil.rmtree(product, ignore_errors=True)
+            shutil.copytree(before.path / "repository", product)
+            self._write_mold(order, product, mold, findings)
+            async with self._stage(order, "scaffold", issue=issue) as entry:
+                entry["commit"] = await self._commit(order, product, f"Change the mold to {mold['version']}", issue)
+            folder.write("scaffold", entry["commit"])
+        return repository, product
 
     def _state(self, order_id: str, state: str, stage: str, note: str) -> None:
         """Move forward. After a restart the order may already be further than the step that is looked at again."""
@@ -270,7 +334,8 @@ class Pipeline:
                 continue
             rest = [r["id"] for r in mold["rules"] if r["id"] not in done]
             task = "\n".join([
-                INSTRUCTIONS, "", f"ISSUE {issue['number']}: {issue['title']}", f"Rules of this issue: {', '.join(issue['rules'])}.",
+                INSTRUCTIONS, "", *([CHANGE_TASK.format(
+                    change=mold["change"], rules=", ".join(mold["changed_rules"] + mold["removed_rules"]))] if issue.get("change") else []), f"ISSUE {issue['number']}: {issue['title']}", f"Rules of this issue: {', '.join(issue['rules'])}.",
                 f"Done when: {issue['done_when']}",
                 f"Rules {', '.join(rest)} follow in a later issue; until then pass such cases to a person." if rest
                 else "Every rule of the mold must work now.", "Send the complete file app/logic.py."])
@@ -318,7 +383,7 @@ class Pipeline:
         return checks
 
     async def run_checks(self, product: Path, mold, findings: Findings, checks: dict[str, list[dict[str, Any]]], *,
-                         plain_only: bool = False) -> list[Result]:
+                         plain_only: bool = False, live: dict[str, Any] | None = None) -> list[Result]:
         """Every check against this code. The candidate runs from a copy without its history, in the jail."""
         money = money_tools(findings.tools, mold)
         bundle = self.workdir / "candidate" / str(time.time_ns())
@@ -330,20 +395,28 @@ class Pipeline:
                     moves = any(c["tool"] in money for c in check["expect"]["calls"])
                     ways = ("plain",) if plain_only else ("plain", "repeat", "fault") if moves else ("plain", "repeat")
                     results += [await bench.run(check, way) for way in ways]
+                waiting = [c for group in checks.values() for c in group if not c.get("builtin")
+                           and c["deliveries"][-1]["kind"] == "approval.decided"]
+                if live and waiting:  # cases that the live version has open at the moment of the switch
+                    folder = self.host.folder(live["product_id"], live["version"])
+                    old_mold = json.loads((folder / "mold" / "mold.json").read_text(encoding="utf-8"))
+                    async with Bench(folder, self.gateway, old_mold, findings.tools, findings.samples, live["version"]) as old:
+                        results += [await bench.handover(check, old) for check in waiting]
         finally:
             shutil.rmtree(bundle, ignore_errors=True)
         return results
 
-    async def _gate(self, order, folder: Folder, mold, findings, checks, repository: Repository, product: Path) -> str:
+    async def _gate(self, order, folder: Folder, mold, findings, checks, repository: Repository, product: Path,
+                    live: dict[str, Any] | None = None) -> str:
         order_id = order["order_id"]
         gates, corrections = folder.read("gates") or [], folder.read("corrections") or []
         fixes, written_again = sum("fix_issue" in g for g in gates), False
         while True:
             self._state(order_id, "testing", "gate", f"Checking version {mold['version']}, round {len(gates) + 1}.")
             async with self._stage(order, "evaluate", route="review_check") as entry:
-                results = await self.run_checks(product, mold, findings, checks)
+                results = await self.run_checks(product, mold, findings, checks, live=live)
                 if await self._look_again(mold, findings, checks, results, corrections, entry["call"]):
-                    results = await self.run_checks(product, mold, findings, checks)
+                    results = await self.run_checks(product, mold, findings, checks, live=live)
                 folder.write("corrections", corrections), folder.write("checks", checks)
                 commit = await asyncio.to_thread(self.forge.git.run, "rev-parse", "HEAD", cwd=product)
                 gate = verdict(mold, checks, results) | {"at": utc_now_iso(), "version": mold["version"], "commit": commit}
@@ -375,15 +448,18 @@ class Pipeline:
                 f"Correct the rules that the gate refused in round {len(gates)}")
 
     async def _look_again(self, mold, findings, checks, results: list[Result], corrections: list[dict[str, Any]], call: For) -> bool:
-        """The examiner looks once at each failed check, from the rules alone, before the builder is blamed.
+        """The examiner looks at most twice at each failed check, from the rules alone, before the builder is blamed.
         Every second look is recorded with the check before and after. Says whether a check changed."""
         examiner = Examiner(self.router, mold, findings.tools, findings.samples)
         changed = False
-        for check_id in sorted({r.check_id for r in results if not r.passed} - {c["check"] for c in corrections}):
+        looks = [c["check"] for c in corrections]
+        for check_id in sorted({r.check_id for r in results if not r.passed and r.way != "handover"}):
+            if looks.count(check_id) >= 2:
+                continue
             group, place = next((g, i) for g in checks.values() for i, c in enumerate(g) if c["id"] == check_id)
             failed = [r for r in results if r.check_id == check_id and not r.passed]
             try:
-                right, working, better = await examiner.look_again(group[place], failed, call)
+                right, working, better = await examiner.look_again(group[place], failed, call, second=check_id in looks)
             except ModelError as error:
                 log.warning("check %s could not be looked at again: %s", check_id, error)
                 continue
@@ -395,7 +471,7 @@ class Pipeline:
 
     # --- release ----------------------------------------------------------------------------------------------
     async def _release(self, order, folder: Folder, mold, commit: str, repository: Repository, product: Path,
-                       client: WorldClient) -> None:
+                       client: WorldClient, live: dict[str, Any] | None = None) -> None:
         order_id, product_id, version = order["order_id"], order["product_id"], mold["version"]
         self._state(order_id, "deploying", "deploy", f"Starting version {version}.")
         async with self._stage(order, "deploy") as entry:
@@ -416,11 +492,15 @@ class Pipeline:
                 self.store.mark_release_healthy(product_id, version)
             if release["state"] != "live":
                 self.store.activate_release(product_id, version)
-            # The last step: from here on Sim Hours sends the shift.
-            await client.call("mark_build_complete", {"order_id": order_id, "release": {
-                "product_id": product_id, "version": version, "repo_url": repository.web_url, "commit_sha": commit,
-                "notes": mold["purpose"][:300]}})
+            if live:
+                await client.call("report_change_live", {"order_id": order_id, "version": version, "commit_sha": commit})
+            else:  # the last step: from here on Sim Hours sends the shift
+                await client.call("mark_build_complete", {"order_id": order_id, "release": {
+                    "product_id": product_id, "version": version, "repo_url": repository.web_url, "commit_sha": commit,
+                    "notes": mold["purpose"][:300]}})
         self._state(order_id, "live", "live", f"Version {version} is live.")
+        if live:
+            await self.host.drain(product_id, live["version"])
 
 
 def verdict(mold, checks: dict[str, list[dict[str, Any]]], results: list[Result]) -> dict[str, Any]:
@@ -436,6 +516,11 @@ def verdict(mold, checks: dict[str, list[dict[str, Any]]], results: list[Result]
             "runs": len(results), "failed_runs": len(failed), "failed_checks": sorted({r.check_id for r in failed}),
             "rules_without_check": missing, "coverage": coverage,
             "runs_of_money_rules": {r["id"]: sum(r["id"] in x.rules for x in results) for r in mold["rules"] if r["kind"] == "money"}}
+
+
+def _next_version(version: str) -> str:
+    major, minor, _ = version.split(".")
+    return f"{major}.{int(minor) + 1}.0"
 
 
 def _slug(name: str) -> str:

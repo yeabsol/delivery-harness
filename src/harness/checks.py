@@ -18,6 +18,7 @@ import re
 import tempfile
 import uuid
 from dataclasses import dataclass, field
+from datetime import datetime, timedelta
 from decimal import ROUND_HALF_UP, Decimal
 from pathlib import Path
 from typing import Any
@@ -130,30 +131,36 @@ def same_shape(sample: Any, given: Any, where: str = "") -> list[str]:
 
 
 def check_checks(value: Any, *, rule_ids: set[str], about: str, mold: dict[str, Any], tools: dict[str, dict[str, Any]],
-                 samples: list[dict[str, Any]]) -> list[dict[str, Any]]:
-    """Raises ValueError with what is wrong in the examiner's answer."""
+                 samples: list[dict[str, Any]], keep_good: bool = False) -> list[dict[str, Any]]:
+    """Raises ValueError with what is wrong in the examiner's answer. At least one check must be decided by the rule `about`;
+    the others may show where it ends. With `keep_good`, checks with problems are left out instead, if that is still so."""
     checks = value["checks"] if isinstance(value, dict) else value
     readings = {r["name"]: r for r in mold["readings"]}
     kinds = {e.get("kind") for e in mold["events"]} | {"approval.decided"}
     bases = base_records(samples)
     real = {tool: sample["result"] for tool, sample in bases.items()}
     problems: list[str] = []
+    bad: set[int] = set()
     if not checks:
         raise ValueError("there are no checks")
     for number, check in enumerate(checks, 1):
-        at = f"check {number}"
+        at, before = f"check {number}", len(problems)
         check["rules"] = [r for r in check.get("rules") or [] if r in rule_ids] or [about]
-        if about not in check["rules"]:
-            check["rules"].append(about)
         if check.get("builtin"):
             if check["builtin"] not in ("repeat", "fault", "approval_limit"):
                 problems.append(f"{at}: builtin must be repeat, fault or approval_limit")
+                bad.add(number)
             continue
         for name, answer in (check.get("reading") or {}).items():
             if name not in readings:
                 problems.append(f"{at}: there is no reading {name}; they are {sorted(readings)}")
             elif readings[name]["type"] == "choice" and answer is not None and answer not in readings[name]["choices"]:
                 problems.append(f"{at}: {name} must be one of {readings[name]['choices']}")
+            elif readings[name]["type"] == "yes_no" and answer is not None:  # the real reader gives true or false
+                value = {"yes": True, "true": True, "no": False, "false": False}.get(str(answer).strip().lower())
+                if value is None:
+                    problems.append(f"{at}: {name} must be true or false")
+                check["reading"][name] = value
         for item in check.get("world") or []:
             tool = item.get("tool")
             if tool not in tools:
@@ -172,7 +179,14 @@ def check_checks(value: Any, *, rule_ids: set[str], about: str, mold: dict[str, 
         elif check["deliveries"][0].get("kind") == "approval.decided":
             problems.append(f"{at}: the first delivery must be the event that leads to the approval request, such as "
                             f"{json.dumps(example_event(mold))}")
+        earlier = None
         for delivery in check.get("deliveries") or []:
+            if earlier and not delivery.get("now"):  # a later event without a time: one hour after the one before it
+                try:
+                    delivery["now"] = (datetime.fromisoformat(str(earlier)) + timedelta(hours=1)).isoformat()
+                except ValueError:
+                    pass
+            earlier = delivery.get("now")
             if delivery.get("kind") not in kinds:
                 problems.append(f"{at}: there is no delivery kind {delivery.get('kind')!r}; they are {sorted(map(str, kinds))}")
             if not isinstance(delivery.get("payload"), dict):
@@ -185,17 +199,27 @@ def check_checks(value: Any, *, rule_ids: set[str], about: str, mold: dict[str, 
             if tool not in tools or not takes_key(tools[tool]):
                 problems.append(f"{at}: expected call {tool!r} is not a tool that changes something")
                 continue
-            known = set(tools[tool]["input_schema"].get("properties") or {})
-            call["args"] = {k: calculate(v) for k, v in (call.get("args") or {}).items()}
+            fields = tools[tool]["input_schema"].get("properties") or {}
+            known = set(fields)
+            # A sentence can be written in many right ways. Only `text_contains` says which words a rule demands.
+            call["args"] = {k: calculate(v) for k, v in (call.get("args") or {}).items() if not (
+                isinstance(v, str) and " " in v.strip() and not v.startswith("=") and "enum" not in fields.get(k, {}))}
             if unknown := set(call["args"]) - known:
                 problems.append(f"{at}: {tool} has no arguments {sorted(unknown)}; it has {sorted(known)}")
         if unknown := [t for t in expect.get("never") or [] if t not in tools]:
             problems.append(f"{at}: unknown tools in never: {unknown}")
         if not expect.get("calls") and not expect.get("never"):
             problems.append(f"{at}: expect needs calls or never")
-        if not problems:
+        if len(problems) > before:
+            bad.add(number)
+        else:
             add_event_records(check, tools, bases)
         check["expect"] = {"calls": expect.get("calls") or [], "never": expect.get("never") or [], "status": expect.get("status")}
+    good = [c for n, c in enumerate(checks, 1) if n not in bad]
+    if not any(about in c["rules"] for c in good if keep_good or not problems):  # or it would count as checked although nothing tests it
+        problems.append(f"rule {about} must decide the result of at least one check; change a situation until it does")
+    elif keep_good:
+        return good
     if problems:
         raise ValueError("; ".join(problems[:10]))
     return checks
@@ -322,6 +346,29 @@ class Bench:
         result.passed = not result.problems
         return result
 
+    async def handover(self, check: dict[str, Any], old: Bench) -> Result:
+        """An approval that the old version asked for is decided after the switch. The case must end as one of the two versions
+        would have ended it alone: the new version finds the case, and nothing is lost or done twice."""
+        alone = [await bench.run(check, "plain") for bench in (old, self)]
+        world = StandIn(check, self.tools, self.samples, self.mold)
+        result = Result(check["id"], check["rules"], "handover", False)
+        with tempfile.TemporaryDirectory() as folder:
+            store = Store(Path(folder) / "state" / "check.sqlite3")
+            try:
+                for bench, part in ((old, check["deliveries"][:-1]), (self, check["deliveries"][-1:])):
+                    bench.instance.world, bench.instance.store = world, store
+                    await bench._deliver(check | {"deliveries": part}, world, store, result, repeated=False)
+                result.actions = _actions(store)
+            except AppFailed as error:
+                result.problems.append(f"the app failed: {error}")
+            finally:
+                store.close()
+        if not result.problems and _core(result.actions) not in [_core(a.actions) for a in alone]:
+            result.problems.append("the version that is live now asked for an approval, this version got the decision and did: "
+                                   + _calls(result.actions) + ". Keep the keys of ctx.remember and the `once` names of the old code")
+        result.passed = not result.problems
+        return result
+
     async def _deliver(self, check, world: StandIn, store: Store, result: Result, *, repeated: bool) -> None:
         for delivery in check["deliveries"]:
             payload = json.loads(re.sub(r"\$approval_(\d+)", lambda m: (world.approvals[int(m[1]) - 1:][:1] or ["approval-unknown"])[0],
@@ -375,6 +422,12 @@ class Bench:
 def _actions(store: Store) -> list[dict[str, Any]]:
     return [{"tool": r["tool"], "arguments": json.loads(r["arguments_json"])} for r in store.all(
         "SELECT tool, arguments_json FROM service_calls WHERE idempotency_key IS NOT NULL AND outcome='ok' ORDER BY call_id")]
+
+
+def _core(actions: list[dict[str, Any]]) -> list[str]:
+    """Actions without their wording."""
+    return sorted(json.dumps([a["tool"], {k: v for k, v in a["arguments"].items() if not (isinstance(v, str) and " " in v)}],
+                             sort_keys=True) for a in actions)
 
 
 def _calls(actions: list[dict[str, Any]]) -> str:

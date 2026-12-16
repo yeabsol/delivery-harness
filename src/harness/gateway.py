@@ -297,7 +297,7 @@ class Gateway:
         turns = [{"role": t["role"], "content": t["content"] if isinstance(t["content"], str) else
                   "".join(p.get("text", "") for p in t["content"])} for t in body["messages"]]
         try:
-            answer = await self.router.complete(known[0], turns, call=known[1], max_tokens=32_000, timeout_s=280)
+            answer = await self.router.complete(known[0], turns, call=known[1], max_tokens=32_000, timeout_s=180, whole=True)
         except (ModelError, RunStopped) as error:
             return JSONResponse({"error": {"message": str(error), "type": "invalid_request_error"}}, 400)
         return JSONResponse({

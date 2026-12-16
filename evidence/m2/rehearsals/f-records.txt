@@ -1,0 +1,47 @@
+1 mara | What does success look like? | Four of five normal messages closed without staff, and not one payment outside the handbook.
+2 olek | Which refunds need approval? | Any refund above 12000 cents, so above $120, needs my yes first. Exactly $120 does not. Ask in the channel dep
+3 pia | How do you handle a late return? | Count the days after the due date, the return day counts. One day late costs 500 cents. Use returned_on and du
+4 olek | What happens after an approval is rejected in deposit-approvals, or when nobody answers? | If I reject it, pay nothing, set the message to with_staff and we call the member. If I do not answer, just wa
+5 pia | What do you do when somebody was hurt by a tool or is in danger, and what must the software never do then? | That is not my field. Ask a colleague, or ask me about something specific.
+6 mara | Which cases always go to a person, and exactly how are they handed over in terms of tool, status, and channel? | Damaged tools and injuries go to staff: set the message to with_staff. No payment then.
+7 olek | What legal threats, disputes, fraud, or recurring members do you have, and how are they handled? | That is not my field. Ask a colleague, or ask me about something specific.
+8 pia | What do you do when a member's loan or identity cannot be identified, or an ID is missing, wrong, or fits several records? | If the message has no loan number and we cannot find exactly one loan with their email, ask for the loan numbe
+9 pia | What do you do with records in unusual states like not finished yet, already refunded, partly done, incomplete, damaged, bundled, or a gift? | When everything is done, set the message to solved. While you wait for an approval leave it as it is.
+10 olek | What alternatives are offered when a member wants something else than the rules allow, and what do you do if they decline? | If I reject it, pay nothing, set the message to with_staff and we call the member. If I do not answer, just wa
+11 mara | What clock, time zone, and first day of the week count for dates in the system? | That is not my field. Ask a colleague, or ask me about something specific.
+12 pia | What happens just outside the due date limit when a tool is returned one day early versus one day late? | Count the days after the due date, the return day counts. One day late costs 500 cents. Use returned_on and du
+13 olek | What status, flags, and fields are present in loans_get and desk_get_message records, and when are they set? | That is not my field. Ask a colleague, or ask me about something specific.
+14 mara | What kinds of events besides message.created and approval.decided does the product receive, and what is done for each? | That is not my field. Ask a colleague, or ask me about something specific.
+15 olek | What happens if a message or refund event arrives twice or if a service fails during payment? | Never pay twice. Our systems sometimes answer 503; try again with the same key. My decision can arrive twice.
+16 mara | Are there any exceptions for certain people, goods, seasons, or dates, and which rule wins when two apply? | That is not my field. Ask a colleague, or ask me about something specific.
+17 pia | What is noted internally in the system or logs, for whom, and what must never be shown to members? | That is not my field. Ask a colleague, or ask me about something specific.
+18 mara | What clock, time zone, and date formats are used by the system for due_on and returned_on dates? | That is not my field. Ask a colleague, or ask me about something specific.
+19 pia | What is noted internally in the system or logs when handling a loan or message, and what must never be shown to members? | Short and friendly, name the handbook rule, and sign with Juniper Desk.
+20 mara | What clock, time zone, and date formats are used by the system for due_on and returned_on dates in loans? | That is not my field. Ask a colleague, or ask me about something specific.
+21 olek | What clock and time zone does the system use for loan dates and events? | Due dates are plain calendar dates, as they stand in the loan. No clock times.
+('interview', 'gemini:gemini-3.5-flash-lite', 1855, 681, 3829, 'ok', '')
+('interview', 'gemini:gemini-3.5-flash-lite', 2511, 926, 4144, 'ok', '')
+('interview', 'gemini:gemini-3.5-flash-lite', 3125, 678, 4620, 'ok', '')
+('interview', 'gemini:gemini-3.5-flash-lite', 3230, 398, 1985, 'ok', '')
+('interview', 'gemini:gemini-3.5-flash-lite', 3230, 593, 2466, 'ok', '')
+('interview', 'gemini:gemini-3.5-flash-lite', 3285, 409, 2150, 'ok', '')
+('interview', 'gemini:gemini-3.5-flash-lite', 3285, 444, 2783, 'ok', '')
+('interview', 'gemini:gemini-3.5-flash-lite', 3331, 223, 2205, 'ok', '')
+('mold', 'gemini:gemini-3.6-flash', 3033, 3375, 20845, 'ok', '')
+('interview', 'gemini:gemini-3.5-flash-lite', 4604, 10, 1507, 'ok', '')
+('plan', 'gemini:gemini-3.5-flash-lite', 2421, 312, 1991, 'ok', '')
+('examine', 'groq:openai/gpt-oss-120b', 2243, 2977, 9543, 'ok', '')
+('examine', 'gemini:gemini-3.1-flash-lite', 2481, 1015, 5997, 'ok', '')
+('examine', 'gemini:gemini-3.1-flash-lite', 2477, 1110, 4709, 'ok', '')
+('examine', 'gemini:gemini-3.1-flash-lite', 2451, 702, 3410, 'ok', '')
+('discover', 'direct', 'gemini:gemini-3.5-flash-lite', 'ok', 26674, None, '21 questions, 9 practice calls, 2 documents')
+('mold', 'direct', 'gemini:gemini-3.6-flash, gemini:gemini-3.5-flash-lite', 'ok', 22373, None, '11 rules, 0 of them defaults')
+('plan', 'direct', 'gemini:gemini-3.5-flash-lite', 'ok', 2001, None, '2 issues')
+('scaffold', 'direct', 'none', 'ok', 139, '43215a176a513281b87de53e9cfc897628b2cfc6', '')
+('implement', 'aider', 'gemini:gemini-3.6-flash', 'running', None, None, '')
+('examine', 'direct', 'groq:openai/gpt-oss-120b, gemini:gemini-3.1-flash-lite', 'ok', 15563, None, 'rule R1_SAFETY_INJURY: 3 checks')
+('examine', 'direct', 'gemini:gemini-3.1-flash-lite', 'ok', 4721, None, 'rule R2_LOAN_IDENTIFICATION: 3 checks')
+('examine', 'direct', 'gemini:gemini-3.1-flash-lite', 'ok', 3424, None, 'rule R3_DAMAGED_TOOL: 3 checks')
+('examine', 'direct', 'groq:openai/gpt-oss-120b', 'running', None, None, '')
+RULES ['R1_SAFETY_INJURY', 'R2_LOAN_IDENTIFICATION', 'R3_DAMAGED_TOOL', 'R4_ON_TIME_REFUND', 'R5_LATE_RETURN_DEDUCTION', 'R6_MAXIMUM_REFUND_LIMIT', 'R7_APPROVAL_THRESHOLD', 'R8_APPROVAL_REJECTED', 'R9_PREVENT_DOUBLE_PAYMENT', 'R10_ANSWER_FORMAT', 'R11_COMPLETION_STATUS']
+PRECEDENCE ['R1_SAFETY_INJURY before all other rules, because reported safety concerns and injuries must immediately escalate to staff with no money paid.', 'R2_LOAN_IDENTIFICATION before R3_DAMAGED_TOOL, R4_ON_TIME_REFUND, and R5_LATE_RETURN_DEDUCTION, because a single valid loan record must be identified before evaluating return conditions.', 'R3_DAMAGED_TOOL before R4_ON_TIME_REFUND, R5_LATE_RETURN_DEDUCTION, and R7_APPROVAL_THRESHOLD, because damaged tools immediately escalate to staff without automated refund calculations or approvals.', 'R6_MAXIMUM_REFUND_LIMIT before R7_APPROVAL_THRESHOLD, because the final calculated refund amount must obey deposit bounds before determining whether it exceeds the approval threshold.', 'R7_APPROVAL_THRESHOLD before R9_PREVENT_DOUBLE_PAYMENT and R11_COMPLETION_STATUS, because approval must be requested and approved prior to issuing payments or marking the message solved.']

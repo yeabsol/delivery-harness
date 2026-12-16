@@ -1,0 +1,139 @@
+2026-12-16 10:13:40,971 INFO uvicorn.error Started server process [1]
+2026-12-16 10:13:40,972 INFO uvicorn.error Waiting for application startup.
+2026-12-16 10:13:40,972 INFO uvicorn.error Application startup complete.
+2026-12-16 10:13:40,972 INFO uvicorn.error Uvicorn running on http://127.0.0.1:35523 (Press CTRL+C to quit)
+2026-12-16 10:13:40,974 INFO harness.service recovered after start: {'requeued_work': 0, 'interrupted_stages': 0}
+2026-12-16 10:13:40,975 INFO uvicorn.error Started server process [1]
+2026-12-16 10:13:40,975 INFO uvicorn.error Waiting for application startup.
+2026-12-16 10:13:40,975 INFO mcp.server.streamable_http_manager StreamableHTTP session manager started
+2026-12-16 10:13:40,976 INFO uvicorn.error Application startup complete.
+2026-12-16 10:13:40,976 INFO uvicorn.error Uvicorn running on http://0.0.0.0:8080 (Press CTRL+C to quit)
+2026-12-16 10:13:41,014 INFO uvicorn.error Started server process [1]
+2026-12-16 10:13:41,014 INFO uvicorn.error Waiting for application startup.
+2026-12-16 10:13:41,014 INFO mcp.server.streamable_http_manager StreamableHTTP session manager started
+2026-12-16 10:13:41,014 INFO uvicorn.error Application startup complete.
+2026-12-16 10:13:41,015 INFO uvicorn.error Uvicorn running on http://127.0.0.1:45375 (Press CTRL+C to quit)
+2026-12-16 10:13:41,092 INFO harness.service order rehearsal-f2d07ea2 accepted for product prd-42842072a747
+2026-12-16 10:13:41,107 INFO harness.pipeline order rehearsal-f2d07ea2: discover
+{"order": "rehearsal-f2d07ea2", "run": "rehearsal-run-e59354d0", "accepted": {"accepted": true, "product_id": "prd-42842072a747", "message": "Order accepted; work continues in the background."}}
+{"state": "discovering", "stage": "discover", "note": "Asking the client's people and reading the documents."}
+2026-12-16 10:13:42,280 WARNING harness.routing interview: unusable answer from gemini-3.5-flash-lite: ValueError: topics ['T2', 'T3', 'T4', 'T5', 'T6', 'T7', 'T8', 'T9', 'T10', 'T11', 'T12', 'T13', 'T14', 'T15', 'T16', 'T17', 'T18', 'T19'] are open, so ask about them
+2026-12-16 10:13:42,314 INFO harness.pipeline order rehearsal-f2d07ea2: mold
+2026-12-16 10:13:42,331 INFO harness.pipeline order rehearsal-f2d07ea2: plan
+{"state": "building", "stage": "plan", "note": "The specification has 9 rules."}
+2026-12-16 10:13:46,517 INFO harness.pipeline order rehearsal-f2d07ea2: implement
+{"state": "building", "stage": "implement", "note": "The builder is writing the product."}
+2026-12-16 10:13:51,881 WARNING harness.routing implement: gemini answered HTTP 429: [{
+  "error": {
+    "code": 429,
+    "message": "You exceeded your current quota, please check your plan and billing details. For more information on this error, head to: htt
+2026-12-16 10:14:17,723 WARNING harness.routing examine: unusable answer from gemini-3.1-flash-lite: ValueError: check 1: every delivery needs now, an ISO time such as 2026-03-02T15:00:00+00:00; check 2: every delivery needs now, an ISO time such as 2026-03-02T15:00:00+00:00; check 3: every delivery needs now, an ISO time such as 2026-03-02T15:00:00+00:00; check 3: every delivery needs now, an ISO 
+2026-12-16 10:16:02,694 WARNING harness.routing implement: gemini answered HTTP 429: [{
+  "error": {
+    "code": 429,
+    "message": "You exceeded your current quota, please check your plan and billing details. For more information on this error, head to: htt
+2026-12-16 10:17:17,541 INFO harness.pipeline order rehearsal-f2d07ea2: gate
+{"state": "testing", "stage": "gate", "note": "Checking version 1.0.0, round 1."}
+2026-12-16 10:17:43,083 WARNING harness.routing review_check: unusable answer from gemini-3.1-flash-lite: ValueError: rule R5_UNDAMAGED_ON_OR_BEFORE_DUE must decide the result of at least one check; change a situation until it does
+2026-12-16 10:18:15,503 INFO harness.pipeline order rehearsal-f2d07ea2: fix
+{"state": "building", "stage": "fix", "note": "Correcting 4 failed checks."}
+2026-12-16 10:18:21,646 WARNING harness.routing fix: gemini answered HTTP 429: [{
+  "error": {
+    "code": 429,
+    "message": "You exceeded your current quota, please check your plan and billing details. For more information on this error, head to: htt
+2026-12-16 10:27:28,029 INFO harness.pipeline order rehearsal-f2d07ea2: gate
+{"state": "testing", "stage": "gate", "note": "Checking version 1.0.0, round 2."}
+2026-12-16 10:28:03,695 INFO harness.pipeline order rehearsal-f2d07ea2: fix
+{"state": "building", "stage": "fix", "note": "Correcting 4 failed checks."}
+2026-12-16 10:28:10,021 WARNING harness.routing fix: gemini answered HTTP 429: [{
+  "error": {
+    "code": 429,
+    "message": "You exceeded your current quota, please check your plan and billing details. For more information on this error, head to: htt
+2026-12-16 10:28:10,227 WARNING harness.routing fix: openrouter: ConnectError
+2026-12-16 10:28:16,523 WARNING harness.routing fix: gemini answered HTTP 503: [{
+  "error": {
+    "code": 503,
+    "message": "This model is currently experiencing high demand. Spikes in demand are usually temporary. Please try again later.",
+    "stat
+2026-12-16 10:28:25,482 WARNING harness.routing fix: openrouter: ConnectError
+2026-12-16 10:28:33,722 WARNING harness.routing fix: gemini answered HTTP 503: [{
+  "error": {
+    "code": 503,
+    "message": "This model is currently experiencing high demand. Spikes in demand are usually temporary. Please try again later.",
+    "stat
+2026-12-16 10:28:41,732 INFO harness.pipeline order rehearsal-f2d07ea2: gate
+{"state": "testing", "stage": "gate", "note": "Checking version 1.0.0, round 3."}
+2026-12-16 10:28:52,134 INFO harness.pipeline order rehearsal-f2d07ea2: fix
+{"state": "building", "stage": "fix", "note": "Correcting 4 failed checks."}
+2026-12-16 10:28:56,495 WARNING harness.routing fix: openrouter: ConnectError
+2026-12-16 10:29:13,041 WARNING harness.routing fix: gemini answered HTTP 503: [{
+  "error": {
+    "code": 503,
+    "message": "This model is currently experiencing high demand. Spikes in demand are usually temporary. Please try again later.",
+    "stat
+2026-12-16 10:29:15,623 WARNING harness.routing fix: gemini answered HTTP 503: [{
+  "error": {
+    "code": 503,
+    "message": "This model is currently experiencing high demand. Spikes in demand are usually temporary. Please try again later.",
+    "stat
+2026-12-16 10:29:38,432 INFO harness.pipeline order rehearsal-f2d07ea2: gate
+{"state": "testing", "stage": "gate", "note": "Checking version 1.0.0, round 4."}
+2026-12-16 10:29:48,718 INFO harness.pipeline order rehearsal-f2d07ea2: fix
+{"state": "building", "stage": "fix", "note": "Correcting 4 failed checks."}
+2026-12-16 10:29:56,652 WARNING harness.routing fix: openrouter: ConnectError
+2026-12-16 10:30:00,593 WARNING harness.routing fix: gemini answered HTTP 503: [{
+  "error": {
+    "code": 503,
+    "message": "This model is currently experiencing high demand. Spikes in demand are usually temporary. Please try again later.",
+    "stat
+2026-12-16 10:30:11,502 WARNING harness.routing fix: gemini answered HTTP 429: [{
+  "error": {
+    "code": 429,
+    "message": "You exceeded your current quota, please check your plan and billing details. For more information on this error, head to: htt
+2026-12-16 10:33:13,772 WARNING harness.routing fix: gemini: ReadTimeout
+2026-12-16 10:33:13,911 WARNING harness.routing fix: openrouter: ConnectError
+2026-12-16 10:33:20,351 INFO harness.pipeline order rehearsal-f2d07ea2: gate
+{"state": "testing", "stage": "gate", "note": "Checking version 1.0.0, round 5."}
+2026-12-16 10:33:32,269 ERROR harness.service order rehearsal-f2d07ea2 failed on attempt 1
+Traceback (most recent call last):
+  File "/app/src/harness/service.py", line 219, in _do_order
+    await self.processor.process(order_id)
+  File "/app/src/harness/pipeline.py", line 101, in process
+    await (self._build(order) if order["kind"] == "new_product" else self._change(order))
+  File "/app/src/harness/pipeline.py", line 126, in _build
+    commit = await self._gate(order, folder, mold, findings, checks, repository, product)
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/app/src/harness/pipeline.py", line 436, in _gate
+    raise GateRefused(f"still {len(gate['failed_checks'])} failed checks after {fixes} corrections")
+harness.pipeline.GateRefused: still 4 failed checks after 4 corrections
+{"state": "failed", "stage": "failed", "note": "still 4 failed checks after 4 corrections"}
+2026-12-16 10:33:32,601 INFO uvicorn.error Shutting down
+2026-12-16 10:33:32,702 INFO uvicorn.error Waiting for application shutdown.
+2026-12-16 10:33:32,702 INFO mcp.server.streamable_http_manager StreamableHTTP session manager shutting down
+2026-12-16 10:33:32,703 INFO uvicorn.error Application shutdown complete.
+2026-12-16 10:33:32,703 INFO uvicorn.error Finished server process [1]
+2026-12-16 10:33:32,803 INFO uvicorn.error Shutting down
+2026-12-16 10:33:32,904 INFO uvicorn.error Waiting for application shutdown.
+2026-12-16 10:33:32,904 INFO mcp.server.streamable_http_manager StreamableHTTP session manager shutting down
+2026-12-16 10:33:32,905 INFO uvicorn.error Application shutdown complete.
+2026-12-16 10:33:32,905 INFO uvicorn.error Finished server process [1]
+2026-12-16 10:33:33,005 INFO uvicorn.error Shutting down
+2026-12-16 10:33:33,106 INFO uvicorn.error Waiting for application shutdown.
+2026-12-16 10:33:33,106 INFO uvicorn.error Application shutdown complete.
+2026-12-16 10:33:33,107 INFO uvicorn.error Finished server process [1]
+{
+ "result": "FAIL",
+ "why": "the build was not completed",
+ "questions": 26,
+ "records": {
+  "files": {
+   "conversations/rehearsal-run-e59354d0/prd-42842072a747.jsonl": 26,
+   "ledger/rehearsal-run-e59354d0/prd-42842072a747.jsonl": 24,
+   "model_calls/rehearsal-run-e59354d0/prd-42842072a747.jsonl": 56
+  },
+  "records_in_database": 106,
+  "records_in_files": 106,
+  "problems": [],
+  "result": "PASS"
+ }
+}

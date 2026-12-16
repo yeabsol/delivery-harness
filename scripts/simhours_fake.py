@@ -52,7 +52,15 @@ class FakeSimHours:
                 return await client.call_tool(tool, arguments or {})
 
     async def data(self, tool: str, arguments: dict | None = None) -> dict:
-        result = await self.call(tool, arguments)
+        """Like Sim Hours, a call that the door did not accept is sent again with a new timestamp."""
+        for attempt in range(6):
+            try:
+                result = await self.call(tool, arguments)
+                break
+            except Exception:
+                if attempt == 5:
+                    raise
+                await asyncio.sleep(0.5)
         if result.is_error:
             raise RuntimeError(result.content[0].text)
         return result.structured_content

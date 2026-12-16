@@ -87,7 +87,8 @@ def require_distinct(settings: Settings) -> tuple[str, str]:
 
 
 async def ask(provider: Provider, model: str, prompt: str | list[dict[str, Any]], *, system: str | None = None,
-              max_tokens: int = 1024, timeout_s: float = 60, temperature: float | None = None, transport: httpx2.AsyncBaseTransport | None = None) -> ModelAnswer:
+              max_tokens: int = 1024, timeout_s: float = 60, temperature: float | None = None,
+              effort: str | None = None, transport: httpx2.AsyncBaseTransport | None = None) -> ModelAnswer:
     """One request, no hidden retries: the caller owns the quota. `prompt` is a text or a list of messages."""
     turns = [{"role": "user", "content": prompt}] if isinstance(prompt, str) else list(prompt)
     if provider.dialect == "anthropic":
@@ -106,6 +107,8 @@ async def ask(provider: Provider, model: str, prompt: str | list[dict[str, Any]]
                 "messages": ([{"role": "system", "content": system}] if system else []) + turns}
     if temperature is not None:
         body["temperature"] = temperature
+    if effort and provider.dialect != "anthropic":
+        body["reasoning_effort"] = effort
 
     started = time.monotonic()
     try:
@@ -127,7 +130,9 @@ async def ask(provider: Provider, model: str, prompt: str | list[dict[str, Any]]
     else:
         choice = (data.get("choices") or [{}])[0]
         text, finish = choice.get("message", {}).get("content") or "", choice.get("finish_reason")
-        tokens = usage.get("prompt_tokens"), usage.get("completion_tokens")
+        given, made, total = (usage.get(k) for k in ("prompt_tokens", "completion_tokens", "total_tokens"))
+        # Gemini counts its hidden thinking only in the total. It is output that was used, so it belongs in the records.
+        tokens = given, max(made or 0, total - given) if given is not None and total is not None else made
     return ModelAnswer(text, provider.name, model, data.get("model"), *tokens, latency, quota, finish)
 
 

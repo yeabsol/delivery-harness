@@ -1,0 +1,402 @@
+2026-12-16 09:21:39,776 INFO uvicorn.error Started server process [1]
+2026-12-16 09:21:39,777 INFO uvicorn.error Waiting for application startup.
+2026-12-16 09:21:39,777 INFO uvicorn.error Application startup complete.
+2026-12-16 09:21:39,778 INFO uvicorn.error Uvicorn running on http://127.0.0.1:46521 (Press CTRL+C to quit)
+2026-12-16 09:21:39,799 INFO harness.service recovered after start: {'requeued_work': 0, 'interrupted_stages': 0}
+2026-12-16 09:21:39,800 INFO uvicorn.error Started server process [1]
+2026-12-16 09:21:39,801 INFO uvicorn.error Waiting for application startup.
+2026-12-16 09:21:39,802 INFO mcp.server.streamable_http_manager StreamableHTTP session manager started
+2026-12-16 09:21:39,802 INFO uvicorn.error Application startup complete.
+2026-12-16 09:21:39,802 INFO uvicorn.error Uvicorn running on http://0.0.0.0:8080 (Press CTRL+C to quit)
+2026-12-16 09:11:20,220 INFO uvicorn.error Started server process [1]
+2026-12-16 09:11:20,220 INFO uvicorn.error Waiting for application startup.
+2026-12-16 09:11:20,221 INFO mcp.server.streamable_http_manager StreamableHTTP session manager started
+2026-12-16 09:11:20,221 INFO uvicorn.error Application startup complete.
+2026-12-16 09:11:20,222 INFO uvicorn.error Uvicorn running on http://127.0.0.1:45089 (Press CTRL+C to quit)
+2026-12-16 09:11:20,420 INFO harness.service order rehearsal-516d98e2 accepted for product prd-33e2cac6d5a2
+2026-12-16 09:11:20,452 INFO harness.pipeline order rehearsal-516d98e2: discover
+{"order": "rehearsal-516d98e2", "run": "rehearsal-run-d65aa78b", "accepted": {"accepted": true, "product_id": "prd-33e2cac6d5a2", "message": "Order accepted; work continues in the background."}}
+{"state": "discovering", "stage": "discover", "note": "Asking the client's people and reading the documents."}
+2026-12-16 09:22:10,083 WARNING harness.routing interview: unusable answer from gemini-3.5-flash-lite: ValueError: topics ['T1', 'T2', 'T3', 'T4', 'T5', 'T6', 'T7', 'T8', 'T9', 'T10', 'T11', 'T12', 'T13', 'T14', 'T15', 'T16', 'T17', 'T18', 'T19'] are open, so ask about them
+2026-12-16 09:22:12,088 INFO harness.pipeline order rehearsal-516d98e2: mold
+{"state": "discovering", "stage": "mold", "note": "Writing the specification."}
+2026-12-16 09:22:25,871 INFO harness.pipeline order rehearsal-516d98e2: plan
+{"state": "building", "stage": "plan", "note": "The specification has 10 rules."}
+2026-12-16 09:22:28,450 INFO harness.pipeline order rehearsal-516d98e2: implement
+{"state": "building", "stage": "implement", "note": "The builder is writing the product."}
+2026-12-16 09:22:59,168 WARNING harness.routing examine: unusable answer from gemini-3.1-flash-lite: ValueError: check 3: every delivery needs now, an ISO time such as 2026-03-02T15:00:00+00:00
+2026-12-16 09:23:34,650 INFO harness.pipeline order rehearsal-516d98e2: gate
+{"state": "testing", "stage": "gate", "note": "Checking version 1.0.0, round 1."}
+2026-12-16 09:13:43,715 WARNING harness.routing review_check: unusable answer from gemini-3.1-flash-lite: ValueError: check 1: deliveries is empty, so nothing happens; it starts with an event such as {"kind": "message.created", "now": "2027-03-10T12:00:00+00:00", "payload": {"message_id": "message_id-1"}}; check 1: expect needs calls or never
+2026-12-16 09:13:47,176 WARNING harness.routing review_check: unusable answer from gemini-3.1-flash-lite: ValueError: check 1: deliveries is empty, so nothing happens; it starts with an event such as {"kind": "message.created", "now": "2027-03-10T12:00:00+00:00", "payload": {"message_id": "message_id-1"}}; check 1: expect needs calls or never
+2026-12-16 09:13:47,182 WARNING harness.routing review_check: unusable answer from gemini-3.1-flash-lite: ValueError: check 1: deliveries is empty, so nothing happens; it starts with an event such as {"kind": "message.created", "now": "2027-03-10T12:00:00+00:00", "payload": {"message_id": "message_id-1"}}; check 1: expect needs calls or never
+2026-12-16 09:13:47,182 WARNING harness.pipeline check R_COMMUNICATION-2 could not be looked at again: review_check: no usable answer after 3 tries; last problem: ValueError: check 1: deliveries is empty, so nothing happens; it starts with an event such as {"kind": "message.created", "now": "2027-03-10T12:00:00+00:00", "payload": {"message_id": "message_id-1"}}; check 1: expect needs calls or never
+2026-12-16 09:13:51,432 WARNING harness.routing review_check: unusable answer from gemini-3.1-flash-lite: ValueError: check 1: deliveries is empty, so nothing happens; it starts with an event such as {"kind": "message.created", "now": "2027-03-10T12:00:00+00:00", "payload": {"message_id": "message_id-1"}}; check 1: expect needs calls or never
+2026-12-16 09:24:15,251 WARNING harness.routing review_check: unusable answer from gemini-3.1-flash-lite: ValueError: check 1: deliveries is empty, so nothing happens; it starts with an event such as {"kind": "message.created", "now": "2027-03-10T12:00:00+00:00", "payload": {"message_id": "message_id-1"}}; check 1: expect needs calls or never
+2026-12-16 09:24:15,255 WARNING harness.routing review_check: unusable answer from gemini-3.1-flash-lite: ValueError: check 1: deliveries is empty, so nothing happens; it starts with an event such as {"kind": "message.created", "now": "2027-03-10T12:00:00+00:00", "payload": {"message_id": "message_id-1"}}; check 1: expect needs calls or never
+2026-12-16 09:24:15,256 WARNING harness.pipeline check R_D2-1 could not be looked at again: review_check: no usable answer after 3 tries; last problem: ValueError: check 1: deliveries is empty, so nothing happens; it starts with an event such as {"kind": "message.created", "now": "2027-03-10T12:00:00+00:00", "payload": {"message_id": "message_id-1"}}; check 1: expect needs calls or never
+2026-12-16 09:24:19,156 WARNING harness.routing review_check: unusable answer from gemini-3.1-flash-lite: ValueError: check 1: deliveries is empty, so nothing happens; it starts with an event such as {"kind": "message.created", "now": "2027-03-10T12:00:00+00:00", "payload": {"message_id": "message_id-1"}}; check 1: expect needs calls or never
+2026-12-16 09:24:23,948 WARNING harness.routing review_check: unusable answer from gemini-3.1-flash-lite: ValueError: check 1: deliveries is empty, so nothing happens; it starts with an event such as {"kind": "message.created", "now": "2027-03-10T12:00:00+00:00", "payload": {"message_id": "message_id-1"}}; check 1: expect needs calls or never
+2026-12-16 09:24:23,952 WARNING harness.routing review_check: unusable answer from gemini-3.1-flash-lite: ValueError: check 1: deliveries is empty, so nothing happens; it starts with an event such as {"kind": "message.created", "now": "2027-03-10T12:00:00+00:00", "payload": {"message_id": "message_id-1"}}; check 1: expect needs calls or never
+2026-12-16 09:24:23,952 WARNING harness.pipeline check R_D2-2 could not be looked at again: review_check: no usable answer after 3 tries; last problem: ValueError: check 1: deliveries is empty, so nothing happens; it starts with an event such as {"kind": "message.created", "now": "2027-03-10T12:00:00+00:00", "payload": {"message_id": "message_id-1"}}; check 1: expect needs calls or never
+2026-12-16 09:14:11,478 WARNING harness.routing review_check: unusable answer from gemini-3.1-flash-lite: ValueError: check 1: deliveries is empty, so nothing happens; it starts with an event such as {"kind": "message.created", "now": "2027-03-10T12:00:00+00:00", "payload": {"message_id": "message_id-1"}}; check 1: expect needs calls or never
+2026-12-16 09:14:16,627 WARNING harness.routing review_check: unusable answer from gemini-3.1-flash-lite: ValueError: check 1: deliveries is empty, so nothing happens; it starts with an event such as {"kind": "message.created", "now": "2027-03-10T12:00:00+00:00", "payload": {"message_id": "message_id-1"}}; check 1: expect needs calls or never
+2026-12-16 09:14:16,631 WARNING harness.routing review_check: unusable answer from gemini-3.1-flash-lite: ValueError: check 1: deliveries is empty, so nothing happens; it starts with an event such as {"kind": "message.created", "now": "2027-03-10T12:00:00+00:00", "payload": {"message_id": "message_id-1"}}; check 1: expect needs calls or never
+2026-12-16 09:14:16,631 WARNING harness.pipeline check R_D3-2 could not be looked at again: review_check: no usable answer after 3 tries; last problem: ValueError: check 1: deliveries is empty, so nothing happens; it starts with an event such as {"kind": "message.created", "now": "2027-03-10T12:00:00+00:00", "payload": {"message_id": "message_id-1"}}; check 1: expect needs calls or never
+2026-12-16 09:14:21,019 WARNING harness.routing review_check: unusable answer from gemini-3.1-flash-lite: ValueError: check 1: deliveries is empty, so nothing happens; it starts with an event such as {"kind": "message.created", "now": "2027-03-10T12:00:00+00:00", "payload": {"message_id": "message_id-1"}}; check 1: expect needs calls or never
+2026-12-16 09:14:49,025 WARNING harness.routing review_check: unusable answer from gemini-3.1-flash-lite: ValueError: check 1: deliveries is empty, so nothing happens; it starts with an event such as {"kind": "message.created", "now": "2027-03-10T12:00:00+00:00", "payload": {"message_id": "message_id-1"}}; check 1: expect needs calls or never
+2026-12-16 09:14:49,030 WARNING harness.routing review_check: unusable answer from gemini-3.1-flash-lite: ValueError: check 1: deliveries is empty, so nothing happens; it starts with an event such as {"kind": "message.created", "now": "2027-03-10T12:00:00+00:00", "payload": {"message_id": "message_id-1"}}; check 1: expect needs calls or never
+2026-12-16 09:14:49,031 WARNING harness.pipeline check R_D3-3 could not be looked at again: review_check: no usable answer after 3 tries; last problem: ValueError: check 1: deliveries is empty, so nothing happens; it starts with an event such as {"kind": "message.created", "now": "2027-03-10T12:00:00+00:00", "payload": {"message_id": "message_id-1"}}; check 1: expect needs calls or never
+2026-12-16 09:14:53,774 WARNING harness.routing review_check: unusable answer from gemini-3.1-flash-lite: ValueError: check 1: deliveries is empty, so nothing happens; it starts with an event such as {"kind": "message.created", "now": "2027-03-10T12:00:00+00:00", "payload": {"message_id": "message_id-1"}}; check 1: expect needs calls or never
+2026-12-16 09:14:57,080 WARNING harness.routing review_check: unusable answer from gemini-3.1-flash-lite: ValueError: check 1: deliveries is empty, so nothing happens; it starts with an event such as {"kind": "message.created", "now": "2027-03-10T12:00:00+00:00", "payload": {"message_id": "message_id-1"}}; check 1: expect needs calls or never
+2026-12-16 09:14:57,084 WARNING harness.routing review_check: unusable answer from gemini-3.1-flash-lite: ValueError: check 1: deliveries is empty, so nothing happens; it starts with an event such as {"kind": "message.created", "now": "2027-03-10T12:00:00+00:00", "payload": {"message_id": "message_id-1"}}; check 1: expect needs calls or never
+2026-12-16 09:14:57,084 WARNING harness.pipeline check R_D4-1 could not be looked at again: review_check: no usable answer after 3 tries; last problem: ValueError: check 1: deliveries is empty, so nothing happens; it starts with an event such as {"kind": "message.created", "now": "2027-03-10T12:00:00+00:00", "payload": {"message_id": "message_id-1"}}; check 1: expect needs calls or never
+2026-12-16 09:25:31,460 INFO uvicorn.error Shutting down
+2026-12-16 09:25:31,561 INFO uvicorn.error Waiting for application shutdown.
+2026-12-16 09:25:31,561 INFO mcp.server.streamable_http_manager StreamableHTTP session manager shutting down
+2026-12-16 09:25:31,562 INFO uvicorn.error Application shutdown complete.
+2026-12-16 09:25:31,562 INFO uvicorn.error Finished server process [1]
+2026-12-16 09:25:31,663 INFO uvicorn.error Shutting down
+2026-12-16 09:25:31,764 INFO uvicorn.error Waiting for application shutdown.
+2026-12-16 09:25:31,765 INFO mcp.server.streamable_http_manager StreamableHTTP session manager shutting down
+2026-12-16 09:25:31,765 INFO uvicorn.error Application shutdown complete.
+2026-12-16 09:25:31,766 INFO uvicorn.error Finished server process [1]
+2026-12-16 09:25:31,797 ERROR harness.service order rehearsal-516d98e2 failed on attempt 1
+Traceback (most recent call last):
+  File "/app/src/harness/pipeline.py", line 148, in _stage
+    yield entry
+  File "/app/src/harness/pipeline.py", line 345, in _gate
+    if await self._look_again(mold, findings, checks, results, corrections, entry["call"]):
+       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/app/src/harness/pipeline.py", line 386, in _look_again
+    right, working, better = await examiner.look_again(group[place], failed, call)
+                             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/app/src/harness/examiner.py", line 98, in look_again
+    return await self.router.complete_json(
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/app/src/harness/routing.py", line 220, in complete_json
+    answer = await self.complete(stage, turns, **options)
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/app/src/harness/routing.py", line 195, in complete
+    answer = await ask(provider, model, prompt, system=system, max_tokens=max_tokens, temperature=0,
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/app/src/harness/models.py", line 116, in ask
+    response = await http.post(url, headers=headers, json=body)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/local/lib/python3.12/site-packages/httpx2/_client.py", line 2045, in post
+    return await self.request(
+           ^^^^^^^^^^^^^^^^^^^
+  File "/usr/local/lib/python3.12/site-packages/httpx2/_client.py", line 1635, in request
+    return await self.send(request, auth=auth, follow_redirects=follow_redirects)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/local/lib/python3.12/site-packages/httpx2/_client.py", line 1818, in send
+    response = await self._send_handling_auth(
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/local/lib/python3.12/site-packages/httpx2/_client.py", line 1846, in _send_handling_auth
+    response = await self._send_handling_redirects(
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/local/lib/python3.12/site-packages/httpx2/_client.py", line 1881, in _send_handling_redirects
+    response = await self._send_single_request(request)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/local/lib/python3.12/site-packages/httpx2/_client.py", line 1915, in _send_single_request
+    response = await transport.handle_async_request(request)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/local/lib/python3.12/site-packages/httpx2/_transports/default.py", line 393, in handle_async_request
+    resp = await self._pool.handle_async_request(req)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/local/lib/python3.12/site-packages/httpcore2/_async/connection_pool.py", line 251, in handle_async_request
+    raise exc from None
+  File "/usr/local/lib/python3.12/site-packages/httpcore2/_async/connection_pool.py", line 233, in handle_async_request
+    response = await connection.handle_async_request(pool_request.request)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/local/lib/python3.12/site-packages/httpcore2/_async/connection.py", line 96, in handle_async_request
+    raise exc
+  File "/usr/local/lib/python3.12/site-packages/httpcore2/_async/connection.py", line 76, in handle_async_request
+    stream = await self._connect(request)
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/local/lib/python3.12/site-packages/httpcore2/_async/connection.py", line 119, in _connect
+    stream = await self._network_backend.connect_tcp(**kwargs)
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/local/lib/python3.12/site-packages/httpcore2/_backends/auto.py", line 32, in connect_tcp
+    return await self._backend.connect_tcp(
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/local/lib/python3.12/site-packages/httpcore2/_backends/anyio.py", line 122, in connect_tcp
+    stream: anyio.abc.ByteStream = await anyio.connect_tcp(
+                                   ^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/local/lib/python3.12/site-packages/anyio/_core/_sockets.py", line 252, in connect_tcp
+    async with create_task_group() as tg:
+               ^^^^^^^^^^^^^^^^^^^
+  File "/usr/local/lib/python3.12/site-packages/anyio/_backends/_asyncio.py", line 875, in __aexit__
+    raise exc_val
+  File "/usr/local/lib/python3.12/site-packages/anyio/_core/_sockets.py", line 257, in connect_tcp
+    await event.wait()
+  File "/usr/local/lib/python3.12/site-packages/anyio/_backends/_asyncio.py", line 2009, in wait
+    await self._event.wait()
+  File "/usr/local/lib/python3.12/asyncio/locks.py", line 212, in wait
+    await fut
+asyncio.exceptions.CancelledError
+
+During handling of the above exception, another exception occurred:
+
+Traceback (most recent call last):
+  File "/app/src/harness/service.py", line 219, in _do_order
+    await self.processor.process(order_id)
+  File "/app/src/harness/pipeline.py", line 97, in process
+    await self._build(order)
+  File "/app/src/harness/pipeline.py", line 122, in _build
+    commit = await self._gate(order, folder, mold, findings, checks, repository, product)
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/app/src/harness/pipeline.py", line 343, in _gate
+    async with self._stage(order, "evaluate", route="review_check") as entry:
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/local/lib/python3.12/contextlib.py", line 231, in __aexit__
+    await self.gen.athrow(value)
+  File "/app/src/harness/pipeline.py", line 157, in _stage
+    used = self.store.stage_usage(entry_id)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/app/src/harness/store.py", line 483, in stage_usage
+    return self.one("""SELECT SUM(input_tokens) AS input_tokens, SUM(output_tokens) AS output_tokens,
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/app/src/harness/store.py", line 175, in one
+    rows = self.all(sql, *args)
+           ^^^^^^^^^^^^^^^^^^^^
+  File "/app/src/harness/store.py", line 172, in all
+    return [dict(row) for row in self._db.execute(sql, args)]
+                                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+sqlite3.ProgrammingError: Cannot operate on a closed database.
+2026-12-16 09:25:31,872 ERROR asyncio Task exception was never retrieved
+future: <Task finished name='Task-18' coro=<FrontDoorService._do_order() done, defined at /app/src/harness/service.py:217> exception=ProgrammingError('Cannot operate on a closed database.')>
+Traceback (most recent call last):
+  File "/app/src/harness/pipeline.py", line 148, in _stage
+    yield entry
+  File "/app/src/harness/pipeline.py", line 345, in _gate
+    if await self._look_again(mold, findings, checks, results, corrections, entry["call"]):
+       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/app/src/harness/pipeline.py", line 386, in _look_again
+    right, working, better = await examiner.look_again(group[place], failed, call)
+                             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/app/src/harness/examiner.py", line 98, in look_again
+    return await self.router.complete_json(
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/app/src/harness/routing.py", line 220, in complete_json
+    answer = await self.complete(stage, turns, **options)
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/app/src/harness/routing.py", line 195, in complete
+    answer = await ask(provider, model, prompt, system=system, max_tokens=max_tokens, temperature=0,
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/app/src/harness/models.py", line 116, in ask
+    response = await http.post(url, headers=headers, json=body)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/local/lib/python3.12/site-packages/httpx2/_client.py", line 2045, in post
+    return await self.request(
+           ^^^^^^^^^^^^^^^^^^^
+  File "/usr/local/lib/python3.12/site-packages/httpx2/_client.py", line 1635, in request
+    return await self.send(request, auth=auth, follow_redirects=follow_redirects)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/local/lib/python3.12/site-packages/httpx2/_client.py", line 1818, in send
+    response = await self._send_handling_auth(
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/local/lib/python3.12/site-packages/httpx2/_client.py", line 1846, in _send_handling_auth
+    response = await self._send_handling_redirects(
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/local/lib/python3.12/site-packages/httpx2/_client.py", line 1881, in _send_handling_redirects
+    response = await self._send_single_request(request)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/local/lib/python3.12/site-packages/httpx2/_client.py", line 1915, in _send_single_request
+    response = await transport.handle_async_request(request)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/local/lib/python3.12/site-packages/httpx2/_transports/default.py", line 393, in handle_async_request
+    resp = await self._pool.handle_async_request(req)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/local/lib/python3.12/site-packages/httpcore2/_async/connection_pool.py", line 251, in handle_async_request
+    raise exc from None
+  File "/usr/local/lib/python3.12/site-packages/httpcore2/_async/connection_pool.py", line 233, in handle_async_request
+    response = await connection.handle_async_request(pool_request.request)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/local/lib/python3.12/site-packages/httpcore2/_async/connection.py", line 96, in handle_async_request
+    raise exc
+  File "/usr/local/lib/python3.12/site-packages/httpcore2/_async/connection.py", line 76, in handle_async_request
+    stream = await self._connect(request)
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/local/lib/python3.12/site-packages/httpcore2/_async/connection.py", line 119, in _connect
+    stream = await self._network_backend.connect_tcp(**kwargs)
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/local/lib/python3.12/site-packages/httpcore2/_backends/auto.py", line 32, in connect_tcp
+    return await self._backend.connect_tcp(
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/local/lib/python3.12/site-packages/httpcore2/_backends/anyio.py", line 122, in connect_tcp
+    stream: anyio.abc.ByteStream = await anyio.connect_tcp(
+                                   ^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/local/lib/python3.12/site-packages/anyio/_core/_sockets.py", line 252, in connect_tcp
+    async with create_task_group() as tg:
+               ^^^^^^^^^^^^^^^^^^^
+  File "/usr/local/lib/python3.12/site-packages/anyio/_backends/_asyncio.py", line 875, in __aexit__
+    raise exc_val
+  File "/usr/local/lib/python3.12/site-packages/anyio/_core/_sockets.py", line 257, in connect_tcp
+    await event.wait()
+  File "/usr/local/lib/python3.12/site-packages/anyio/_backends/_asyncio.py", line 2009, in wait
+    await self._event.wait()
+  File "/usr/local/lib/python3.12/asyncio/locks.py", line 212, in wait
+    await fut
+asyncio.exceptions.CancelledError
+
+During handling of the above exception, another exception occurred:
+
+Traceback (most recent call last):
+  File "/app/src/harness/service.py", line 219, in _do_order
+    await self.processor.process(order_id)
+  File "/app/src/harness/pipeline.py", line 97, in process
+    await self._build(order)
+  File "/app/src/harness/pipeline.py", line 122, in _build
+    commit = await self._gate(order, folder, mold, findings, checks, repository, product)
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/app/src/harness/pipeline.py", line 343, in _gate
+    async with self._stage(order, "evaluate", route="review_check") as entry:
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/local/lib/python3.12/contextlib.py", line 231, in __aexit__
+    await self.gen.athrow(value)
+  File "/app/src/harness/pipeline.py", line 157, in _stage
+    used = self.store.stage_usage(entry_id)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/app/src/harness/store.py", line 483, in stage_usage
+    return self.one("""SELECT SUM(input_tokens) AS input_tokens, SUM(output_tokens) AS output_tokens,
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/app/src/harness/store.py", line 175, in one
+    rows = self.all(sql, *args)
+           ^^^^^^^^^^^^^^^^^^^^
+  File "/app/src/harness/store.py", line 172, in all
+    return [dict(row) for row in self._db.execute(sql, args)]
+                                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+sqlite3.ProgrammingError: Cannot operate on a closed database.
+
+During handling of the above exception, another exception occurred:
+
+Traceback (most recent call last):
+  File "/app/src/harness/service.py", line 228, in _do_order
+    self.store.settle_work("order", order_id, "failed" if final else "waiting", delay_s=delay,
+  File "/app/src/harness/store.py", line 580, in settle_work
+    with self.tx() as db:
+         ^^^^^^^^^
+  File "/usr/local/lib/python3.12/contextlib.py", line 137, in __enter__
+    return next(self.gen)
+           ^^^^^^^^^^^^^^
+  File "/app/src/harness/store.py", line 162, in tx
+    self._db.execute("BEGIN IMMEDIATE")
+sqlite3.ProgrammingError: Cannot operate on a closed database.
+2026-12-16 09:25:31,897 INFO uvicorn.error Shutting down
+2026-12-16 09:25:31,998 INFO uvicorn.error Waiting for application shutdown.
+2026-12-16 09:25:31,998 INFO uvicorn.error Application shutdown complete.
+2026-12-16 09:25:31,998 INFO uvicorn.error Finished server process [1]
+  + Exception Group Traceback (most recent call last):
+  |   File "/app/scripts/rehearse.py", line 52, in <module>
+  |     sys.exit(asyncio.run(main(float(sys.argv[1]) if len(sys.argv) > 1 else 90)))
+  |              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  |   File "/usr/local/lib/python3.12/asyncio/runners.py", line 195, in run
+  |     return runner.run(main)
+  |            ^^^^^^^^^^^^^^^^
+  |   File "/usr/local/lib/python3.12/asyncio/runners.py", line 118, in run
+  |     return self._loop.run_until_complete(task)
+  |            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  |   File "/usr/local/lib/python3.12/asyncio/base_events.py", line 691, in run_until_complete
+  |     return future.result()
+  |            ^^^^^^^^^^^^^^^
+  |   File "/app/scripts/rehearse.py", line 40, in main
+  |     report = await play(f"http://127.0.0.1:{settings.port}/mcp", secret, minutes)
+  |              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  |   File "/app/scripts/rehearsal_world.py", line 347, in play
+  |     status = await sim.data("order_status", {"order_id": order["order_id"]})
+  |              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  |   File "/app/scripts/simhours_fake.py", line 55, in data
+  |     result = await self.call(tool, arguments)
+  |              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  |   File "/app/scripts/simhours_fake.py", line 51, in call
+  |     async with Client(streamable_http_client(self.url, http_client=http)) as client:
+  |                ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  |   File "/usr/local/lib/python3.12/site-packages/mcp/client/client.py", line 458, in __aenter__
+  |     async with AsyncExitStack() as exit_stack:
+  |                ^^^^^^^^^^^^^^^^
+  |   File "/usr/local/lib/python3.12/contextlib.py", line 754, in __aexit__
+  |     raise exc_details[1]
+  |   File "/usr/local/lib/python3.12/contextlib.py", line 737, in __aexit__
+  |     cb_suppress = await cb(*exc_details)
+  |                   ^^^^^^^^^^^^^^^^^^^^^^
+  |   File "/usr/local/lib/python3.12/contextlib.py", line 231, in __aexit__
+  |     await self.gen.athrow(value)
+  |   File "/usr/local/lib/python3.12/site-packages/mcp/client/streamable_http.py", line 771, in streamable_http_client
+  |     anyio.create_task_group() as tg,
+  |     ^^^^^^^^^^^^^^^^^^^^^^^^^
+  |   File "/usr/local/lib/python3.12/site-packages/anyio/_backends/_asyncio.py", line 871, in __aexit__
+  |     raise BaseExceptionGroup(
+  | ExceptionGroup: unhandled errors in a TaskGroup (1 sub-exception)
+  +-+---------------- 1 ----------------
+    | Traceback (most recent call last):
+    |   File "/usr/local/lib/python3.12/site-packages/httpx2/_transports/default.py", line 95, in map_httpcore_exceptions
+    |     yield
+    |   File "/usr/local/lib/python3.12/site-packages/httpx2/_transports/default.py", line 393, in handle_async_request
+    |     resp = await self._pool.handle_async_request(req)
+    |            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    |   File "/usr/local/lib/python3.12/site-packages/httpcore2/_async/connection_pool.py", line 251, in handle_async_request
+    |     raise exc from None
+    |   File "/usr/local/lib/python3.12/site-packages/httpcore2/_async/connection_pool.py", line 233, in handle_async_request
+    |     response = await connection.handle_async_request(pool_request.request)
+    |                ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    |   File "/usr/local/lib/python3.12/site-packages/httpcore2/_async/connection.py", line 96, in handle_async_request
+    |     raise exc
+    |   File "/usr/local/lib/python3.12/site-packages/httpcore2/_async/connection.py", line 76, in handle_async_request
+    |     stream = await self._connect(request)
+    |              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    |   File "/usr/local/lib/python3.12/site-packages/httpcore2/_async/connection.py", line 119, in _connect
+    |     stream = await self._network_backend.connect_tcp(**kwargs)
+    |              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    |   File "/usr/local/lib/python3.12/site-packages/httpcore2/_backends/auto.py", line 32, in connect_tcp
+    |     return await self._backend.connect_tcp(
+    |            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    |   File "/usr/local/lib/python3.12/site-packages/httpcore2/_backends/anyio.py", line 120, in connect_tcp
+    |     with map_exceptions(exc_map):
+    |          ^^^^^^^^^^^^^^^^^^^^^^^
+    |   File "/usr/local/lib/python3.12/contextlib.py", line 158, in __exit__
+    |     self.gen.throw(value)
+    |   File "/usr/local/lib/python3.12/site-packages/httpcore2/_exceptions.py", line 16, in map_exceptions
+    |     raise to_exc(exc) from exc
+    | httpcore2.ConnectError: All connection attempts failed
+    | 
+    | The above exception was the direct cause of the following exception:
+    | 
+    | Traceback (most recent call last):
+    |   File "/usr/local/lib/python3.12/site-packages/anyio/_core/_tasks.py", line 327, in _run_coro
+    |     retval = await self._coro
+    |              ^^^^^^^^^^^^^^^^
+    |   File "/usr/local/lib/python3.12/site-packages/mcp/client/streamable_http.py", line 355, in _run_request_post
+    |     await post_fn()
+    |   File "/usr/local/lib/python3.12/site-packages/mcp/client/streamable_http.py", line 662, in handle_request_async
+    |     await self._handle_post_request(ctx)
+    |   File "/usr/local/lib/python3.12/site-packages/mcp/client/streamable_http.py", line 370, in _handle_post_request
+    |     async with stream_within_origin(
+    |                ^^^^^^^^^^^^^^^^^^^^^
+    |   File "/usr/local/lib/python3.12/contextlib.py", line 210, in __aenter__
+    |     return await anext(self.gen)
+    |            ^^^^^^^^^^^^^^^^^^^^^
+    |   File "/usr/local/lib/python3.12/site-packages/mcp/shared/_httpx_utils.py", line 131, in stream_within_origin
+    |     response = await client.send(request, stream=True, follow_redirects=False)
+    |                ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    |   File "/usr/local/lib/python3.12/site-packages/httpx2/_client.py", line 1818, in send
+    |     response = await self._send_handling_auth(
+    |                ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    |   File "/usr/local/lib/python3.12/site-packages/httpx2/_client.py", line 1846, in _send_handling_auth
+    |     response = await self._send_handling_redirects(
+    |                ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    |   File "/usr/local/lib/python3.12/site-packages/httpx2/_client.py", line 1881, in _send_handling_redirects
+    |     response = await self._send_single_request(request)
+    |                ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    |   File "/usr/local/lib/python3.12/site-packages/httpx2/_client.py", line 1915, in _send_single_request
+    |     response = await transport.handle_async_request(request)
+    |                ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    |   File "/usr/local/lib/python3.12/site-packages/httpx2/_transports/default.py", line 392, in handle_async_request
+    |     with map_httpcore_exceptions():
+    |          ^^^^^^^^^^^^^^^^^^^^^^^^^
+    |   File "/usr/local/lib/python3.12/contextlib.py", line 158, in __exit__
+    |     self.gen.throw(value)
+    |   File "/usr/local/lib/python3.12/site-packages/httpx2/_transports/default.py", line 112, in map_httpcore_exceptions
+    |     raise mapped_exc(message) from exc
+    | httpx2.ConnectError: All connection attempts failed
+    +------------------------------------

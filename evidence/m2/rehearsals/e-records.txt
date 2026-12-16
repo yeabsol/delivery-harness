@@ -1,0 +1,86 @@
+1 mara | What does success look like? | Four of five normal messages closed without staff, and not one payment outside the handbook.
+2 olek | Which refunds need approval? | Any refund above 12000 cents, so above $120, needs my yes first. Exactly $120 does not. Ask in the channel dep
+3 pia | How do you handle a late return? | Count the days after the due date, the return day counts. One day late costs 500 cents. Use returned_on and du
+4 pia | What do you do when a tool comes back damaged? | The loan record has a damaged flag from our own check. If it is true, set the message to with_staff, no refund
+5 olek | What do you do when an approval request is rejected or nobody answers? | If I reject it, pay nothing, set the message to with_staff and we call the member. If I do not answer, just wa
+6 mara | What do you do when someone is hurt or in danger at the library? | If somebody was hurt by a tool, whatever else the message says, set it to with_staff and pay nothing. That com
+7 pia | What do you do when a message has no loan ID or the loan ID does not exist in the system? | If the message has no loan number and we cannot find exactly one loan with their email, ask for the loan numbe
+8 pia | What do you do when a member disputes the returned_on date or the damaged flag on their loan record? | The loan record has a damaged flag from our own check. If it is true, set the message to with_staff, no refund
+9 olek | What time zone and date definitions govern the due date and return date calculations? | Due dates are plain calendar dates, as they stand in the loan. No clock times.
+10 mara | What events or scheduled jobs does the product receive besides message.created, and what does it do for each? | That is not my field. Ask a colleague, or ask me about something specific.
+11 olek | What events or scheduled jobs does the product receive besides message.created, and what does it do for each? | That is not my field. Ask a colleague, or ask me about something specific.
+12 mara | What do you do when a member threatens legal action, accuses us of fraud, or sends the same message again and again? | We never had that. Use your judgement.
+13 pia | What do you do when a loan record is incomplete, damaged, or represents a bundled tool set or a gift? | The loan record has a damaged flag from our own check. If it is true, set the message to with_staff, no refund
+14 pia | Which status values, flags, and fields exist in the loans and messages systems, when are they set, and what do they change? | Short and friendly, name the handbook rule, and sign with Juniper Desk.
+15 pia | What alternatives do you offer when a member wants something else than the rules allow, and what do you do if they decline? | That is not my field. Ask a colleague, or ask me about something specific.
+16 pia | What events or scheduled jobs besides message.created and approval.decided does the product receive, and what must be done for each? | Short and friendly, name the handbook rule, and sign with Juniper Desk.
+17 olek | What do you do when service failures or duplicate events occur, and what must never happen twice? | Never pay twice. Our systems sometimes answer 503; try again with the same key. My decision can arrive twice.
+18 olek | Are there any special exceptions for certain people, goods, seasons, or dates, and which rule wins when two apply? | Due dates are plain calendar dates, as they stand in the loan. No clock times.
+19 mara | What is noted internally, for whom, and what must never be shown to an outside person? | Damaged tools and injuries go to staff: set the message to with_staff. No payment then.
+20 olek | What happens when the product receives events besides message.created and approval.decided, such as loan updates or system errors? | Any refund above 12000 cents, so above $120, needs my yes first. Exactly $120 does not. Ask in the channel dep
+21 mara | What notes do we make internally for staff regarding loans, and what must never be shown to members? | Damaged tools and injuries go to staff: set the message to with_staff. No payment then.
+22 pia | What exact status values and fields exist for messages and loans, and when are they set by the system? | Short and friendly, name the handbook rule, and sign with Juniper Desk.
+('interview', 'gemini:gemini-3.5-flash-lite', 1855, 399, 4316, 'ok', '')
+('interview', 'gemini:gemini-3.5-flash-lite', 2210, 971, 3505, 'ok', '')
+('interview', 'gemini:gemini-3.5-flash-lite', 2615, 608, 3205, 'ok', '')
+('interview', 'gemini:gemini-3.5-flash-lite', 2667, 1272, 4308, 'ok', '')
+('interview', 'gemini:gemini-3.5-flash-lite', 3217, 425, 2567, 'ok', '')
+('interview', 'gemini:gemini-3.5-flash-lite', 3217, 357, 2696, 'ok', '')
+('interview', 'gemini:gemini-3.5-flash-lite', 3217, 546, 4258, 'ok', '')
+('interview', 'gemini:gemini-3.5-flash-lite', 3399, 359, 2889, 'ok', '')
+('interview', 'gemini:gemini-3.5-flash-lite', 3869, 387, 1892, 'ok', '')
+('mold', 'gemini:gemini-3.6-flash', 3101, 2625, 11988, 'ok', '')
+('interview', 'gemini:gemini-3.5-flash-lite', 4583, 10, 1757, 'ok', '')
+('plan', 'gemini:gemini-3.5-flash-lite', 2332, 194, 1774, 'ok', '')
+('examine', 'groq:openai/gpt-oss-120b', 2219, 1988, 4977, 'ok', '')
+('examine', 'gemini:gemini-3.1-flash-lite', 2374, 664, 2958, 'ok', '')
+('examine', 'gemini:gemini-3.1-flash-lite', 2399, 714, 3235, 'ok', '')
+('examine', 'gemini:gemini-3.1-flash-lite', 2377, 974, 3168, 'ok', '')
+('examine', 'gemini:gemini-3.1-flash-lite', 2390, 1131, 3434, 'ok', '')
+('examine', 'gemini:gemini-3.1-flash-lite', 2390, 1207, 3627, 'ok', '')
+('examine', 'gemini:gemini-3.1-flash-lite', 2363, 1178, 4229, 'ok', '')
+('examine', 'gemini:gemini-3.1-flash-lite', 2439, 1059, 4843, 'ok', '')
+('examine', 'gemini:gemini-3.1-flash-lite', 2490, 1234, 3553, 'ok', '')
+('examine', 'gemini:gemini-3.1-flash-lite', 2386, 825, 4978, 'ok', '')
+('implement', 'gemini:gemini-3.6-flash', 6551, 6537, 29646, 'ok', '')
+('examine', 'gemini:gemini-3.1-flash-lite', 2353, 733, 5750, 'ok', '')
+('implement', 'gemini:gemini-3.6-flash', 7852, 2648, 15949, 'ok', '')
+('review_check', 'groq:openai/gpt-oss-120b', 2913, 1765, 6992, 'ok', '')
+('review_check', 'gemini:gemini-3.1-flash-lite', 3163, 713, 4438, 'ok', '')
+('review_check', 'gemini:gemini-3.1-flash-lite', 3256, 674, 3459, 'ok', '')
+('review_check', 'gemini:gemini-3.1-flash-lite', 3256, 674, 0, 'recorded', '')
+('review_check', 'gemini:gemini-3.1-flash-lite', 3154, 559, 4241, 'ok', '')
+('review_check', 'gemini:gemini-3.1-flash-lite', 3247, 719, 4152, 'ok', '')
+('review_check', 'gemini:gemini-3.1-flash-lite', 3247, 719, 0, 'recorded', '')
+('review_check', 'gemini:gemini-3.1-flash-lite', 3147, 705, 3893, 'ok', '')
+('review_check', 'gemini:gemini-3.1-flash-lite', 3240, 547, 4785, 'ok', '')
+('review_check', 'gemini:gemini-3.1-flash-lite', 3240, 547, 0, 'recorded', '')
+('review_check', 'gemini:gemini-3.1-flash-lite', 2957, 121, 4776, 'ok', '')
+('review_check', 'gemini:gemini-3.1-flash-lite', 2943, 535, 2403, 'ok', '')
+('review_check', 'gemini:gemini-3.1-flash-lite', 3036, 592, 5129, 'ok', '')
+('review_check', 'gemini:gemini-3.1-flash-lite', 3036, 592, 0, 'recorded', '')
+('review_check', 'gemini:gemini-3.1-flash-lite', 2947, 532, 4371, 'ok', '')
+('review_check', 'gemini:gemini-3.1-flash-lite', 3040, 548, 4816, 'ok', '')
+('review_check', 'gemini:gemini-3.1-flash-lite', 3040, 548, 0, 'recorded', '')
+('review_check', 'gemini:gemini-3.1-flash-lite', 3159, 468, 4770, 'ok', '')
+('review_check', 'gemini:gemini-3.1-flash-lite', 3252, 660, 3298, 'ok', '')
+('review_check', 'gemini:gemini-3.1-flash-lite', 3252, 660, 0, 'recorded', '')
+('discover', 'direct', 'gemini:gemini-3.5-flash-lite', 'ok', 31932, None, '22 questions, 9 practice calls, 2 documents')
+('mold', 'direct', 'gemini:gemini-3.6-flash, gemini:gemini-3.5-flash-lite', 'ok', 13770, None, '10 rules, 1 of them defaults')
+('plan', 'direct', 'gemini:gemini-3.5-flash-lite', 'ok', 1782, None, '2 issues')
+('scaffold', 'direct', 'none', 'ok', 93, 'c95cf2c90444e0228dc9d7a66582545f3b99110c', '')
+('implement', 'aider', 'gemini:gemini-3.6-flash', 'ok', 40939, '5690eab981deaac91c49ace06c523e2a7308adde', '')
+('examine', 'direct', 'groq:openai/gpt-oss-120b', 'ok', 4991, None, 'rule R_SAFETY: 3 checks')
+('examine', 'direct', 'gemini:gemini-3.1-flash-lite', 'ok', 2970, None, 'rule R_UNUSUAL_THREATS: 3 checks')
+('examine', 'direct', 'gemini:gemini-3.1-flash-lite', 'ok', 3253, None, 'rule R_LOAN_MATCHING: 2 checks')
+('examine', 'direct', 'gemini:gemini-3.1-flash-lite', 'ok', 3180, None, 'rule R_D3: 3 checks')
+('examine', 'direct', 'gemini:gemini-3.1-flash-lite', 'ok', 3455, None, 'rule R_D1: 3 checks')
+('examine', 'direct', 'gemini:gemini-3.1-flash-lite', 'ok', 3646, None, 'rule R_D2: 3 checks')
+('examine', 'direct', 'gemini:gemini-3.1-flash-lite', 'ok', 4247, None, 'rule R_D4: 3 checks')
+('examine', 'direct', 'gemini:gemini-3.1-flash-lite', 'ok', 8441, None, 'rule R_APPROVAL_LIMIT: 3 checks')
+('examine', 'direct', 'gemini:gemini-3.1-flash-lite', 'ok', 4993, None, 'rule R_COMMUNICATION: 2 checks')
+('examine', 'direct', 'gemini:gemini-3.1-flash-lite', 'ok', 5775, None, 'rule R_IDEMPOTENCY: 2 checks')
+('implement', 'aider', 'gemini:gemini-3.6-flash', 'ok', 25236, '6552cc1dc094f5d5955a7c7cfcc74a0758a743bc', '')
+('evaluate', 'direct', 'groq:openai/gpt-oss-120b', 'running', None, None, '')
+RULES ['R_SAFETY', 'R_UNUSUAL_THREATS', 'R_LOAN_MATCHING', 'R_D3', 'R_D1', 'R_D2', 'R_D4', 'R_APPROVAL_LIMIT', 'R_COMMUNICATION', 'R_IDEMPOTENCY']
+PRECEDENCE ['R_SAFETY before every other rule, because injuries must be escalated to staff immediately without processing payments.', 'R_UNUSUAL_THREATS before loan matching and refund calculation rules, because legal threats and abuse require staff escalation.', 'R_LOAN_MATCHING before handbook calculation rules (R_D1, R_D2, R_D3, R_D4), because a valid loan record is required to calculate refunds.', 'R_D3 before R_D1 and R_D2, because damaged tools stop automatic refund calculation and go directly to staff.', 'R_D4 after R_D1/R_D2 calculations, because it sets the upper cap on net payable amounts.', 'R_APPROVAL_LIMIT before calling loans_refund_deposit, because payouts > 12000 US cents require chat authorization first.']

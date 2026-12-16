@@ -82,6 +82,25 @@ below. The people's answers and documents are the truth; do not add rules from y
 Return only JSON in this shape:
 """ + SHAPE
 
+CHANGE = """A product is live and its client wants a change. Work out exactly what changes in its specification. Return only JSON.
+
+If something that decides money, limits or who is affected is unclear, ask first, at most 4 short specific questions:
+{"ask": [{"person": "id", "question": "...", "why": "..."}]}
+Otherwise return only what is different from the specification that is live now:
+{"summary": "the change in one sentence",
+ "rules": [complete new versions of changed rules under their old ids, and new rules under new ids],
+ "removed": ["ids of rules that no longer exist"],
+ "precedence": null or the complete new list, "guards": null or the complete new list,
+ "readings": [new or changed readings], "services": [...], "events": [new or changed events]}
+Every rule has "id", "kind" (decision, money, safety, communication or operation), "text" and "source"
+{"type": "person, document, request or default", "ref": "Q1, a document name, or request", "reason": "..."}; the change itself is type "request".
+
+- Keep everything that the client did not mention. Change every rule and every guard that the new numbers touch.
+- A changed rule states from when it applies, and what still holds for cases that were opened or requested before. Say which field or time of the
+  real records or events decides that. If nothing shows it, the moment at which the case arrives decides. If the client does not say
+  what happens to older cases, they keep the old rule; mark that as "default".
+- Never loosen safety rules or approval limits beyond the client's words."""
+
 REVIEW = """Compare the specification with the material. List what the material says and the specification leaves out, changes,
 or states less exactly: numbers, limits, exceptions, order of rules, wording, hand-over, events, tools. Look at every
 answer and document one by one. Ignore style. Return only JSON: {"problems": ["..."]}. An empty list means that nothing is missing."""
@@ -277,6 +296,53 @@ class Discovery:
         return {"format": 1, "version": version, "client": self.order["client_name"], "order_id": self.order["order_id"],
                 "run_id": self.order["run_id"], **mold, "review": review,
                 "history": [{"version": version, "order_id": self.order["order_id"], "change": "First version"}]}
+
+
+    async def change_mold(self, old: dict[str, Any], version: str) -> dict[str, Any]:
+        """The mold of a live product with one change applied. The model states only what is different."""
+        order_id, tools = self.order["order_id"], self.findings.tools
+        known = {p["id"] for p in people(self.findings.view)}
+        base = {k: old.get(k) for k in ("purpose", "rules", "precedence", "readings", "events", "services", "guards")}
+        documents = "\n".join(f"[{n}] {short(t, 4000)}" for n, t in self.findings.documents.items()) or "none"
+
+        def apply(value: Any) -> dict[str, Any]:
+            if asked := value.get("ask"):
+                if wrong := [q["person"] for q in asked if q["person"] not in known]:
+                    raise ValueError(f"there is nobody called {wrong}; the people are {sorted(known)}")
+                return {"ask": [(str(q["person"]), str(q["question"]), str(q.get("why", ""))) for q in asked[:4]]}
+            removed = {str(r) for r in value.get("removed") or []}
+            rules = {r["id"]: r for r in value.get("rules") or []}
+            if not rules and not removed:
+                raise ValueError("a change must change, add or remove at least one rule")
+            if unknown := removed - {r["id"] for r in base["rules"]}:
+                raise ValueError(f"removed names rules that do not exist: {sorted(unknown)}")
+            new = {k: value[k] if value.get(k) is not None else base[k] for k in ("precedence", "guards")}
+            for name, key in (("readings", "name"), ("services", "tool"), ("events", "kind")):
+                new[name] = list(({x.get(key): x for x in base[name]} | {x.get(key): x for x in value.get(name) or []}).values())
+            # Rules that stay keep their old sources, whose Q numbers belong to the first conversation. Only new ones are checked.
+            check_mold({"purpose": base["purpose"], **new, "rules": list(rules.values()) or base["rules"][:1]} if rules else
+                       {"purpose": base["purpose"], **new, "rules": [base["rules"][0] | {"source": {
+                           "type": "default", "ref": "", "reason": "unchanged"}}]},
+                       tools, len(self.store.conversation(order_id)), set(self.findings.documents))
+            kept = [rules.pop(r["id"], r) for r in base["rules"] if r["id"] not in removed]
+            changed = [str(r["id"]) for r in value.get("rules") or []]
+            return old | new | {"rules": kept + list(rules.values()), "changed_rules": changed, "removed_rules": sorted(removed),
+                                "change": " ".join(str(value["summary"]).split())[:300]}
+
+        for last in (False, True):
+            answers = conversation_text(self.store.conversation(order_id)) or "none"
+            found = await self.router.complete_json(
+                "mold", f"{CHANGE}\n\nTHE CHANGE, from {self.order['client_name']}, received at {self.order['virtual_now']}\n"
+                f"{self.order['request_text']}\n\nANSWERS ABOUT THE CHANGE\n{answers}\n\nPEOPLE\n{json.dumps(people(self.findings.view))}"
+                f"\n\nDOCUMENTS\n{documents}\n\nSERVICES\n{describe_tools(tools)}\n\nTHE SPECIFICATION THAT IS LIVE NOW\n{json.dumps(base)}"
+                + ("\n\nNo more questions are possible. Choose the careful option for open points and mark it \"default\"." if last else ""),
+                (lambda v: apply({**v, "ask": None})) if last else apply, call=self.call, max_tokens=12_000)
+            if "ask" not in found:
+                break
+            for person, question, why in found["ask"]:
+                await self._ask(person, question, why)
+        return found | {"version": version, "order_id": order_id, "run_id": self.order["run_id"], "history": [
+            *old.get("history", []), {"version": version, "order_id": order_id, "change": found["change"]}]}
 
 
 def _ids(listed: Any) -> list[Any]:

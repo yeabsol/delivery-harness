@@ -157,6 +157,7 @@ class AppHost:
         self.world_options = world_options or {}
         self._apps: dict[tuple[str, str], AppProcess] = {}
         self._starting: dict[tuple[str, str], asyncio.Lock] = {}
+        self._busy: dict[tuple[str, str], int] = {}
 
     def folder(self, product_id: str, version: str) -> Path:
         return self.releases / product_id / version
@@ -189,12 +190,25 @@ class AppHost:
 
     async def dispatch(self, delivery: Delivery) -> DeliverOutput:
         request = delivery.request
-        app = await self.ensure(delivery.release)
-        note_decision(self.store, request.product_id, request.kind, request.payload)
-        answer = await app.send({"request_id": request.request_id, "kind": request.kind, "virtual_now": request.virtual_now,
-                                 "payload": request.payload, "duplicate_event": delivery.duplicate_event})
+        key = (delivery.release["product_id"], delivery.release["version"])
+        self._busy[key] = self._busy.get(key, 0) + 1  # before anything waits, so `drain` cannot miss it
+        try:
+            app = await self.ensure(delivery.release)
+            note_decision(self.store, request.product_id, request.kind, request.payload)
+            answer = await app.send({"request_id": request.request_id, "kind": request.kind, "virtual_now": request.virtual_now,
+                                     "payload": request.payload, "duplicate_event": delivery.duplicate_event})
+        finally:
+            self._busy[key] -= 1
         return DeliverOutput(request_id=request.request_id, status=answer["status"],
                              served_by_version=app.instance.version, summary=answer["summary"])
+
+    async def drain(self, product_id: str, version: str, within_s: float = EVENT_TIMEOUT_S) -> None:
+        """Stop a version that is no longer live, after it has finished the requests that it already has."""
+        until = time.monotonic() + within_s
+        while self._busy.get((product_id, version)) and time.monotonic() < until:
+            await asyncio.sleep(0.1)
+        await self.stop(product_id, version)
+        log.info("version %s of %s has finished and is stopped", version, product_id)
 
     async def stop(self, product_id: str, version: str) -> None:
         if app := self._apps.pop((product_id, version), None):

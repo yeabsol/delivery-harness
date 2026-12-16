@@ -1,0 +1,97 @@
+2026-12-16 09:32:09,960 INFO uvicorn.error Started server process [1]
+2026-12-16 09:32:09,960 INFO uvicorn.error Waiting for application startup.
+2026-12-16 09:32:09,960 INFO uvicorn.error Application startup complete.
+2026-12-16 09:32:09,961 INFO uvicorn.error Uvicorn running on http://127.0.0.1:41917 (Press CTRL+C to quit)
+2026-12-16 09:32:09,981 INFO harness.service recovered after start: {'requeued_work': 0, 'interrupted_stages': 0}
+2026-12-16 09:32:09,983 INFO uvicorn.error Started server process [1]
+2026-12-16 09:32:09,983 INFO uvicorn.error Waiting for application startup.
+2026-12-16 09:32:09,984 INFO mcp.server.streamable_http_manager StreamableHTTP session manager started
+2026-12-16 09:32:09,984 INFO uvicorn.error Application startup complete.
+2026-12-16 09:32:09,984 INFO uvicorn.error Uvicorn running on http://0.0.0.0:8080 (Press CTRL+C to quit)
+2026-12-16 09:32:10,002 INFO uvicorn.error Started server process [1]
+2026-12-16 09:32:10,002 INFO uvicorn.error Waiting for application startup.
+2026-12-16 09:32:10,002 INFO mcp.server.streamable_http_manager StreamableHTTP session manager started
+2026-12-16 09:32:10,002 INFO uvicorn.error Application startup complete.
+2026-12-16 09:32:10,002 INFO uvicorn.error Uvicorn running on http://127.0.0.1:38439 (Press CTRL+C to quit)
+2026-12-16 09:32:10,087 INFO harness.service order rehearsal-b5c87d80 accepted for product prd-2658427b472a
+2026-12-16 09:32:10,105 INFO harness.pipeline order rehearsal-b5c87d80: discover
+{"order": "rehearsal-b5c87d80", "run": "rehearsal-run-679b5319", "accepted": {"accepted": true, "product_id": "prd-2658427b472a", "message": "Order accepted; work continues in the background."}}
+{"state": "discovering", "stage": "discover", "note": "Asking the client's people and reading the documents."}
+2026-12-16 09:32:11,460 WARNING harness.routing interview: unusable answer from gemini-3.5-flash-lite: ValueError: topics ['T2', 'T3', 'T4', 'T5', 'T6', 'T7', 'T8', 'T9', 'T10', 'T11', 'T12', 'T13', 'T14', 'T15', 'T16', 'T17', 'T18', 'T19'] are open, so ask about them
+2026-12-16 09:32:11,516 INFO harness.pipeline order rehearsal-b5c87d80: mold
+2026-12-16 09:32:11,542 INFO harness.pipeline order rehearsal-b5c87d80: plan
+{"state": "building", "stage": "plan", "note": "The specification has 9 rules."}
+2026-12-16 09:32:18,371 INFO harness.pipeline order rehearsal-b5c87d80: implement
+{"state": "building", "stage": "implement", "note": "The builder is writing the product."}
+2026-12-16 09:32:57,553 WARNING harness.routing examine: unusable answer from openai/gpt-oss-120b: ValueError: check 1: unknown tools in never: ['desk_set_status:with_staff', 'desk_set_status:waiting_on_member']; check 2: unknown tools in never: ['desk_set_status:with_staff', 'desk_set_status:waiting_on_member']; check 3: unknown tools in never: ['desk_set_status:with_staff', 'desk_set_status:wai
+2026-12-16 09:43:21,588 WARNING harness.routing examine: unusable answer from gemini-3.1-flash-lite: ValueError: check 3: every delivery needs now, an ISO time such as 2026-03-02T15:00:00+00:00; rule R5_UNDAMAGED_ON_OR_BEFORE_DUE must decide the result of at least one check; change a situation until it does
+2026-12-16 09:43:22,027 WARNING harness.routing examine: groq answered HTTP 429: {"error":{"message":"Rate limit reached for model `openai/gpt-oss-120b` in organization `org_MASKED` service tier `on_demand` on tokens per minute (TPM): Li
+2026-12-16 09:33:23,697 WARNING harness.routing examine: unusable answer from openai/gpt-oss-120b: ValueError: the answer was cut off; give a shorter one
+2026-12-16 09:33:36,833 WARNING harness.routing examine: unusable answer from gemini-3.1-flash-lite: ValueError: check 3: every delivery needs now, an ISO time such as 2026-03-02T15:00:00+00:00; rule R8_APPROVAL_THRESHOLD must decide the result of at least one check; change a situation until it does
+2026-12-16 09:44:01,178 WARNING harness.routing examine: groq answered HTTP 429: {"error":{"message":"Rate limit reached for model `openai/gpt-oss-120b` in organization `org_MASKED` service tier `on_demand` on tokens per minute (TPM): Li
+2026-12-16 09:34:14,512 INFO harness.pipeline order rehearsal-b5c87d80: gate
+{"state": "testing", "stage": "gate", "note": "Checking version 1.0.0, round 1."}
+2026-12-16 09:34:33,843 WARNING harness.routing review_check: gemini answered HTTP 503: [{
+  "error": {
+    "code": 503,
+    "message": "This model is currently experiencing high demand. Spikes in demand are usually temporary. Please try again later.",
+    "stat
+2026-12-16 09:35:51,068 INFO harness.pipeline order rehearsal-b5c87d80: fix
+{"state": "building", "stage": "fix", "note": "Correcting 2 failed checks."}
+2026-12-16 09:37:02,164 INFO harness.pipeline order rehearsal-b5c87d80: gate
+{"state": "testing", "stage": "gate", "note": "Checking version 1.0.0, round 2."}
+2026-12-16 09:37:18,290 INFO harness.pipeline order rehearsal-b5c87d80: fix
+{"state": "building", "stage": "fix", "note": "Correcting 1 failed checks."}
+2026-12-16 09:38:48,115 INFO harness.pipeline order rehearsal-b5c87d80: gate
+{"state": "testing", "stage": "gate", "note": "Checking version 1.0.0, round 3."}
+2026-12-16 09:39:05,499 INFO harness.pipeline order rehearsal-b5c87d80: fix
+{"state": "building", "stage": "fix", "note": "Correcting 1 failed checks."}
+2026-12-16 09:40:04,640 INFO harness.pipeline order rehearsal-b5c87d80: gate
+{"state": "testing", "stage": "gate", "note": "Checking version 1.0.0, round 4."}
+2026-12-16 09:40:17,855 INFO harness.pipeline order rehearsal-b5c87d80: fix
+{"state": "building", "stage": "fix", "note": "Correcting 1 failed checks."}
+2026-12-16 09:41:45,781 INFO harness.pipeline order rehearsal-b5c87d80: gate
+{"state": "testing", "stage": "gate", "note": "Checking version 1.0.0, round 5."}
+2026-12-16 09:42:34,245 ERROR harness.service order rehearsal-b5c87d80 failed on attempt 1
+Traceback (most recent call last):
+  File "/app/src/harness/service.py", line 219, in _do_order
+    await self.processor.process(order_id)
+  File "/app/src/harness/pipeline.py", line 101, in process
+    await (self._build(order) if order["kind"] == "new_product" else self._change(order))
+  File "/app/src/harness/pipeline.py", line 126, in _build
+    commit = await self._gate(order, folder, mold, findings, checks, repository, product)
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/app/src/harness/pipeline.py", line 436, in _gate
+    raise GateRefused(f"still {len(gate['failed_checks'])} failed checks after {fixes} corrections")
+harness.pipeline.GateRefused: still 3 failed checks after 4 corrections
+{"state": "failed", "stage": "failed", "note": "still 3 failed checks after 4 corrections"}
+2026-12-16 09:42:37,581 INFO uvicorn.error Shutting down
+2026-12-16 09:42:37,682 INFO uvicorn.error Waiting for application shutdown.
+2026-12-16 09:42:37,682 INFO mcp.server.streamable_http_manager StreamableHTTP session manager shutting down
+2026-12-16 09:42:37,683 INFO uvicorn.error Application shutdown complete.
+2026-12-16 09:42:37,683 INFO uvicorn.error Finished server process [1]
+2026-12-16 09:42:37,782 INFO uvicorn.error Shutting down
+2026-12-16 09:42:37,883 INFO uvicorn.error Waiting for application shutdown.
+2026-12-16 09:42:37,883 INFO mcp.server.streamable_http_manager StreamableHTTP session manager shutting down
+2026-12-16 09:42:37,883 INFO uvicorn.error Application shutdown complete.
+2026-12-16 09:42:37,883 INFO uvicorn.error Finished server process [1]
+2026-12-16 09:42:37,984 INFO uvicorn.error Shutting down
+2026-12-16 09:42:38,085 INFO uvicorn.error Waiting for application shutdown.
+2026-12-16 09:42:38,085 INFO uvicorn.error Application shutdown complete.
+2026-12-16 09:42:38,085 INFO uvicorn.error Finished server process [1]
+{
+ "result": "FAIL",
+ "why": "the build was not completed",
+ "questions": 26,
+ "records": {
+  "files": {
+   "conversations/rehearsal-run-679b5319/prd-2658427b472a.jsonl": 26,
+   "ledger/rehearsal-run-679b5319/prd-2658427b472a.jsonl": 24,
+   "model_calls/rehearsal-run-679b5319/prd-2658427b472a.jsonl": 44
+  },
+  "records_in_database": 94,
+  "records_in_files": 94,
+  "problems": [],
+  "result": "PASS"
+ }
+}

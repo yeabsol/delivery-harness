@@ -95,7 +95,7 @@ class AiderBuilder:
         command = [
             self.program, "--model", "openai/routed", "--edit-format", "whole", "--yes-always", "--no-git", "--no-stream",
             "--no-auto-lint", "--no-check-update", "--no-show-model-warnings", "--no-show-release-notes", "--analytics-disable",
-            "--no-detect-urls", "--no-suggest-shell-commands", "--no-pretty", "--map-tokens", "0", "--timeout", "600",
+            "--no-detect-urls", "--no-suggest-shell-commands", "--no-pretty", "--map-tokens", "0", "--timeout", "900",
             "--max-chat-history-tokens", "200000",  # otherwise it asks a model to summarise a chat that ends here
             "--input-history-file", home / "input", "--chat-history-file", home / "chat.md", "--message-file", home / "task.md",
             "--read", "app/kit.py", "--read", "mold/mold.json", "--read", "mold/services.md", LOGIC]

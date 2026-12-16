@@ -37,19 +37,23 @@ class Limits:
     tpd: int | None = None
     reserves_output: bool = False  # the provider counts the allowed answer length before it answers
     longest: int | None = None  # longest answer that the provider lets a request allow
+    effort: str | None = None  # how much hidden thinking to ask for, where the provider's default is too much
 
 
 # Read from the providers' own pages and headers on 14 and 15 December 2026, see planning/PLAN.md section 4.
-GEMINI_FLASH = Limits(5, 250_000, 20)
+GEMINI_FLASH = Limits(5, 250_000, 20, effort="low")  # by default it thought for minutes and cut its answer off (16 Dec)
 GEMINI_LITE = Limits(15, 250_000, 500)
 GROQ = Limits(10, 8_000, 100, 200_000, reserves_output=True)
 OPENROUTER_FREE = Limits(20, None, 50)
 LIMITS = {
     "gemini:gemini-3.6-flash": GEMINI_FLASH, "gemini:gemini-3.8-flash": GEMINI_FLASH,
+    "openrouter:nvidia/nemotron-3-ultra-550b-a55b:free": OPENROUTER_FREE,
     "gemini:gemini-3.5-flash-lite": GEMINI_LITE, "gemini:gemini-3.1-flash-lite": GEMINI_LITE,
     "groq:openai/gpt-oss-120b": GROQ, "groq:qwen/qwen3.8-27b": Limits(10, 8_000, 100, 200_000, reserves_output=True, longest=1_000),
 }
-STRONG = ("gemini:gemini-3.6-flash", "gemini:gemini-3.8-flash", "gemini:gemini-3.5-flash-lite")
+# Nemotron is the agreed backup (D28). Gemini 3.8 Flash comes later because it was overloaded on three days.
+STRONG = ("gemini:gemini-3.6-flash", "openrouter:nvidia/nemotron-3-ultra-550b-a55b:free", "gemini:gemini-3.8-flash",
+          "gemini:gemini-3.5-flash-lite")
 LIGHT = ("gemini:gemini-3.5-flash-lite", "gemini:gemini-3.1-flash-lite")
 # Stage: models in order of preference, and why this order.
 ROUTES: dict[str, tuple[tuple[str, ...], str]] = {
@@ -155,8 +159,9 @@ class Router:
     # --- calling ---------------------------------------------------------------------------------
     async def complete(self, stage: str, prompt: str | list[dict[str, Any]], *, system: str | None = None,
                        call: For = For(), max_tokens: int = 4000, patience_s: float = 900, timeout_s: float = 180,
-                       avoid: Sequence[str] = ()) -> ModelAnswer:
-        """Ask the first model that can answer, and move on when one fails, until the time is used up."""
+                       avoid: Sequence[str] = (), whole: bool = False) -> ModelAnswer:
+        """Ask the first model that can answer, and move on when one fails, until the time is used up.
+        With `whole`, an answer that was cut off counts as a failure."""
         names = [n for n in self.candidates(stage) if n not in avoid] or self.candidates(stage)
         size = len(system or "") + (len(prompt) if isinstance(prompt, str) else sum(len(str(t["content"])) for t in prompt))
         until, last = self.clock() + patience_s, "no model is configured for this stage"
@@ -188,9 +193,12 @@ class Router:
             try:
                 provider, model = resolve(self.settings, name)
                 answer = await ask(provider, model, prompt, system=system, max_tokens=max_tokens, temperature=0,
+                                   effort=LIMITS.get(name, Limits()).effort,
                                    timeout_s=max(1.0, min(timeout_s, until - started)), transport=self.transport)
                 if not answer.text.strip():
                     raise ModelError(f"{name}: empty answer ({answer.finish})")
+                if whole and answer.finish == "length":
+                    raise ModelError(f"{name}: the answer was cut off after {answer.output_tokens} tokens")
             except ModelError as error:
                 last = str(error)
                 self._close(name, error)
@@ -237,6 +245,8 @@ class Router:
         health.failures += 1
         if error.status in (400, 401, 403, 404):  # this will not get better by itself
             pause = 3600.0
+        elif "Timeout" in str(error):  # trying it again at once would cost the same minutes again
+            pause = 900.0
         else:
             stated = re.search(r"[0-9.]+", error.quota.get("retry-after", ""))
             pause = float(stated.group()) if stated else min(15.0 * 2 ** (health.failures - 1), 300)

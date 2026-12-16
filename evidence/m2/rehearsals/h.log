@@ -1,0 +1,91 @@
+2026-12-16 09:28:55,429 INFO uvicorn.error Started server process [1]
+2026-12-16 09:28:55,429 INFO uvicorn.error Waiting for application startup.
+2026-12-16 09:28:55,430 INFO uvicorn.error Application startup complete.
+2026-12-16 09:28:55,431 INFO uvicorn.error Uvicorn running on http://127.0.0.1:42313 (Press CTRL+C to quit)
+2026-12-16 09:28:55,451 INFO harness.service recovered after start: {'requeued_work': 0, 'interrupted_stages': 0}
+2026-12-16 09:28:55,453 INFO uvicorn.error Started server process [1]
+2026-12-16 09:28:55,453 INFO uvicorn.error Waiting for application startup.
+2026-12-16 09:28:55,453 INFO mcp.server.streamable_http_manager StreamableHTTP session manager started
+2026-12-16 09:28:55,453 INFO uvicorn.error Application startup complete.
+2026-12-16 09:28:55,454 INFO uvicorn.error Uvicorn running on http://0.0.0.0:8080 (Press CTRL+C to quit)
+2026-12-16 09:28:55,511 INFO uvicorn.error Started server process [1]
+2026-12-16 09:28:55,511 INFO uvicorn.error Waiting for application startup.
+2026-12-16 09:28:55,511 INFO mcp.server.streamable_http_manager StreamableHTTP session manager started
+2026-12-16 09:28:55,512 INFO uvicorn.error Application startup complete.
+2026-12-16 09:28:55,512 INFO uvicorn.error Uvicorn running on http://127.0.0.1:34319 (Press CTRL+C to quit)
+2026-12-16 09:28:55,639 INFO harness.service order rehearsal-c0460108 accepted for product prd-2cfe1f1cf808
+2026-12-16 09:28:55,659 INFO harness.pipeline order rehearsal-c0460108: discover
+{"order": "rehearsal-c0460108", "run": "rehearsal-run-c7db849a", "accepted": {"accepted": true, "product_id": "prd-2cfe1f1cf808", "message": "Order accepted; work continues in the background."}}
+{"state": "discovering", "stage": "discover", "note": "Asking the client's people and reading the documents."}
+2026-12-16 09:28:57,378 WARNING harness.routing interview: unusable answer from gemini-3.5-flash-lite: ValueError: topics ['T2', 'T3', 'T4', 'T5', 'T6', 'T7', 'T8', 'T9', 'T10', 'T11', 'T12', 'T13', 'T14', 'T15', 'T16', 'T17', 'T18', 'T19'] are open, so ask about them
+2026-12-16 09:28:57,440 INFO harness.pipeline order rehearsal-c0460108: mold
+2026-12-16 09:28:57,468 INFO harness.pipeline order rehearsal-c0460108: plan
+2026-12-16 09:28:59,632 INFO harness.pipeline order rehearsal-c0460108: implement
+{"state": "building", "stage": "implement", "note": "The builder is writing the product."}
+2026-12-16 09:29:06,130 WARNING harness.routing examine: unusable answer from openai/gpt-oss-120b: ValueError: check 3: rule R1_SAFETY_AND_INJURY must decide the result; change the situation until it does
+2026-12-16 09:29:24,376 WARNING harness.routing examine: unusable answer from gemini-3.1-flash-lite: ValueError: check 2: rule R3_ALREADY_REFUNDED must decide the result; change the situation until it does
+2026-12-16 09:29:29,142 WARNING harness.routing examine: unusable answer from gemini-3.1-flash-lite: ValueError: check 3: rule R3_ALREADY_REFUNDED must decide the result; change the situation until it does
+2026-12-16 09:39:52,639 WARNING harness.routing examine: unusable answer from gemini-3.1-flash-lite: ValueError: check 2: rule R3_ALREADY_REFUNDED must decide the result; change the situation until it does; check 3: rule R3_ALREADY_REFUNDED must decide the result; change the situation until it does
+2026-12-16 09:39:52,639 WARNING harness.pipeline no check for rule R3_ALREADY_REFUNDED: examine: no usable answer after 3 tries; last problem: ValueError: check 2: rule R3_ALREADY_REFUNDED must decide the result; change the situation until it does; check 3: rule R3_ALREADY_REFUNDED must decide the result; change the situation until it does
+2026-12-16 09:29:46,941 WARNING harness.routing examine: unusable answer from gemini-3.1-flash-lite: ValueError: check 3: every delivery needs now, an ISO time such as 2026-03-02T15:00:00+00:00
+2026-12-16 09:40:21,185 WARNING harness.auth request refused: Message timestamp too old
+2026-12-16 09:40:21,190 INFO mcp.server.streamable_http Terminating session: None
+2026-12-16 09:40:21,193 INFO mcp.server.streamable_http Terminating session: None
+2026-12-16 09:40:21,203 INFO mcp.server.streamable_http Terminating session: None
+2026-12-16 09:40:21,212 INFO mcp.server.streamable_http Terminating session: None
+2026-12-16 09:30:06,110 INFO harness.pipeline order rehearsal-c0460108: gate
+{"state": "testing", "stage": "gate", "note": "Checking version 1.0.0, round 1."}
+2026-12-16 09:40:49,033 WARNING harness.auth request refused: Message timestamp too old
+2026-12-16 09:40:49,196 INFO mcp.server.streamable_http Terminating session: None
+2026-12-16 09:30:29,661 WARNING harness.auth request refused: Message timestamp too new
+2026-12-16 09:30:29,910 INFO mcp.server.streamable_http Terminating session: None
+2026-12-16 09:30:30,169 INFO mcp.server.streamable_http Terminating session: None
+2026-12-16 09:41:25,380 WARNING harness.routing examine: unusable answer from gemini-3.1-flash-lite: ValueError: check 2: rule R3_ALREADY_REFUNDED must decide the result; change the situation until it does
+2026-12-16 09:41:25,384 WARNING harness.routing examine: unusable answer from gemini-3.1-flash-lite: ValueError: check 3: rule R3_ALREADY_REFUNDED must decide the result; change the situation until it does
+2026-12-16 09:41:25,388 WARNING harness.routing examine: unusable answer from gemini-3.1-flash-lite: ValueError: check 2: rule R3_ALREADY_REFUNDED must decide the result; change the situation until it does; check 3: rule R3_ALREADY_REFUNDED must decide the result; change the situation until it does
+2026-12-16 09:41:25,388 WARNING harness.pipeline no check for rule R3_ALREADY_REFUNDED: examine: no usable answer after 3 tries; last problem: ValueError: check 2: rule R3_ALREADY_REFUNDED must decide the result; change the situation until it does; check 3: rule R3_ALREADY_REFUNDED must decide the result; change the situation until it does
+2026-12-16 09:41:25,394 INFO harness.pipeline order rehearsal-c0460108: gate
+{"state": "testing", "stage": "gate", "note": "Checking version 1.0.0, round 2."}
+2026-12-16 09:41:37,324 ERROR harness.service order rehearsal-c0460108 failed on attempt 1
+Traceback (most recent call last):
+  File "/app/src/harness/service.py", line 219, in _do_order
+    await self.processor.process(order_id)
+  File "/app/src/harness/pipeline.py", line 101, in process
+    await (self._build(order) if order["kind"] == "new_product" else self._change(order))
+  File "/app/src/harness/pipeline.py", line 126, in _build
+    commit = await self._gate(order, folder, mold, findings, checks, repository, product)
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/app/src/harness/pipeline.py", line 432, in _gate
+    raise GateRefused(f"rules without a check: {gate['rules_without_check']}")
+harness.pipeline.GateRefused: rules without a check: ['R3_ALREADY_REFUNDED']
+{"state": "failed", "stage": "failed", "note": "rules without a check: ['R3_ALREADY_REFUNDED']"}
+2026-12-16 09:41:37,752 INFO uvicorn.error Shutting down
+2026-12-16 09:41:37,853 INFO uvicorn.error Waiting for application shutdown.
+2026-12-16 09:41:37,853 INFO mcp.server.streamable_http_manager StreamableHTTP session manager shutting down
+2026-12-16 09:41:37,853 INFO uvicorn.error Application shutdown complete.
+2026-12-16 09:41:37,853 INFO uvicorn.error Finished server process [1]
+2026-12-16 09:41:37,953 INFO uvicorn.error Shutting down
+2026-12-16 09:41:38,054 INFO uvicorn.error Waiting for application shutdown.
+2026-12-16 09:41:38,055 INFO mcp.server.streamable_http_manager StreamableHTTP session manager shutting down
+2026-12-16 09:41:38,055 INFO uvicorn.error Application shutdown complete.
+2026-12-16 09:41:38,055 INFO uvicorn.error Finished server process [1]
+2026-12-16 09:41:38,156 INFO uvicorn.error Shutting down
+2026-12-16 09:41:38,256 INFO uvicorn.error Waiting for application shutdown.
+2026-12-16 09:41:38,256 INFO uvicorn.error Application shutdown complete.
+2026-12-16 09:41:38,256 INFO uvicorn.error Finished server process [1]
+{
+ "result": "FAIL",
+ "why": "the build was not completed",
+ "questions": 26,
+ "records": {
+  "files": {
+   "conversations/rehearsal-run-c7db849a/prd-2cfe1f1cf808.jsonl": 26,
+   "ledger/rehearsal-run-c7db849a/prd-2cfe1f1cf808.jsonl": 18,
+   "model_calls/rehearsal-run-c7db849a/prd-2cfe1f1cf808.jsonl": 32
+  },
+  "records_in_database": 76,
+  "records_in_files": 76,
+  "problems": [],
+  "result": "PASS"
+ }
+}
