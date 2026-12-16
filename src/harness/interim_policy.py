@@ -40,7 +40,7 @@ class Decision:
     rules: str
     line: str = ""
     amount: int = 0
-    shipping: int = 0
+    shipping: int | None = 0
     part: str = ""
     fault: bool = False
     fallback: str = ""
@@ -203,16 +203,10 @@ def decide(order: dict, facts: TicketFacts, opened: date, holiday: bool, returns
             paid = rounded(Decimal(paid) * Decimal("0.85"))
             rules.append("R7")
         gift = field(order, "gift", "is_gift") is True
-        shipping = cents(field(order, "shipping_fee", "shipping", "original_shipping_fee")) if fault and not gift else 0
-        if order.get("shipping_refunded") is True:
-            shipping = 0
-        amount = max(0, min(paid, remaining) + shipping - (0 if fault else 800))
         action = "refund"
         fallback = ""
         if gift:
             action = "offer" if not covered and age > window and facts.intent != "credit" else "credit"
-            shipping = 0
-            amount = min(amount, remaining)
             rules.append("R8")
         elif covered:
             accepted = facts.replacement_accepted or facts.intent == "replacement"
@@ -226,6 +220,14 @@ def decide(order: dict, facts: TicketFacts, opened: date, holiday: bool, returns
             action = {"credit": "credit", "exchange": "exchange"}.get(facts.intent, "offer")
         elif facts.intent in ("exchange", "replacement") and not fault:
             action = "exchange"
+        shipping = 0
+        if fault and action in ("refund", "replacement") and order.get("shipping_refunded") is not True:
+            fee = field(order, "shipping_fee", "shipping", "original_shipping_fee")
+            shipping = fee if type(fee) is int and fee >= 0 else None
+            if shipping is None and action == "refund":
+                return Decision("human", "R5, R6")
+        # A replacement can proceed with shipping still unknown. Preserve that uncertainty for its refund fallback.
+        amount = max(0, min(paid, remaining) + (shipping or 0) - (0 if fault else 800))
         if holiday and not covered and age > window and action in ("offer", "credit"):
             amount = rounded(Decimal(amount) * Decimal("1.10"))
         if not amount and action in ("refund", "credit", "offer"):

@@ -1,0 +1,33 @@
+## guide names, reason required
+   E1 handled | Refund sent to the original payment method for $172.00. | [('refund', 17200), ('reply', None), ('set_status', None)]
+   E4 handled | A replacement and a free return label were arranged. | [('replacement', None), ('label', None), ('reply', None), ('set_status', None)]
+   late credit handled | Please share the order number or the email on the order. | [('reply', None), ('set_status', None)]
+   exchange handled | Which item or SKU would you like in exchange? | [('reply', None), ('set_status', None)]
+   email only handled | Please share the order number or the email on the order. | [('reply', None), ('set_status', None)]
+   E2 deferred | Waiting for finance approval under R10 | [('request_approval', 41200), ('note', None), ('refund', 41200), ('reply', None), ('set_status', None)]
+
+## viewer names, reason required
+   E1 handled | Refund sent to the original payment method for $172.00. | [('refund_line', 17200), ('reply', None), ('set_ticket_status', None)]
+   E4 handled | A replacement and a free return label were arranged. | [('replacement', None), ('label', None), ('reply', None), ('set_ticket_status', None)]
+   late credit handled | Please share the order number or the email on the order. | [('reply', None), ('set_ticket_status', None)]
+   exchange handled | Which item or SKU would you like in exchange? | [('reply', None), ('set_ticket_status', None)]
+   email only handled | Please share the order number or the email on the order. | [('reply', None), ('set_ticket_status', None)]
+   E2 deferred | Waiting for finance approval under R10 | [('request_approval', 41200), ('note', None), ('refund_line', 41200), ('reply', None), ('set_ticket_status', None)]
+
+## shipping shapes: E1 (jacket), E4 in stock, E4 out of stock
+   number [[('refund', 17200), ('set_status', 'solved')], [('replacement', None), ('label', None), ('set_status', 'solved')], [('set_status', 'with_person')]]
+   object [[('refund', 17200), ('set_status', 'solved')], [('replacement', None), ('label', None), ('set_status', 'solved')], [('set_status', 'with_person')]]
+   shipping_line object [[('refund', 17200), ('set_status', 'solved')], [('replacement', None), ('label', None), ('set_status', 'solved')], [('set_status', 'with_person')]]
+   in lines, kind [[('refund', 17200), ('set_status', 'solved')], [('replacement', None), ('label', None), ('set_status', 'solved')], [('set_status', 'with_person')]]
+
+## split refund $256.95 (item 250 + shipping 6.95), limit $250
+   clean deferred []
+       ('handled', 'Refund sent to the original payment method for $256.95.') [25000, 695]
+   shipping 503 once deferred []
+       ('handled', 'Refund sent to the original payment method for $256.95.') [25000, 695]
+   item answer lost deferred []
+       ('handled', 'Refund sent to the original payment method for $256.95.') [25000, 695]
+
+## practice
+{'Contract check shop': 'smoke', 'Contract check': None, 'Factory contract check': 'smoke', 'Halden Trail': 'halden'}
+   ('deferred', 'Practice scheduled job recorded; execution awaits confirmed requirements') ('handled', 'Practice ticket read; no business effects requested') ('handled', 'Practice ticket read; no business effects requested') effects []

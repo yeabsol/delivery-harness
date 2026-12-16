@@ -481,7 +481,7 @@ class InterimHost:
             await calls.act("payments_label", ticket, "return-label", **(fields | {"amount": 0, "fee": 0, "free": True}))
             return await self._finish(calls, ticket, key, state, "A replacement and a free return label were arranged.", "solved", rules)
         if action in ("refund", "credit"):
-            steps = payment_steps(decision, fields) if action == "refund" and decision.shipping else None
+            steps = payment_steps(decision, fields) if action == "refund" and decision.shipping != 0 else None
             if decision.amount > state["limit"] and not state.get("approval_decision"):
                 if not state.get("approval"):
                     approval_fields = fields | {"channel": "refund-approvals", "subject": ticket,
@@ -579,6 +579,8 @@ def dollars(cents: int) -> str:
 
 def payment_steps(decision: Decision, fields: dict) -> list[tuple[str, dict]]:
     shipping = decision.shipping if decision.action == "refund" else 0
+    if type(shipping) is not int or shipping < 0:
+        raise Refusal("cap_requires_review")
     item_amount = decision.amount - shipping
     if not 0 <= item_amount <= decision.remaining or not decision.amount:
         raise Refusal("cap_requires_review")

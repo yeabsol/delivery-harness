@@ -544,6 +544,45 @@ def test_e4_defaults_to_replacement_and_preserves_stock_and_refund_caps(desk, mo
     assert world.by("helpdesk_set_status") == [{"ticket_id": "t", "status": expected}]
 
 
+@pytest.mark.parametrize("shape", ["shipping_object", "shipping_line_object", "typed_line", "absent"])
+@pytest.mark.parametrize("preference", ["in_stock", "out_of_stock", "declined"])
+def test_e4_unknown_shipping_allows_replacement_but_cannot_authorize_refund(desk, monkeypatch, shape, preference):
+    _, _, _, world, reader = desk
+    order = record(4500, "2030-12-10")
+    del order["shipping_fee"]
+    shipping = {"line_id": "S1", "paid": 695, "refunded": 0, "remaining": 695}
+    if shape == "shipping_object":
+        order["shipping"] = shipping
+    elif shape == "shipping_line_object":
+        order["shipping_line"] = shipping
+    elif shape == "typed_line":
+        order["lines"].append(shipping | {"kind": "shipping", "name": "Shipping"})
+    world.orders["o"] = order
+    world.tickets["t"]["text"] = "My gear arrived cracked."
+    reader.result = facts(item="gear", condition="defective", replacement_declined=preference == "declined")
+
+    original = world.act
+    attempts = []
+
+    async def act(name, args, key):
+        attempts.append(name)
+        if name == "payments_replacement" and preference == "out_of_stock":
+            return {"status": "out_of_stock"}
+        return await original(name, args, key)
+
+    monkeypatch.setattr(world, "act", act)
+
+    async def scene():
+        assert (await dispatch_desk(desk)).status == "handled"
+        assert (await dispatch_desk(desk, rid="repeat")).status == "handled"
+
+    asyncio.run(scene())
+    assert attempts.count("payments_replacement") == int(preference != "declined")
+    assert world.by("payments_label") == ([{"order_id": "o", "fee": 0, "free": True}] if preference == "in_stock" else [])
+    assert "payments_refund" not in attempts and "teamchat_request_approval" not in attempts
+    assert world.by("helpdesk_set_status")[0]["status"] == ("solved" if preference == "in_stock" else "with_person")
+
+
 @pytest.mark.parametrize("order_number,sender,written_email,wrong_result,expected", [
     ("o", None, None, False, True),
     ("o", "alternate@example.test", None, False, True),
