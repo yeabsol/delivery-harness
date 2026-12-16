@@ -1237,3 +1237,28 @@ def test_a_refusal_in_the_same_format_keeps_its_code(desk):
                         refuse=lambda name: body if name == "payments_replacement" else None)
     run_halden(desk, world, facts(condition="defective"))
     assert world.did(*MONEY) == [("refund", "L1", 4500), ("refund", "SHIP", 695)]
+
+
+@pytest.mark.parametrize("history,money,warned", [
+    ({"count": 3, "returns": []}, True, False), ({"count": 4, "returns": []}, False, False),
+    ({"returns": [{}] * 4}, False, False), ([{}] * 4, False, False),
+    ({"something": "else"}, True, True), ({"count": "four"}, True, True), ({"count": -1}, True, True), (None, True, True),
+])
+def test_r11_fires_on_a_known_count_only(desk, caplog, history, money, warned):
+    world = HaldenWorld(halden_order(18000, "2030-12-01"), "Too big, tags on.",
+                        refuse=lambda name: envelope(name, history) if name == "helpdesk_customer_returns" else None)
+    run_halden(desk, world, facts())
+    assert world.did(*MONEY) == ([("refund", "L1", 17200)] if money else [])
+    assert world.status() == ["solved" if money else "with_person"]
+    assert ("RETURNS HISTORY NOT READABLE" in caplog.text) == warned
+
+
+@pytest.mark.parametrize("order,text,status,approval", [
+    (halden_order(42000, "2030-11-28"), "Unused.", [], True),
+    (halden_order(18000, "2030-12-01", dispute_open=True), "Unused.", ["with_person"], False),
+    (halden_order(18000, "2030-12-01"), "It leaked fuel and I burned my hand.", ["with_person"], False),
+])
+def test_unreadable_history_keeps_the_other_safeguards(desk, order, text, status, approval):
+    world = HaldenWorld(order, text, refuse=lambda name: envelope(name, {}) if name == "helpdesk_customer_returns" else None)
+    run_halden(desk, world, facts())
+    assert not world.did(*MONEY) and world.status() == status and bool(world.did("teamchat_request_approval")) == approval

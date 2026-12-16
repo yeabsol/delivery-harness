@@ -501,11 +501,14 @@ class InterimHost:
         if not customer:
             return case(Decision("human", "R11"))
         counts = await calls.look("helpdesk_customer_returns", customer=customer, days=90)
-        count = counts if type(counts) is int else field(counts, "count", "return_count", "returns") if isinstance(counts, dict) else None
+        count = field(counts, "count", "return_count", "returns") if isinstance(counts, dict) else counts
         if isinstance(count, list):
             count = len(count)
         if type(count) is not int or count < 0:
-            return case(Decision("human", "R11"))
+            # Coordinator decision, 16 December 2026: an unreadable history alone does not fire R11.
+            log.warning("RETURNS HISTORY NOT READABLE for ticket %s: the R11 return count was NOT checked. Fields: %s",
+                        ticket, json.dumps(field_names(counts))[:500])
+            count = 0
         try:
             # The world's ticket carries no opening time. Its first ticket.created event says when it arrived.
             opened = field(item, "opened_at", "created_at", "created", "opened") or self._arrived(request)
