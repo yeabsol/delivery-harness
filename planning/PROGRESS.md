@@ -8,7 +8,7 @@ Started 15 Dec 00:27 EAT. Local work finished 15 Dec about 01:40 EAT. Target 14:
 The first Codex review of `71d307d` found defects. The corrections the coordinator approved were made on 15 Dec, 07:41 to about 08:10 EAT: [M1_CORRECTIONS.md](M1_CORRECTIONS.md).
 The last two corrections and the live checks were done the same day, 12:52 to about 14:00 EAT: [M1_FINAL.md](M1_FINAL.md).
 Codex independently verified the local corrections in `731f495`. GitHub, model and coding-adapter results below are recorded live probes.
-The official contract was published later the same day. Its five differences were corrected in `01e2426`, 19:20 to about 20:30 EAT: [CONTRACT_V1_GAPS.md](CONTRACT_V1_GAPS.md). Still open: Codex's final review. Relay was added in `a2b0d55`, 20:21 to about 20:30 EAT: [RELAY.md](RELAY.md).
+The official contract was published later the same day. Its five differences were corrected in `01e2426`, 19:20 to about 20:30 EAT: [CONTRACT_V1_GAPS.md](CONTRACT_V1_GAPS.md). Still open: the official checks on `bff5a05` and the coordinator's approval. Relay was added in `a2b0d55`, 20:21 to about 20:30 EAT: [RELAY.md](RELAY.md).
 
 | # | Acceptance criterion | Status | Evidence |
 |---|---|---|---|
@@ -31,7 +31,7 @@ The official contract was published later the same day. Its five differences wer
 | 17 | Official Sim Hours Check health (replaces the manual test from another network) | PASS | HTTPS: FAIL, `endpoint_unreachable`, no request reached the laptop: [HEALTH_CHECK_DIAGNOSIS.md](HEALTH_CHECK_DIAGNOSIS.md). **Relay: PASS**, 832 ms, 15 Dec 22:51:18 EAT (`evidence/m1-relay-live/`). |
 | 18 | Serving version, token consistency, private storage, safe retries, Origin, separate service credentials, automatic evidence | PASS | [M1_CORRECTIONS.md](M1_CORRECTIONS.md), `evidence/m1-corrections/` |
 | 19 | Scenario changes without a key are refused; uncertain operations are not repeated; deliveries keep their run | PASS | [M1_FINAL.md](M1_FINAL.md), `tests/test_final_corrections.py` |
-| 20 | Independent Codex review | PARTIAL | `731f495`: PASS for local behaviour, see [M1_FINAL.md](M1_FINAL.md). `a2b0d55`: 179 tests and all planted bugs confirmed, but two defects found; corrected in `c0f4376`, where one deadline defect remained; corrected in `91c864b`, where the deadlines passed and one related defect was found; corrected in `bff5a05`, which is not reviewed yet. |
+| 20 | Independent Codex review | PASS | `731f495`: PASS for local behaviour, see [M1_FINAL.md](M1_FINAL.md). `a2b0d55`: 179 tests and all planted bugs confirmed, but two defects found; corrected in `c0f4376`, where one deadline defect remained; corrected in `91c864b`, where the deadlines passed and one related defect was found; corrected in `bff5a05`: **APPROVED** on 16 December, 10 of 10 independent checks. |
 | 21 | Published Factory contract v1, as far as M1 covers it | PASS (our own tests) | [CONTRACT_V1_GAPS.md](CONTRACT_V1_GAPS.md), `evidence/m1-contract/` |
 
 Tests: 213 passed, 0 failed, 0 skipped, with the network off (`evidence/m1-relay-expired/tests.txt`). Planted bugs: 56 of 56 caught for the contract corrections (`evidence/m1-contract/planted_bugs.jsonl`); for Relay 11 of 12 at first, and the last one after a test was strengthened (`evidence/m1-relay/`). Earlier versions also passed all their own tests, and the reviews still found defects, so treat these figures as a check of the tests and not as proof of quality.

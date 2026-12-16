@@ -1,10 +1,10 @@
-# M1 Foundation: approval report
+# M1 Foundation: final report
 
-For the coordinator and the owner. 15 December 2026.
+For the coordinator and the owner. 16 December 2026.
 
-**Code to review:** `bff5a05` on branch `m1-foundation`. It contains `01e2426` (contract corrections) and adds the Relay transport. Nothing is pushed.
+**Approved code:** `bff5a05` on branch `m1-foundation`. It contains `01e2426` (contract corrections) and adds the Relay transport. Nothing is pushed.
 
-**Status: not complete.** The contract differences are corrected ([CONTRACT_V1_GAPS.md](CONTRACT_V1_GAPS.md)) and Relay is added ([RELAY.md](RELAY.md)). The official **Check health over Relay passed** (832 ms). Still open: Codex's final review of `bff5a05` and the coordinator's approval.
+**Status: not complete.** The contract differences are corrected ([CONTRACT_V1_GAPS.md](CONTRACT_V1_GAPS.md)) and Relay is added ([RELAY.md](RELAY.md)). The official **Check health over Relay passed** (832 ms). Codex approved `bff5a05` on 16 December, and the coordinator accepted that. Still open: the official checks on this version, and then the coordinator's approval to push and to start M2.
 
 ## Acceptance criteria
 
@@ -28,17 +28,29 @@ Evidence paths start from `evidence/`.
 | Health check from another network | PASS, owner's phone | `m1-final/external_owner_check.json` |
 | **Official Check health** (replaces the manual test from another network) | HTTPS: **FAIL**, `endpoint_unreachable`. **Relay: PASS**, 832 ms | [HEALTH_CHECK_DIAGNOSIS.md](HEALTH_CHECK_DIAGNOSIS.md), [RELAY.md](RELAY.md) |
 | Relay: repeats, crashes, lost replies, deadlines, key storage | PASS, with an imitated relay | `m1-relay-expired/tests.txt` |
+| Official Check health on `bff5a05` | **NOT TESTED** | `m1-official/` |
+| Official Check contract | **NOT TESTED**. `deliver` will answer `rejected`, because nothing is live before M2. | [RELAY.md](RELAY.md) |
 | Relay: Factory calls from the real platform | **NOT TESTED**. The fields are official, but no real call has come yet; Check contract will send the first. | [RELAY.md](RELAY.md) |
 | Credentials separate, and absent from Git, logs, image and exports | PASS | `m1-final/secret_scan.json`, `m1-final/compose_isolation.json` |
-| **Independent Codex review** | `731f495`: PASS for local behaviour. `a2b0d55`: two defects found, both corrected. `c0f4376`: one defect found, corrected. `91c864b`: deadlines PASS, one related defect found, corrected. `bff5a05`: **NOT TESTED** | [M1_FINAL.md](M1_FINAL.md) |
+| **Independent Codex review** | `731f495`: PASS for local behaviour. `a2b0d55`: two defects found, both corrected. `c0f4376`: one defect found, corrected. `91c864b`: deadlines PASS, one related defect found, corrected. **`bff5a05`: APPROVED**, 10 of 10 independent checks | [M1_FINAL.md](M1_FINAL.md) |
 
 **Tests:** 213 passed, 0 failed. **Planted bugs:** 56 of 56 caught for the contract corrections (`m1-contract/planted_bugs.jsonl`). For Relay, the first run caught 11 of 12; the weak test was strengthened and now catches the last one (`m1-relay/`). Two review rounds found defects that our own tests had missed. All were reproduced, fixed and covered by tests: [M1_CORRECTIONS.md](M1_CORRECTIONS.md), [M1_FINAL.md](M1_FINAL.md).
 
 ## What approval does not cover
 
-- Check contract and the `factory-contract-check` scenario. They follow once the pipeline is complete (M3).
+- The `factory-contract-check` scenario. It follows once the pipeline is complete (M3).
 - Building, testing or deploying a product. That is M2.
 - The sandbox.
+
+## Ready to push?
+
+| Point | Status |
+|---|---|
+| Keys and personal data in all 23 commits | None found |
+| Saved official pages | Not in Git, only their index |
+| Commit author | All commits carry `Claude-Code`. The owner decides whether that stays (Q20). Changing it later would change every commit id. |
+| Remote repository | `yeabsol/delivery-harness`, no branches yet |
+| Approval | **Waiting for the coordinator** |
 
 ## Carried into M2
 
@@ -46,8 +58,9 @@ Evidence paths start from `evidence/`.
 2. **Gemini's speed.** 6 to 85 s for one word, with several timeouts. Fast answers inside a delivery should not depend on it.
 3. **Reads must be known.** If the world does not mark read-only services, M2 must list them for each scenario.
 4. **Aider's size.** It takes 663 MB and is not in the image yet.
-5. **Uncertain operations** stop and wait for a person.
-6. **Open questions** for the tutors: Q12 (Wednesday's deadline), Q21 (runs) and Q22 (reads): [OPEN_QUESTIONS.md](OPEN_QUESTIONS.md).
+5. **Expired requests** must not start an irreversible action before M2 has a rule for them (D36).
+6. **Uncertain operations** stop and wait for a person.
+7. **Open questions** for the tutors: Q12 (Wednesday's deadline), Q21 (runs) and Q22 (reads): [OPEN_QUESTIONS.md](OPEN_QUESTIONS.md).
 
 ## Costs
 

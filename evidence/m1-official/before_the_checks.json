@@ -1,0 +1,10 @@
+{
+  "time": "2026-12-16T03:29Z",
+  "deployed": "bff5a05; every file in src/harness compared by SHA-256, no difference",
+  "relay": "connected since 03:20:01 UTC, no loss; one poll every 20 s",
+  "earlier_health_checks": [
+    {"received_at": "2026-12-15T19:51:17.669Z", "settled_at": "2026-12-15T19:51:18.475Z", "status": "accepted", "code": "src/ as in ea1296b", "official_result": "PASS, 832 ms (owner)"},
+    {"received_at": "2026-12-15T20:48:14.751Z", "settled_at": "2026-12-15T20:48:15.451Z", "status": "accepted", "code": "91c864b", "official_result": "not reported"}
+  ],
+  "git_history": "23 commits searched for the 7 real keys and personal data: none found"
+}
