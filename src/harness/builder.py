@@ -43,6 +43,7 @@ The code must:
   approval_id=... in the ctx.act call that moves the money, and return handled(...). An unknown approval id gives rejected(...).
 - let Unavailable pass. Catch Refused only where a rule says what to do then, such as out_of_stock. If ctx.read raises Refused,
   pass the case to a person.
+- when a case goes to a person, name in the summary the rule and the one fact or service answer that led to it, without personal data
 - move the money before sending the message that announces it, and set the final state last
 - import only from .kit and these standard modules: """ + ", ".join(sorted(ALLOWED_IMPORTS - {"__future__"})) + """
 - be plain, readable code: small functions, one per rule where possible, with the rule id in a comment."""

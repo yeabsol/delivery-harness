@@ -22,7 +22,7 @@ from .models import ModelError
 from .routing import For, Router
 from .service import Delivery
 from .store import CredentialStore, Store, digest
-from .world import WorldClient
+from .world import KeptOpen, WorldClient
 
 log = logging.getLogger(__name__)
 EVENT_TIMEOUT_S = 280  # below the longest deadline in the contract; the front door answers "deferred" well before
@@ -154,7 +154,8 @@ class AppHost:
     def __init__(self, store: Store, credentials: CredentialStore, router: Router, gateway: Gateway, releases: Path,
                  world_options: dict[str, Any] | None = None):
         self.store, self.credentials, self.router, self.gateway, self.releases = store, credentials, router, gateway, releases
-        self.world_options = world_options or {}
+        self._transport = KeptOpen()
+        self.world_options = {"transport": self._transport} | (world_options or {})
         self._apps: dict[tuple[str, str], AppProcess] = {}
         self._starting: dict[tuple[str, str], asyncio.Lock] = {}
         self._busy: dict[tuple[str, str], int] = {}
@@ -217,6 +218,7 @@ class AppHost:
     async def close(self) -> None:
         await asyncio.gather(*(app.stop() for app in self._apps.values()), return_exceptions=True)
         self._apps.clear()
+        await self._transport.close()
 
 
 def note_decision(store: Store, product_id: str, kind: str, payload: dict[str, Any]) -> None:

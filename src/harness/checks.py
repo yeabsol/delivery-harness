@@ -29,6 +29,7 @@ from .mold import guards
 from .store import Store
 
 AMOUNT = re.compile(r"amount|cents|price|total|credit", re.I)
+STATE = re.compile(r"status|state|stage", re.I)
 WAYS = ("plain", "repeat", "fault")
 
 
@@ -82,9 +83,21 @@ def base_records(samples: list[dict[str, Any]]) -> dict[str, dict[str, Any]]:
     return found
 
 
+def _is_lookup(value: Any) -> bool:
+    """Records under their own ids, such as {"L1": {...}, "L2": {...}}. Like a list, it may hold other entries in another case."""
+    if not (isinstance(value, dict) and len(value) > 1 and all(isinstance(v, dict) for v in value.values())
+            and all(re.search(r"[A-Z0-9]", str(k)) for k in value)):
+        return False
+    fields = [set(v) for v in value.values()]
+    return 2 * len(set.intersection(*fields)) >= len(set.union(*fields)) > 0
+
+
 def fill(base: Any, given: Any) -> None:
     """The examiner was told: a field that you leave out keeps the value of the base record."""
-    if isinstance(base, dict) and isinstance(given, dict):
+    if _is_lookup(base) and isinstance(given, dict):
+        for item in given.values():
+            fill(next(iter(base.values())), item)
+    elif isinstance(base, dict) and isinstance(given, dict):
         for key, value in base.items():
             if key not in given:
                 given[key] = json.loads(json.dumps(value))
@@ -122,6 +135,8 @@ def same_shape(sample: Any, given: Any, where: str = "") -> list[str]:
     if isinstance(sample, dict):
         if not isinstance(given, dict):
             return [f"{where or 'the result'} must be an object"]
+        if _is_lookup(sample):
+            return [p for key, item in given.items() for p in same_shape(next(iter(sample.values())), item, f"{where}{key}.")]
         return [p for key, value in sample.items() for p in
                 ([f"{where}{key} is missing"] if key not in given else
                  same_shape(value, given[key], f"{where}{key}.") if value is not None and given[key] is not None else [])]
@@ -130,16 +145,111 @@ def same_shape(sample: Any, given: Any, where: str = "") -> list[str]:
     return []
 
 
+def impossible(check: dict[str, Any], mold: dict[str, Any]) -> list[str]:
+    """What no correct product could do. The gateway refuses an amount above the limit without its approval, whatever the app does,
+    so a check that expects such a payment can only fail. The limit stays; the check has to change."""
+    if check.get("builtin"):
+        return []
+    calls, found = check["expect"]["calls"], []
+    approved = any(d["kind"] == "approval.decided" and d["payload"].get("decision") == "approved" for d in check["deliveries"])
+    for guard in guards(mold):
+        asked = [c["args"].get(guard.approval_amount_field) for c in calls if c["tool"] == guard.approval_tool]
+        for amount in (c["args"].get(guard.amount_field) for c in calls if c["tool"] == guard.tool):
+            if not _number(amount) or amount <= guard.limit:
+                continue
+            if not asked or not approved:
+                found.append(f"{guard.tool} of {amount} is above the limit {guard.limit}, so it needs {guard.approval_tool} in expect.calls and "
+                             "a delivery approval.decided with decision approved; or expect only the request; or use an amount within the limit")
+            elif all(_number(a) and a < amount for a in asked):
+                found.append(f"{guard.tool} of {amount} is more than the approval of {max(asked)} allows")
+    return found
+
+
+def two_final_states(check: dict[str, Any], rule_texts: list[str]) -> list[str]:
+    """One record ends in one state. An earlier state counts only if a rule demands it, in its own words."""
+    ends: dict[str, dict[str, bool]] = {}
+    for call in check["expect"]["calls"]:
+        for name, value in call["args"].items():
+            if STATE.search(name) and isinstance(value, str):
+                record = json.dumps([call["tool"], name, {k: v for k, v in call["args"].items() if k != name}], sort_keys=True)
+                words = _plain(call.get("demanded_by"))
+                quoted = len(words) >= 12 and any(words in text for text in rule_texts)
+                ends.setdefault(record, {})[value] = quoted
+    return [f"the same record is expected to end as {' and as '.join(sorted(states))}; keep the one that the first rule in the order decides. "
+            'Only if a rule demands another state on the way, give its exact words there in "demanded_by"'
+            for states in ends.values() if sum(not quoted for quoted in states.values()) > 1]
+
+
+def invented_states(check: dict[str, Any], known: str, real: dict[str, Any]) -> list[str]:
+    """States in the check's records that no real record, tool or rule has. The product cannot know what they mean.
+    Only fields that the real service was seen to answer are judged; without a real record there is nothing to compare with."""
+    def states(value: Any, name: str = ""):
+        if isinstance(value, dict):
+            yield from (s for k, v in value.items() for s in states(v, str(k)))
+        elif isinstance(value, list):
+            yield from (s for v in value for s in states(v, name))
+        elif isinstance(value, str) and value and STATE.search(name):
+            yield name, value
+    return [f"{name} {value!r} of {item['tool']} is in no real record, tool or rule. Use a state that exists; a case that waits for an "
+            "approval is made by the event that leads to the request" for item in check.get("world") or []
+            for name, value in states(item.get("result"))
+            if value.lower() not in known and any(name == seen for seen, _ in states(real.get(item["tool"])))]
+
+
+def conflict(one: dict[str, Any], two: dict[str, Any], mold: dict[str, Any], money: set[str]) -> str | None:
+    """Do two checks demand opposite things in the same situation? Only the same records, facts, events and days count as the same."""
+    if one.get("builtin") or two.get("builtin"):
+        return None
+
+    def same(check):
+        def key(v):
+            return json.dumps(v, sort_keys=True)
+        facts = {k: v for k, v in (check.get("reading") or {}).items() if v is not None}
+        return key(facts), sorted(key(w) for w in check.get("world") or [])
+
+    def events(check):
+        return [(d["kind"], str(d["now"])[:10], json.dumps(d["payload"], sort_keys=True)) for d in check["deliveries"]]
+
+    if same(one) != same(two):
+        return None
+    first, then = sorted((one, two), key=lambda c: len(c["deliveries"]))
+    if events(then)[:len(events(first))] != events(first):
+        return None
+    name = lambda c: f"check {c.get('id') or c.get('title') or 'before it'}"  # noqa: E731
+    approvals = {g.approval_tool for g in guards(mold)}
+    if len(first["deliveries"]) < len(then["deliveries"]):
+        # The later events can change everything but one thing: whether the first event led to an approval request.
+        if then["deliveries"][len(first["deliveries"])]["kind"] == "approval.decided" and len(
+                {any(c["tool"] in approvals for c in check["expect"]["calls"]) for check in (first, then)}) > 1:
+            return f"the same situation leads to an approval request in only one of {name(first)} and {name(then)}"
+        return None
+    for a, b in ((first, then), (then, first)):
+        if both := {c["tool"] for c in b["expect"]["calls"]} & set(a["expect"]["never"]) - {c["tool"] for c in a["expect"]["calls"]}:
+            return f"in the same situation {name(b)} expects {', '.join(sorted(both))} and {name(a)} forbids it"
+    paid = [sorted(json.dumps([c["tool"], {k: v for k, v in c["args"].items() if AMOUNT.search(k)}], sort_keys=True)
+                   for c in check["expect"]["calls"] if c["tool"] in money) for check in (first, then)]
+    if paid[0] != paid[1]:
+        return f"in the same situation {name(first)} and {name(then)} expect different payments or requests: {paid[0]} and {paid[1]}"
+    return None
+
+
+def _number(value: Any) -> bool:
+    return isinstance(value, (int, float)) and not isinstance(value, bool)
+
+
 def check_checks(value: Any, *, rule_ids: set[str], about: str, mold: dict[str, Any], tools: dict[str, dict[str, Any]],
-                 samples: list[dict[str, Any]], keep_good: bool = False) -> list[dict[str, Any]]:
+                 samples: list[dict[str, Any]], keep_good: bool = False, others: list[dict[str, Any]] = (),
+                 refused: list[dict[str, Any]] | None = None) -> list[dict[str, Any]]:
     """Raises ValueError with what is wrong in the examiner's answer. At least one check must be decided by the rule `about`;
-    the others may show where it ends. With `keep_good`, checks with problems are left out instead, if that is still so."""
+    the others may show where it ends. With `keep_good`, checks with problems are left out instead, if that is still so, and
+    added to `refused` with the reason. `others` are the accepted checks, which a new one must not contradict."""
     checks = value["checks"] if isinstance(value, dict) else value
     readings = {r["name"]: r for r in mold["readings"]}
     kinds = {e.get("kind") for e in mold["events"]} | {"approval.decided"}
     bases = base_records(samples)
     real = {tool: sample["result"] for tool, sample in bases.items()}
     approvals, rule_texts = {g.approval_tool for g in guards(mold)}, [_plain(r["text"]) for r in mold["rules"]]
+    vocabulary, money = json.dumps([mold, tools, samples], ensure_ascii=False).lower(), money_tools(tools, mold)
     problems: list[str] = []
     bad: set[int] = set()
     if not checks:
@@ -221,11 +331,18 @@ def check_checks(value: Any, *, rule_ids: set[str], about: str, mold: dict[str, 
             problems.append(f"{at}: unknown tools in never: {unknown}")
         if not expect.get("calls") and not expect.get("never"):
             problems.append(f"{at}: expect needs calls or never")
+        check["expect"] = {"calls": expect.get("calls") or [], "never": expect.get("never") or [], "status": expect.get("status")}
+        if len(problems) == before:
+            problems += [f"{at}: {p}" for p in [*impossible(check, mold), *two_final_states(check, rule_texts), *invented_states(check, vocabulary, real)]]
+        if len(problems) == before:
+            add_event_records(check, tools, bases)
+            accepted = [*others, *(c for n, c in enumerate(checks[:number - 1], 1) if n not in bad)]
+            if clash := next(filter(None, (conflict(check, other, mold, money) for other in accepted)), None):
+                problems.append(f"{at}: {clash}. One of the two is wrong: work the situation out again from the rules and their order")
         if len(problems) > before:
             bad.add(number)
-        else:
-            add_event_records(check, tools, bases)
-        check["expect"] = {"calls": expect.get("calls") or [], "never": expect.get("never") or [], "status": expect.get("status")}
+            if keep_good and refused is not None:
+                refused.append({"about": about, "problems": problems[before:], "check": check})
     good = [c for n, c in enumerate(checks, 1) if n not in bad]
     if not any(about in c["rules"] for c in (good if keep_good else checks)):  # or it would count as checked although nothing tests it
         problems.append(f"rule {about} must decide the result of at least one check; change a situation until it does")

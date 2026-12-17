@@ -12,7 +12,6 @@ from dataclasses import asdict, replace
 from pathlib import Path
 from urllib.parse import urlsplit
 
-import httpx2
 from jsonschema import ValidationError, validate
 
 from .contracts import DeliverOutput
@@ -27,7 +26,7 @@ from .redact import split_secrets
 from .routing import For, LIGHT, ROUTES, Router, RunStopped
 from .service import INTERIM_FOLLOW_UP_S
 from .store import digest
-from .world import DEFAULT_TRANSIENT, WorldClient
+from .world import DEFAULT_TRANSIENT, KeptOpen, WorldClient
 
 DISCLOSURE = "Wednesday interim contingency: direct model interpretation with coded policy checks. No application was generated or examined."
 READS = frozenset({
@@ -113,6 +112,7 @@ class UnwrappedWorld(LiveWorld):
 
     def __init__(self, client, reader):
         super().__init__(client, reader)
+        client.open_envelope = False  # opened in _send below
         self._seen: set[str] = set()
 
     async def _send(self, tool, arguments, key):
@@ -121,22 +121,6 @@ class UnwrappedWorld(LiveWorld):
             self._seen.add(tool)
             log.info("first answer of %s has the fields %s", tool, json.dumps(field_names(answer))[:1500])
         return unwrap(tool, answer)
-
-
-class KeptOpen(httpx2.AsyncBaseTransport):
-    """One connection pool for the many short sessions of a run, so each call does not set up TLS again."""
-
-    def __init__(self):
-        self._inner = httpx2.AsyncHTTPTransport()
-
-    async def handle_async_request(self, request):
-        return await self._inner.handle_async_request(request)
-
-    async def aclose(self):
-        return None  # a session ends; the pool stays until the harness does
-
-    async def close(self):
-        await self._inner.aclose()
 
 
 def as_records(value, *names: str):
@@ -330,7 +314,7 @@ class InterimPipeline(Pipeline):
     async def _direct(self, order: dict) -> None:
         order_id, product_id = order["order_id"], order["product_id"]
         folder = Folder(self.workdir / "orders", order_id)
-        client = WorldClient.for_order(self.store, self.credentials, order_id, "factory", reads=READS)
+        client = WorldClient.for_order(self.store, self.credentials, order_id, "factory", reads=READS, open_envelope=False)
         base = None
         if order["kind"] == "change":
             base = folder.read("base") or self.store.live_release(product_id)

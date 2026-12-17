@@ -1,0 +1,26 @@
+R1-1 accepted
+R1-2 accepted
+R1-3 accepted
+R2-1 accepted
+R2-2 accepted
+R3-1 accepted
+R3-2 accepted
+R3-3 accepted
+R4-1 accepted
+R4-2 accepted
+R4-3 accepted
+R5-1 accepted
+R5-2 accepted
+R5-3 accepted
+R6-1 accepted
+R6-2 accepted
+R6-3 accepted
+R7-1 accepted
+R7-2 accepted
+R7-3 accepted
+R8-1 REFUSED: check 1: the same record is expected to end as solved and as with_staff; keep the one that the first rule in the order decides. Only if a rule demands another state on the way, give its exact words there in "demanded_by"
+R8-2 accepted
+R8-3 REFUSED: check 1: the same record is expected to end as solved and as with_staff; keep the one that the first rule in the order decides. Only if a rule demands another state on the way, give its exact words there in "demanded_by"
+R9-1 REFUSED: check 1: status 'waiting_on_approval' of desk_get_message is in no real record, tool or rule. Use a state that exists; a case that waits for an approval is made by the event that leads to the request
+R10-1 REFUSED: check 1: loans_refund_deposit of 18000 is above the limit 12000, so it needs chat_request_approval in expect.calls and a delivery approval.decided with decision approved; or expect only the request; or use an amount within the limit
+21 accepted, 4 refused

@@ -7,6 +7,7 @@ questions are used up. Everything is logged with the reason for asking.
 
 from __future__ import annotations
 
+import asyncio
 import json
 import logging
 import re
@@ -24,6 +25,7 @@ log = logging.getLogger(__name__)
 MAX_QUESTIONS = 60  # official limit per order
 MAX_QUESTION = 500  # official limit in characters
 CONTROL = CONTROL_ONCE | CONTROL_REPEATABLE
+NO_ANSWER = ("(no answer", "(refused")  # how a question without an answer is kept
 
 INTERVIEW = """You prepare the specification of a small software product for a client. You talk to the client's people
 and look at practice copies of the client's systems. Nobody else will ask anything after you, and the product is built only from
@@ -40,7 +42,7 @@ and ask about it now. Write NOBODY KNOWS only after two different people were as
 
 Rules for questions: one subject per question, in the plain words that this person would use in their job. Ask each person about
 their own field first. If an answer does not fit or says that someone else knows, ask another person or use other words; never send
-the same question twice in other words to the same person. Ask about concrete situations: "What do you do when ...?"
+the same question twice in other words to the same person. An answer that is missing, refused or about something else settles nothing. Ask about concrete situations: "What do you do when ...?"
 Use "look" on the practice systems to see real records, including tools that change something: it is a practice copy and is reset
 afterwards. Copy ids from what you have seen; do not invent them. At most 10 questions and 8 looks per answer."""
 
@@ -124,8 +126,18 @@ class Findings:
 
 
 def people(view: Any) -> list[dict[str, Any]]:
-    found = (view or {}).get("people") if isinstance(view, dict) else None
+    """The client's people. The live world calls them `personas`."""
+    inner = view["data"] if isinstance(view, dict) and isinstance(view.get("data"), dict) else view
+    found = inner.get("people") or inner.get("personas") if isinstance(inner, dict) else None
     return [p for p in found or [] if isinstance(p, dict) and p.get("id")]
+
+
+def unanswered(row: dict[str, Any]) -> bool:
+    return str(row["answer"]).startswith(NO_ANSWER)
+
+
+def unsettled(topics: dict[str, str]) -> list[str]:
+    return [t for t, where in topics.items() if t in TOPICS and re.search(r"\bASK\b|NOBODY KNOWS", str(where))]
 
 
 def short(value: Any, limit: int) -> str:
@@ -169,6 +181,7 @@ class Discovery:
                  findings: Findings, save: Callable[[Findings], None], *, max_rounds: int = 8, reserve: int = 4):
         self.store, self.router, self.client, self.order, self.call = store, router, client, order, call
         self.findings, self._save, self.max_rounds, self.reserve = findings, save, max_rounds, reserve
+        self._open = 0  # questions that are on their way
 
     # --- looking and asking ---------------------------------------------------------------------
     async def survey(self, *, ask: bool = True) -> None:
@@ -189,16 +202,28 @@ class Discovery:
                     if content is not None:
                         found.documents[str(name)] = content
         self._save(found)
-        for person in people(found.view) if ask else []:
-            for question in person.get("suggested_questions") or []:
-                await self._ask(person["id"], str(question), "suggested by the client's world")
+        if ask:
+            await self._ask_all([(p["id"], str(question), "suggested by the client's world")
+                                 for p in people(found.view) for question in p.get("suggested_questions") or []])
+
+    async def _ask_all(self, questions: list[tuple[str, str, str]]) -> None:
+        """The people are asked side by side, each of them one question at a time."""
+        async def one(person: str) -> None:
+            for question, why in [(q, w) for p, q, w in questions if p == person]:
+                await self._ask(person, question, why)
+
+        # Everyone finishes first. A question that is cut off may have been counted, and its answer would be lost.
+        done = await asyncio.gather(*(one(p) for p in dict.fromkeys(p for p, _, _ in questions)), return_exceptions=True)
+        if failed := next((e for e in done if isinstance(e, BaseException)), None):
+            raise failed
 
     async def _ask(self, person: str, question: str, why: str) -> None:
         known = self.store.conversation(self.order["order_id"])
         question = " ".join(question.split())[:MAX_QUESTION]
-        if len(known) >= MAX_QUESTIONS - self.reserve or any(
+        if len(known) + self._open >= MAX_QUESTIONS - self.reserve or any(
                 r["person"] == person and r["question"].lower() == question.lower() for r in known):
             return
+        self._open += 1
         try:
             answer = await self.client.call("ask_person", {"persona_id": person, "question": question})
         except WorldOutcomeUnknown:
@@ -207,6 +232,8 @@ class Discovery:
             raise
         except WorldError as error:
             answer = f"(refused: {error})"
+        finally:
+            self._open -= 1  # nothing waits between here and the record below
         if isinstance(answer, dict):
             answer = answer["data"] if isinstance(answer.get("data"), dict) else answer
             answer = answer.get("answer") or answer.get("text") or json.dumps(answer, ensure_ascii=False)
@@ -251,6 +278,9 @@ class Discovery:
                 raise ValueError(f"there is nobody called {unknown}; the people are {sorted(known)}")
             if missing := set(TOPICS) - set(plan["topics"]):
                 raise ValueError(f"topics {sorted(missing)} are missing")
+            silent = {f"Q{r['seq']}" for r in self.store.conversation(self.order["order_id"]) if unanswered(r)}
+            if empty := [t for t in TOPICS if (named := set(re.findall(r"\bQ\d+\b", str(plan["topics"][t])))) and named <= silent]:
+                raise ValueError(f"topics {empty} rest only on questions that got no answer: ask somebody else or in other words")
             open_topics = [t for t in TOPICS if "ASK" in str(plan["topics"][t])]
             if open_topics and not plan["ask"] and not plan["look"]:
                 raise ValueError(f"topics {open_topics} are open, so ask about them")
@@ -266,8 +296,7 @@ class Discovery:
                 f"Round {self.findings.rounds + 1} of {self.max_rounds}.", check, call=self.call, max_tokens=6000)
             for item in plan["look"][:8]:
                 await self._look(item["tool"], item["arguments"])
-            for item in plan["ask"][:10]:
-                await self._ask(item["person"], item["question"], str(item.get("why", "")))
+            await self._ask_all([(q["person"], str(q["question"]), str(q.get("why", ""))) for q in plan["ask"][:10]])
             self.findings.rounds += 1
             self.findings.topics = {t: str(plan["topics"][t]) for t in TOPICS}
             self.findings.finished = not plan["ask"] and not plan["look"]
@@ -283,6 +312,9 @@ class Discovery:
     async def make_mold(self, version: str, previous: dict[str, Any] | None = None) -> dict[str, Any]:
         answers = len(self.store.conversation(self.order["order_id"]))
         material = self.material()
+        if topics := unsettled(self.findings.topics):
+            material += ("\n\nNOT SETTLED WHEN THE QUESTIONS ENDED (decide from the last answers; where they are silent, take the careful option "
+                         "and mark it \"default\")\n" + "\n".join(f"- {TOPICS[t]}" for t in topics))
 
         def check(value: Any) -> dict[str, Any]:
             return check_mold(value, self.findings.tools, answers, set(self.findings.documents))
@@ -299,7 +331,7 @@ class Discovery:
                 + "\n- ".join(review) + "\n\nCheck each point against the material, correct what is right about it, and send the complete mold.",
                 check, call=self.call, max_tokens=24_000)
         return {"format": 1, "version": version, "client": self.order["client_name"], "order_id": self.order["order_id"],
-                "run_id": self.order["run_id"], **mold, "review": review,
+                "run_id": self.order["run_id"], **mold, "review": review, "unsettled_topics": [TOPICS[t] for t in topics],
                 "history": [{"version": version, "order_id": self.order["order_id"], "change": "First version"}]}
 
 
@@ -349,8 +381,7 @@ class Discovery:
                 (lambda v: apply({**v, "ask": None})) if last else apply, call=self.call, max_tokens=12_000)
             if "ask" not in found:
                 break
-            for person, question, why in found["ask"]:
-                await self._ask(person, question, why)
+            await self._ask_all(found["ask"])
         return found | {"version": version, "order_id": order_id, "run_id": self.order["run_id"], "history": [
             *old.get("history", []), {"version": version, "order_id": order_id, "change": found["change"]}]}
 

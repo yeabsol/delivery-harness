@@ -20,7 +20,7 @@ from typing import Any
 
 from .apps import AppHost
 from .builder import INSTRUCTIONS, LOGIC, AiderBuilder, BuildFailed, problems_in
-from .checks import Bench, Result, money_tools
+from .checks import Bench, Result, impossible, money_tools
 from .discovery import Discovery, Findings, describe_tools, samples_text
 from .evidence import _file_name
 from .examiner import Examiner
@@ -154,7 +154,9 @@ class Pipeline:
         repository, product = await self._change_home(order, folder, before, mold, findings)
         if folder.read("checks") is None:
             stale = {*mold["changed_rules"], *mold["removed_rules"]}
-            folder.write("checks", {r: group for r, group in before.read("checks").items() if r not in stale})
+            # An old check can contradict a new limit although its own rule is unchanged. Then its rule gets new checks.
+            folder.write("checks", {r: group for r, group in before.read("checks").items()
+                                    if r not in stale and not any(impossible(c, mold) for c in group)})
         examined = asyncio.create_task(self._examine(order, folder, mold, findings))
         try:
             self._state(order_id, "building", "implement", "The builder is changing the product; the old version keeps serving.")
@@ -367,17 +369,24 @@ class Pipeline:
         """Checks for every rule, kept by rule in the order's private folder."""
         checks = folder.read("checks") or {}
         examiner = Examiner(self.router, mold, findings.tools, findings.samples)
+        refused, new = folder.read("refused-checks") or [], set()
         for rule in (r for r in mold["rules"] if r["id"] not in checks):
             async with self._stage(order, "examine", route="examine") as entry:
                 entry["note"] = f"rule {rule['id']}"
                 try:
-                    written = await examiner.write(rule, entry["call"])
+                    written = await examiner.write(rule, entry["call"], _settled(checks, mold, new))
                 except ModelError as error:
                     # The rule stays without a check, which the gate does not accept. It is tried once more there.
                     log.warning("no check for rule %s: %s", rule["id"], error)
                     entry["outcome"], entry["note"] = "failed", f"rule {rule['id']}: {error}"[:500]
                     continue
+                finally:  # nothing is left out silently
+                    if examiner.refused:
+                        refused += examiner.refused
+                        examiner.refused = []
+                        folder.write("refused-checks", refused)
                 checks[rule["id"]] = [c | {"id": f"{rule['id']}-{n}"} for n, c in enumerate(written, 1)]
+                new.add(rule["id"])
                 entry["note"] += f": {len(written)} checks"
                 folder.write("checks", checks)
         return checks
@@ -455,18 +464,22 @@ class Pipeline:
         examiner = Examiner(self.router, mold, findings.tools, findings.samples)
         changed = False
         looks = [c["check"] for c in corrections]
-        for check_id in sorted({r.check_id for r in results if not r.passed and r.way != "handover"}):
+        doubtful = {r.check_id for r in results if not r.passed and r.way != "handover"}
+        for check_id in sorted(doubtful):
             if looks.count(check_id) >= 2:
                 continue
             group, place = next((g, i) for g in checks.values() for i, c in enumerate(g) if c["id"] == check_id)
             failed = [r for r in results if r.check_id == check_id and not r.passed]
             try:
-                right, working, better = await examiner.look_again(group[place], failed, call, second=check_id in looks)
+                right, working, better = await examiner.look_again(
+                    group[place], failed, call, second=check_id in looks,
+                    others=[c for g in checks.values() for c in g if c.get("id") not in doubtful])
             except ModelError as error:
                 log.warning("check %s could not be looked at again: %s", check_id, error)
                 continue
             corrections.append({"check": check_id, "at": utc_now_iso(), "check_was_right": right, "working": working,
                                 "before": group[place], "after": better})
+            doubtful.discard(check_id)  # looked at again, so from here on the others must agree with it
             if better:
                 group[place], changed = better | {"id": check_id}, True
         return changed
@@ -518,6 +531,13 @@ def verdict(mold, checks: dict[str, list[dict[str, Any]]], results: list[Result]
             "runs": len(results), "failed_runs": len(failed), "failed_checks": sorted({r.check_id for r in failed}),
             "rules_without_check": missing, "coverage": coverage,
             "runs_of_money_rules": {r["id"]: sum(r["id"] in x.rules for x in results) for r in mold["rules"] if r["kind"] == "money"}}
+
+
+def _settled(checks: dict[str, list[dict[str, Any]]], mold: dict[str, Any], new: set[str]) -> list[dict[str, Any]]:
+    """The checks that a new one must not contradict. After a change, an old check that a changed rule decides may be outdated:
+    it still runs in the gate, but it has no say about the new ones."""
+    changed = {*mold.get("changed_rules", ()), *mold.get("removed_rules", ())}
+    return [c for rule, group in checks.items() for c in group if rule in new or not changed & set(c["rules"])]
 
 
 def _next_version(version: str) -> str:

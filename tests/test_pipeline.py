@@ -707,6 +707,34 @@ def test_a_change_goes_live_beside_the_old_version_without_losing_a_request(tmp_
     assert [r["text"] for r in new["rules"] if r["id"] in ("R1", "R4")] == [MOLD["rules"][0]["text"], CHANGED_RULES[1]["text"]]
 
 
+class LiveFormatWorld(RehearsalWorld):
+    """The same fictional client, answering in the format that the live world used on 16 December: an envelope, and `personas`."""
+
+    def _handle(self, token, tool, given):
+        def envelope(ok, data, error=None):
+            return {"ok": ok, "data": data, "error": error, "grade": None}
+        try:
+            answer = super()._handle(token, tool, given)
+        except (ValueError, KeyError) as error:
+            return envelope(False, None, {"code": str(error.args[0]), "message": "refused by the stand-in"})
+        if tool == "view":
+            return envelope(True, {("personas" if k == "people" else k): v for k, v in answer.items()})
+        if tool in ("ask_person", "practice_reset", "mark_build_complete", "report_change_live"):
+            return envelope(True, answer)
+        return envelope(True, {"status": "ok", "replayed": False, "response": answer, "tool": tool})
+
+
+@linux
+def test_the_whole_way_works_with_the_answer_format_of_the_live_world(tmp_path):
+    world = LiveFormatWorld()
+    run = asyncio.run(build(tmp_path, ScriptedBuilder(GOOD, CHANGED), ScriptedModels(), world, shift=True, then_change=True))
+    report = run["report"]
+    assert report["payments_right"] and report["states_right"] == report["states"] and report["effects_of_repeats"] == 0, report
+    assert run["changed"]["result"] == "PASS", json.dumps(run["changed"])
+    assert [(r["version"], r["state"]) for r in run["releases"]] == [("1.0.0", "retired"), ("1.1.0", "live")]
+    assert world.questions and run["records"]["result"] == "PASS"
+
+
 @linux
 def test_a_change_that_loses_open_cases_is_refused_and_the_old_version_stays(tmp_path):
     forgetful = CHANGED.replace('f"approval/{', 'f"pending/{')  # passes every other check

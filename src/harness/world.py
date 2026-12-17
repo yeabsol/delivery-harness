@@ -37,6 +37,25 @@ CONTROL_ONCE = frozenset({"ask_person", "report_change_live"})
 DEFAULT_TRANSIENT = re.compile(r"\b(429|502|503|504)\b|temporarily unavailable|service unavailable|timed? ?out", re.I)
 
 
+TRANSIENT_CODES = frozenset({"unavailable", "timeout", "rate_limited"})
+
+
+class KeptOpen(httpx2.AsyncBaseTransport):
+    """One connection pool for the many short sessions of a live app, so each call does not set up TLS again."""
+
+    def __init__(self):
+        self._inner = httpx2.AsyncHTTPTransport()
+
+    async def handle_async_request(self, request):
+        return await self._inner.handle_async_request(request)
+
+    async def aclose(self):
+        return None  # a session ends; the pool stays until the harness does
+
+    async def close(self):
+        await self._inner.aclose()
+
+
 class WorldError(Exception):
     """A call the world refused, or that cannot safely be repeated."""
 
@@ -95,13 +114,14 @@ class WorldClient:
 
     def __init__(self, url: str, token: str, role: Role, *, retry: RetryPolicy = RetryPolicy(),
                  transient: re.Pattern[str] = DEFAULT_TRANSIENT, transport: httpx2.AsyncBaseTransport | None = None,
-                 reads: Set[str] = frozenset(), operations: OperationLog | None = None):
+                 reads: Set[str] = frozenset(), operations: OperationLog | None = None, open_envelope: bool = True):
         """`reads` names services that were checked to change nothing, for a world that does not mark them itself."""
         if not url or not token:
             raise ValueError(f"the {role} client needs the world address and its own token")
         self.url, self.role, self.retry, self.transient = url, role, retry, transient
         self._token, self._transport = token, transport
         self.reads, self._operations = frozenset(reads), operations
+        self.open_envelope = open_envelope  # the interim mode opens it itself and stays as it ran on 16 December
         self._schemas: dict[str, dict[str, Any]] | None = None
 
     def __repr__(self) -> str:
@@ -180,7 +200,7 @@ class WorldClient:
                 if self.transient.search(text):
                     raise _Refused(text[:300])
                 raise _Rejected(text[:300])
-            return data
+            return _opened(data, self.transient) if self.open_envelope else data
 
         # A failure before sending, such as no connection, is known to have changed nothing.
         def perform():
@@ -235,6 +255,25 @@ class _Refused(Exception):
 
 class _Rejected(Exception):
     """The service answered with a lasting error."""
+
+
+def _opened(answer: Any, transient: re.Pattern[str]) -> Any:
+    """The service's own answer inside the world's envelope {ok, data: {status, response}, error}, as the runs of 16 December
+    showed it. Answers without this envelope pass as they are. A failure inside it is never a success, whatever `ok` says."""
+    if not (isinstance(answer, dict) and type(answer.get("ok")) is bool and {"data", "error"} & answer.keys()):
+        return answer
+    data, error = answer.get("data"), answer.get("error")
+    wrapped = isinstance(data, dict) and "response" in data
+    inner = data["response"] if wrapped else data
+    status = data.get("status", "ok") if wrapped else "ok"
+    if answer["ok"] and not error and status == "ok":
+        return inner
+    error = error or (inner if isinstance(inner, dict) and (inner.get("code") or inner.get("error")) else None) or {"code": status}
+    code = error.get("code") or error.get("error") or error.get("status") if isinstance(error, dict) else error
+    text = json.dumps(error, ensure_ascii=False)
+    if transient.search(text) or code in TRANSIENT_CODES or status in TRANSIENT_CODES:
+        raise _Refused(text[:300])
+    raise _Rejected(json.dumps({"code": str(code if code and code != "ok" else "refused")[:60], "message": text[:200]}, ensure_ascii=False))
 
 
 @dataclass(frozen=True)

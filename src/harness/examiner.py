@@ -42,6 +42,10 @@ How it works:
 - While an approval is still open, expect only the request, unless a rule demands something else before the decision. Then that call
   needs "demanded_by": the exact words of that rule. A rule about how messages look does not demand a message. To test what follows
   the decision, add the decision.
+- An amount above an approval limit can never be paid without its approval. Expect only the request, or the request, the approval and the payment.
+- A record ends in one state. Where two rules name different final states, the first rule in the order decides.
+- Use only states that real records, tools or rules have. To test a case that waits, send the event that makes it wait.
+- Two checks of the same situation must expect the same.
 - Count days carefully from "now". Choose times in the middle of the day. Prefer simple numbers.
 - Wording is not compared. "text_contains": only words that the rules demand literally, such as a signature. If
   several words could be right, leave them out.
@@ -60,6 +64,7 @@ the rules require here, or if it demands words that the rules do not demand lite
 class Examiner:
     def __init__(self, router: Router, mold: dict[str, Any], tools: dict[str, dict[str, Any]], samples: list[dict[str, Any]]):
         self.router, self.mold, self.tools, self.samples = router, mold, tools, samples
+        self.refused: list[dict[str, Any]] = []  # checks that were left out, with the reason
 
     def _background(self) -> str:
         used = {s["tool"] for s in self.mold["services"]} | {g[k] for g in self.mold["guards"] for k in ("tool", "approval_tool")}
@@ -77,7 +82,7 @@ class Examiner:
             "BASE RECORDS\n" + "\n".join(f"{s['tool']} {json.dumps(s['arguments'])} -> {json.dumps(s['result'])[:900]}" for s in reads),
             "EVENT, an example\n" + json.dumps(example_event(self.mold))])
 
-    async def write(self, rule: dict[str, Any], call: For) -> list[dict[str, Any]]:
+    async def write(self, rule: dict[str, Any], call: For, others: list[dict[str, Any]] = ()) -> list[dict[str, Any]]:
         amount = ("three checks: one where the rule applies, one exactly at its limit, one just beyond the limit"
                   if rule["kind"] in ("decision", "money", "safety") else "one or two checks")
         tried = 0
@@ -85,18 +90,19 @@ class Examiner:
         def check(value: Any) -> list[dict[str, Any]]:
             nonlocal tried
             tried += 1
-            return self._check(value, rule["id"], keep_good=tried == 3)
+            return self._check(value, rule["id"], others, keep_good=tried == 3)
 
         return await self.router.complete_json(
             "examine", f"{TASK}\n\n{self._background()}\n\nWrite {amount} for rule {rule['id']}: {rule['text']}",
             check, call=call, max_tokens=3600)
 
-    def _check(self, value: Any, about: str, keep_good: bool = False) -> list[dict[str, Any]]:
+    def _check(self, value: Any, about: str, others: list[dict[str, Any]] = (), keep_good: bool = False) -> list[dict[str, Any]]:
         return check_checks(value, rule_ids={r["id"] for r in self.mold["rules"]}, about=about, mold=self.mold,
-                            tools=self.tools, samples=self.samples, keep_good=keep_good)
+                            tools=self.tools, samples=self.samples, keep_good=keep_good,
+                            others=others, refused=self.refused)
 
     async def look_again(self, check: dict[str, Any], results: list[Result],
-                         call: For, second: bool = False) -> tuple[bool, str, dict[str, Any] | None]:
+                         call: For, second: bool = False, others: list[dict[str, Any]] = ()) -> tuple[bool, str, dict[str, Any] | None]:
         """Is the check right? The examiner sees what the product did, never its code. A second look goes to another examiner model."""
         avoid = tuple(self.router.candidates("review_check")[:1]) if second else ()
         seen = [{"actions": r.actions, "answers": r.answers, "problems": r.problems, "difference": r.private,
@@ -117,7 +123,7 @@ class Examiner:
                 better = better["checks"][0]
             if not isinstance(better, dict):
                 raise ValueError("the check was wrong, so the corrected check is needed")
-            return False, working, self._check({"checks": [better]}, about)[0]
+            return False, working, self._check({"checks": [better]}, about, others)[0]
 
         return await self.router.complete_json(
             "review_check", f"{TASK}\n\n{self._background()}\n\nYOUR CHECK\n{json.dumps(shown)}\n\n"
