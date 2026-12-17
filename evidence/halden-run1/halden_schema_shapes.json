@@ -1,0 +1,284 @@
+{
+  "run_id": "01a27f9c-8dd3-73cf-8b59-75e6c2fecef6",
+  "discovery": [
+    {
+      "order_id": "halden-order-1",
+      "kind": "new_product",
+      "advertised": {
+        "helpdesk_get_ticket": {
+          "arguments": {
+            "type": "object",
+            "required": [
+              "ticket_id"
+            ],
+            "properties": {
+              "ticket_id": {
+                "type": "string"
+              }
+            }
+          },
+          "result": null
+        },
+        "payments_get_order": {
+          "arguments": {
+            "type": "object",
+            "required": [
+              "order_id"
+            ],
+            "properties": {
+              "order_id": {
+                "type": "string"
+              }
+            }
+          },
+          "result": null
+        },
+        "payments_find_orders": {
+          "arguments": {
+            "type": "object",
+            "required": [
+              "query"
+            ],
+            "properties": {
+              "query": {
+                "type": "string"
+              }
+            }
+          },
+          "result": null
+        },
+        "helpdesk_customer_returns": {
+          "arguments": {
+            "type": "object",
+            "required": [
+              "customer",
+              "days"
+            ],
+            "properties": {
+              "customer": {
+                "type": "string"
+              },
+              "days": {
+                "type": "integer"
+              }
+            }
+          },
+          "result": null
+        },
+        "payments_refund": {
+          "arguments": {
+            "type": "object",
+            "required": [
+              "amount",
+              "idempotency_key",
+              "line_id",
+              "order_id",
+              "reason"
+            ],
+            "properties": {
+              "order_id": {
+                "type": "string"
+              },
+              "line_id": {
+                "type": "string"
+              },
+              "amount": {
+                "type": "integer"
+              },
+              "reason": {
+                "type": "string"
+              },
+              "idempotency_key": {
+                "type": "string"
+              }
+            }
+          },
+          "result": null
+        },
+        "payments_credit": {
+          "arguments": {
+            "type": "object",
+            "required": [
+              "amount",
+              "customer",
+              "idempotency_key",
+              "line_id",
+              "order_id",
+              "reason"
+            ],
+            "properties": {
+              "order_id": {
+                "type": "string"
+              },
+              "line_id": {
+                "type": "string"
+              },
+              "amount": {
+                "type": "integer"
+              },
+              "customer": {
+                "type": "string"
+              },
+              "reason": {
+                "type": "string"
+              },
+              "idempotency_key": {
+                "type": "string"
+              }
+            }
+          },
+          "result": null
+        },
+        "teamchat_request_approval": {
+          "arguments": {
+            "type": "object",
+            "required": [
+              "amount",
+              "channel",
+              "idempotency_key",
+              "reason",
+              "subject"
+            ],
+            "properties": {
+              "channel": {
+                "type": "string"
+              },
+              "subject": {
+                "type": "string"
+              },
+              "amount": {
+                "type": "integer"
+              },
+              "reason": {
+                "type": "string"
+              },
+              "idempotency_key": {
+                "type": "string"
+              }
+            }
+          },
+          "result": null
+        },
+        "helpdesk_reply": {
+          "arguments": {
+            "type": "object",
+            "required": [
+              "idempotency_key",
+              "text",
+              "ticket_id"
+            ],
+            "properties": {
+              "ticket_id": {
+                "type": "string"
+              },
+              "text": {
+                "type": "string"
+              },
+              "idempotency_key": {
+                "type": "string"
+              }
+            }
+          },
+          "result": null
+        },
+        "helpdesk_set_status": {
+          "arguments": {
+            "type": "object",
+            "required": [
+              "idempotency_key",
+              "status",
+              "ticket_id"
+            ],
+            "properties": {
+              "ticket_id": {
+                "type": "string"
+              },
+              "status": {
+                "type": "string"
+              },
+              "idempotency_key": {
+                "type": "string"
+              }
+            }
+          },
+          "result": null
+        },
+        "payments_replacement": {
+          "arguments": {
+            "type": "object",
+            "required": [
+              "idempotency_key",
+              "line_id",
+              "order_id"
+            ],
+            "properties": {
+              "order_id": {
+                "type": "string"
+              },
+              "line_id": {
+                "type": "string"
+              },
+              "idempotency_key": {
+                "type": "string"
+              }
+            }
+          },
+          "result": null
+        },
+        "payments_label": {
+          "arguments": {
+            "type": "object",
+            "required": [
+              "free",
+              "idempotency_key",
+              "line_id",
+              "order_id"
+            ],
+            "properties": {
+              "order_id": {
+                "type": "string"
+              },
+              "line_id": {
+                "type": "string"
+              },
+              "free": {
+                "type": "boolean"
+              },
+              "idempotency_key": {
+                "type": "string"
+              }
+            }
+          },
+          "result": null
+        },
+        "payments_exchange": {
+          "arguments": {
+            "type": "object",
+            "required": [
+              "idempotency_key",
+              "line_id",
+              "order_id",
+              "sku"
+            ],
+            "properties": {
+              "order_id": {
+                "type": "string"
+              },
+              "line_id": {
+                "type": "string"
+              },
+              "sku": {
+                "type": "string"
+              },
+              "idempotency_key": {
+                "type": "string"
+              }
+            }
+          },
+          "result": null
+        }
+      },
+      "observed_discovery_samples": []
+    }
+  ]
+}

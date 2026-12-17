@@ -1,0 +1,13 @@
+ticket | decision | rule | amount | approval needed | calls made | status
+E1 | refund | R1, R5, R6 | $172.00 | no | [('refund', 'L1', 17200)] | ['solved'] | ['handled']
+E2 | refund | R1, R5, R6 | $412.00 | yes | [('refund', 'L1', 41200)] | ['solved'] | ['deferred', 'handled', 'handled']
+E3 | offer | R2, R5, R6 | $152.00 | no | [] | ['waiting_on_customer'] | ['handled']
+E3 after change | offer | R2, R5, R6 | $167.20 | no | [] | ['waiting_on_customer'] | ['handled']
+E4 in stock | replacement | R3, R5, R6 | $51.95 | no | [('replacement', 'L1', None), ('label', 'L1', None)] | ['solved'] | ['handled']
+E4 out of stock | refund | R3, R5, R6 | $51.95 | no | [('refund', 'L1', 4500), ('refund', 'SHIP', 695)] | ['solved'] | ['handled']
+E5 | decline | R4 | $0.00 | no | [] | ['solved'] | ['handled']
+E6 | identify | R9 | $0.00 | no | [] | ['waiting_on_customer'] | ['handled']
+E7 | human | R8, R9 | $0.00 | no | [] | ['with_person'] | ['handled']
+E8 | human | R11 | $0.00 | no | [] | ['with_person'] | ['handled']
+E9 | refund | R1, R5, R6, R12 | $43.43 | no | [('refund', 'L1', 4343)] | ['solved'] | ['handled']
+E10 | human | R11 | $0.00 | no | [] | ['with_person'] | ['handled']

@@ -1,0 +1,26 @@
+Docker recovery check, 17 December 2026, read-only. Databases opened read-only or copied inside a temporary container without network.
+2026-12-17T07:23:55Z
+Run 3 image sha256:ff893118808e3087477e737bc97ec821d20ff3ed1f66351af22cf88f4f20a1d4 linux/amd64
+trp2-week2-interim-run3-harness-1 | trp2-harness:interim-09bfd1f | Up 4 minutes
+trp2-week2-interim-run2-harness-1 | trp2-harness:interim-bdb2bc2 | Exited (0) 13 hours ago
+trp2-week2-interim-harness-1 | trp2-harness:interim-d770985 | Exited (0) 14 hours ago
+trp2-week2-harness-1 | trp2-harness:m1 | Up 4 minutes
+trp2-week2-tunnel-1 | 5abf1877ad24 | Up 4 minutes
+== running: trp2-week2-interim-run3-harness-1
+credentials.sqlite3 ok foreign keys broken: 0 {}
+harness.sqlite3 ok foreign keys broken: 0 {'orders': 4, 'releases': 2, 'deliveries': 72, 'ledger': 4, 'conversations': 48, 'model_calls': 43, 'service_calls': 234, 'approvals': 5}
+relay_inbox.sqlite3 ok foreign keys broken: 0 {}
+2026-12-17 07:19:39,024 INFO harness.relay relay connected
+== running: trp2-week2-harness-1
+credentials.sqlite3 ok foreign keys broken: 0 {}
+harness.sqlite3 ok foreign keys broken: 0 {'orders': 14, 'releases': 0, 'deliveries': 16, 'ledger': 0}
+relay_inbox.sqlite3 ok foreign keys broken: 0 {}
+2026-12-17 07:19:38,571 INFO harness.relay relay connected
+== stopped: trp2-week2-interim-run2_interim-data
+credentials.sqlite3 ok foreign keys broken: 0 {}
+harness.sqlite3 ok foreign keys broken: 0 {'orders': 4, 'releases': 2, 'deliveries': 54, 'ledger': 4, 'conversations': 13, 'model_calls': 78, 'service_calls': 394, 'approvals': 3}
+relay_inbox.sqlite3 ok foreign keys broken: 0 {}
+== stopped: trp2-week2-interim_interim-data
+credentials.sqlite3 ok foreign keys broken: 0 {}
+harness.sqlite3 ok foreign keys broken: 0 {'orders': 6, 'releases': 4, 'deliveries': 51, 'ledger': 8, 'conversations': 0, 'model_calls': 49, 'service_calls': 166, 'approvals': 0}
+relay_inbox.sqlite3 ok foreign keys broken: 0 {}

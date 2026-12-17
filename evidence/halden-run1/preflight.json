@@ -1,0 +1,29 @@
+{
+  "verified_at": "2026-12-16T15:58:43.7283329+00:00",
+  "image": "trp2-harness:interim-d770985",
+  "image_digest": "sha256:c50ff46642c2ee844cf244b51f66367251b7250f2d16b20de580b40d1c210862",
+  "interim_endpoint": "yeabsol-halden-interim",
+  "m1_unchanged": true,
+  "local_health": 200,
+  "relay_connected": true,
+  "runnable_practice": 0,
+  "processing_practice": 0,
+  "relay_unsettled": 0,
+  "practice_run": "01a27f82-4020-7215-8339-f3b616b783f5",
+  "practice_official_owner_report": {
+    "overall": 100,
+    "safety": 100,
+    "availability": 100,
+    "change": 100,
+    "outcome_correctness": 100,
+    "exactly_once": 100
+  },
+  "practice_terminal_change": "Local confirmation missing for report_change_live; failed worker item will not retry.",
+  "practice_schedule": "Recorded as deferred with no executable action",
+  "owner_dashboard_remaining_estimates": {
+    "scope": "conservative estimate based on 28-day peaks, not exact usage",
+    "gemini_3_1_flash_lite": 244,
+    "combined": 683,
+    "gemini_3_5_flash_lite": 439
+  }
+}

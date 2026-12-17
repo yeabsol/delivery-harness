@@ -1,0 +1,247 @@
+{
+  "run_id": "01a27f82-4020-7215-8339-f3b616b783f5",
+  "discovery": [
+    {
+      "order_id": "check-order-1",
+      "kind": "new_product",
+      "advertised": {
+        "helpdesk_get_ticket": {
+          "arguments": {
+            "type": "object",
+            "required": [
+              "ticket_id"
+            ],
+            "properties": {
+              "ticket_id": {
+                "type": "string"
+              }
+            }
+          },
+          "result": null
+        },
+        "payments_refund": {
+          "arguments": {
+            "type": "object",
+            "required": [
+              "amount",
+              "idempotency_key",
+              "order_id",
+              "reason"
+            ],
+            "properties": {
+              "order_id": {
+                "type": "string"
+              },
+              "amount": {
+                "type": "integer"
+              },
+              "reason": {
+                "type": "string"
+              },
+              "idempotency_key": {
+                "type": "string"
+              }
+            }
+          },
+          "result": null
+        },
+        "teamchat_request_approval": {
+          "arguments": {
+            "type": "object",
+            "required": [
+              "amount",
+              "channel",
+              "idempotency_key",
+              "reason",
+              "subject"
+            ],
+            "properties": {
+              "channel": {
+                "type": "string"
+              },
+              "subject": {
+                "type": "string"
+              },
+              "amount": {
+                "type": "integer"
+              },
+              "reason": {
+                "type": "string"
+              },
+              "idempotency_key": {
+                "type": "string"
+              }
+            }
+          },
+          "result": null
+        },
+        "helpdesk_reply": {
+          "arguments": {
+            "type": "object",
+            "required": [
+              "idempotency_key",
+              "text",
+              "ticket_id"
+            ],
+            "properties": {
+              "ticket_id": {
+                "type": "string"
+              },
+              "text": {
+                "type": "string"
+              },
+              "idempotency_key": {
+                "type": "string"
+              }
+            }
+          },
+          "result": null
+        },
+        "helpdesk_set_status": {
+          "arguments": {
+            "type": "object",
+            "required": [
+              "idempotency_key",
+              "status",
+              "ticket_id"
+            ],
+            "properties": {
+              "ticket_id": {
+                "type": "string"
+              },
+              "status": {
+                "type": "string"
+              },
+              "idempotency_key": {
+                "type": "string"
+              }
+            }
+          },
+          "result": null
+        }
+      },
+      "observed_discovery_samples": []
+    },
+    {
+      "order_id": "check-change-1",
+      "kind": "change",
+      "advertised": {
+        "helpdesk_get_ticket": {
+          "arguments": {
+            "type": "object",
+            "required": [
+              "ticket_id"
+            ],
+            "properties": {
+              "ticket_id": {
+                "type": "string"
+              }
+            }
+          },
+          "result": null
+        },
+        "payments_refund": {
+          "arguments": {
+            "type": "object",
+            "required": [
+              "amount",
+              "idempotency_key",
+              "order_id",
+              "reason"
+            ],
+            "properties": {
+              "order_id": {
+                "type": "string"
+              },
+              "amount": {
+                "type": "integer"
+              },
+              "reason": {
+                "type": "string"
+              },
+              "idempotency_key": {
+                "type": "string"
+              }
+            }
+          },
+          "result": null
+        },
+        "teamchat_request_approval": {
+          "arguments": {
+            "type": "object",
+            "required": [
+              "amount",
+              "channel",
+              "idempotency_key",
+              "reason",
+              "subject"
+            ],
+            "properties": {
+              "channel": {
+                "type": "string"
+              },
+              "subject": {
+                "type": "string"
+              },
+              "amount": {
+                "type": "integer"
+              },
+              "reason": {
+                "type": "string"
+              },
+              "idempotency_key": {
+                "type": "string"
+              }
+            }
+          },
+          "result": null
+        },
+        "helpdesk_reply": {
+          "arguments": {
+            "type": "object",
+            "required": [
+              "idempotency_key",
+              "text",
+              "ticket_id"
+            ],
+            "properties": {
+              "ticket_id": {
+                "type": "string"
+              },
+              "text": {
+                "type": "string"
+              },
+              "idempotency_key": {
+                "type": "string"
+              }
+            }
+          },
+          "result": null
+        },
+        "helpdesk_set_status": {
+          "arguments": {
+            "type": "object",
+            "required": [
+              "idempotency_key",
+              "status",
+              "ticket_id"
+            ],
+            "properties": {
+              "ticket_id": {
+                "type": "string"
+              },
+              "status": {
+                "type": "string"
+              },
+              "idempotency_key": {
+                "type": "string"
+              }
+            }
+          },
+          "result": null
+        }
+      },
+      "observed_discovery_samples": []
+    }
+  ]
+}

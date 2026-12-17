@@ -1,0 +1,426 @@
+{
+  "summary": {
+    "time_epoch": 1797436606.0780525,
+    "runs": [
+      {
+        "run_id": "check-run_id",
+        "product_ids": [
+          "prd-7504b3520744"
+        ]
+      },
+      {
+        "run_id": "01a27f82-4020-7215-8339-f3b616b783f5",
+        "product_ids": [
+          "prd-57572c5eaeab"
+        ]
+      }
+    ],
+    "work": [
+      {
+        "kind": "delivery",
+        "state": "done",
+        "n": 4
+      },
+      {
+        "kind": "order",
+        "state": "done",
+        "n": 3
+      },
+      {
+        "kind": "order",
+        "state": "failed",
+        "n": 1
+      }
+    ],
+    "unresolved_actions": [
+      {
+        "product_id": "prd-57572c5eaeab",
+        "action": "report_change_live",
+        "state": "started",
+        "n": 1
+      }
+    ],
+    "relay": [
+      {
+        "kind": "call",
+        "settled_as": "accepted",
+        "n": 12
+      },
+      {
+        "kind": "health",
+        "settled_as": "accepted",
+        "n": 3
+      }
+    ],
+    "practice_product_overlap": false,
+    "orders": [
+      {
+        "run_id": "check-run_id",
+        "order_id": "check-order_id",
+        "kind": "new_product",
+        "product_id": "prd-7504b3520744",
+        "state": "queued",
+        "stage": "no_world",
+        "created_at": "2026-12-16T15:38:35.186Z",
+        "updated_at": "2026-12-16T15:38:35.221Z",
+        "indicators": []
+      },
+      {
+        "run_id": "check-run_id",
+        "order_id": "check-order_id-change",
+        "kind": "change",
+        "product_id": "prd-7504b3520744",
+        "state": "queued",
+        "stage": "no_world",
+        "created_at": "2026-12-16T15:38:39.931Z",
+        "updated_at": "2026-12-16T15:38:39.962Z",
+        "indicators": []
+      },
+      {
+        "run_id": "01a27f82-4020-7215-8339-f3b616b783f5",
+        "order_id": "check-order-1",
+        "kind": "new_product",
+        "product_id": "prd-57572c5eaeab",
+        "state": "live",
+        "stage": "live",
+        "created_at": "2026-12-16T15:40:35.188Z",
+        "updated_at": "2026-12-16T15:40:51.49Z",
+        "indicators": []
+      },
+      {
+        "run_id": "01a27f82-4020-7215-8339-f3b616b783f5",
+        "order_id": "check-change-1",
+        "kind": "change",
+        "product_id": "prd-57572c5eaeab",
+        "state": "failed",
+        "stage": "failed",
+        "created_at": "2026-12-16T15:41:03.266Z",
+        "updated_at": "2026-12-16T15:41:20.965Z",
+        "indicators": [
+          "uncertain"
+        ]
+      }
+    ]
+  },
+  "run_id": "01a27f82-4020-7215-8339-f3b616b783f5",
+  "orders": [
+    {
+      "run_id": "01a27f82-4020-7215-8339-f3b616b783f5",
+      "order_id": "check-order-1",
+      "product_id": "prd-57572c5eaeab",
+      "kind": "new_product",
+      "state": "live",
+      "stage": "live",
+      "virtual_now": "2026-01-05T09:00:00Z",
+      "created_at": "2026-12-16T15:40:35.188Z",
+      "updated_at": "2026-12-16T15:40:51.49Z",
+      "order_shape": {
+        "client_name": "str",
+        "kind": "str",
+        "model_gateway": "NoneType",
+        "order_id": "str",
+        "product_id": "NoneType",
+        "request_text": "str",
+        "run_id": "str",
+        "virtual_now": "str",
+        "world": "dict"
+      },
+      "world_shape": {
+        "app_token": "str",
+        "expires_at": "str",
+        "factory_token": "str",
+        "inbound_secret": "str",
+        "inbound_url": "str",
+        "mcp_url": "str",
+        "webhook_secret": "str"
+      },
+      "change_signals": {
+        "45_day": false,
+        "10_percent": false,
+        "150_limit": false
+      },
+      "indicators": []
+    },
+    {
+      "run_id": "01a27f82-4020-7215-8339-f3b616b783f5",
+      "order_id": "check-change-1",
+      "product_id": "prd-57572c5eaeab",
+      "kind": "change",
+      "state": "failed",
+      "stage": "failed",
+      "virtual_now": "2026-01-05T09:02:30Z",
+      "created_at": "2026-12-16T15:41:03.266Z",
+      "updated_at": "2026-12-16T15:41:20.965Z",
+      "order_shape": {
+        "client_name": "str",
+        "kind": "str",
+        "model_gateway": "NoneType",
+        "order_id": "str",
+        "product_id": "str",
+        "request_text": "str",
+        "run_id": "str",
+        "virtual_now": "str",
+        "world": "dict"
+      },
+      "world_shape": {
+        "app_token": "str",
+        "expires_at": "str",
+        "factory_token": "str",
+        "inbound_secret": "str",
+        "inbound_url": "str",
+        "mcp_url": "str",
+        "webhook_secret": "str"
+      },
+      "change_signals": {
+        "45_day": false,
+        "10_percent": false,
+        "150_limit": false
+      },
+      "indicators": [
+        "uncertain"
+      ]
+    }
+  ],
+  "deliveries": [
+    {
+      "run_id": "01a27f82-4020-7215-8339-f3b616b783f5",
+      "product_id": "prd-57572c5eaeab",
+      "request_id": "CK-1",
+      "kind": "ticket.created",
+      "virtual_now": "2026-01-05T09:01:30Z",
+      "state": "done",
+      "attempts": 1,
+      "received_at": "2026-12-16T15:40:55.141Z",
+      "answered_at": "2026-12-16T15:40:58.984Z",
+      "completed_at": "2026-12-16T15:40:58.983Z",
+      "served_by_version": "1.0.0",
+      "payload_shape": {
+        "order_id": "str",
+        "ticket_id": "str"
+      },
+      "links": {
+        "ticket_id": "bddb0050764a",
+        "order_id": "f252c9b74367"
+      },
+      "payload_amount": null,
+      "payload_decision": null,
+      "deadline_epoch": 1797435715.1052628,
+      "first_status": "handled",
+      "final_status": "handled"
+    },
+    {
+      "run_id": "01a27f82-4020-7215-8339-f3b616b783f5",
+      "product_id": "prd-57572c5eaeab",
+      "request_id": "CK-2",
+      "kind": "ticket.created",
+      "virtual_now": "2026-01-05T09:03:00Z",
+      "state": "done",
+      "attempts": 1,
+      "received_at": "2026-12-16T15:41:04.858Z",
+      "answered_at": "2026-12-16T15:41:06.262Z",
+      "completed_at": "2026-12-16T15:41:06.262Z",
+      "served_by_version": "1.0.0",
+      "payload_shape": {
+        "order_id": "str",
+        "ticket_id": "str"
+      },
+      "links": {
+        "ticket_id": "8c0bd2d9f55f",
+        "order_id": "f34cbfd8d19b"
+      },
+      "payload_amount": null,
+      "payload_decision": null,
+      "deadline_epoch": 1797435724.7534068,
+      "first_status": "handled",
+      "final_status": "handled"
+    },
+    {
+      "run_id": "01a27f82-4020-7215-8339-f3b616b783f5",
+      "product_id": "prd-57572c5eaeab",
+      "request_id": "schedule-1",
+      "kind": "schedule.daily_summary",
+      "virtual_now": "2026-01-05T09:04:00Z",
+      "state": "done",
+      "attempts": 1,
+      "received_at": "2026-12-16T15:41:10.556Z",
+      "answered_at": "2026-12-16T15:41:10.572Z",
+      "completed_at": "2026-12-16T15:41:10.572Z",
+      "served_by_version": "1.0.0",
+      "payload_shape": {
+        "job": "str"
+      },
+      "links": {},
+      "payload_amount": null,
+      "payload_decision": null,
+      "deadline_epoch": 1797435730.4681077,
+      "first_status": "deferred",
+      "final_status": "deferred"
+    }
+  ],
+  "calls": [
+    {
+      "call_id": 1,
+      "at": "2026-12-16T15:40:58.967Z",
+      "product_id": "prd-57572c5eaeab",
+      "version": "1.0.0",
+      "request_id": "CK-1",
+      "tool": "helpdesk_get_ticket",
+      "outcome": "ok",
+      "latency_ms": 2821,
+      "key_hash": null,
+      "arg_shape": {
+        "ticket_id": "str"
+      },
+      "links": {
+        "ticket_id": "bddb0050764a"
+      },
+      "money": {},
+      "status": null,
+      "reason_rules": [],
+      "indicators": []
+    },
+    {
+      "call_id": 2,
+      "at": "2026-12-16T15:41:06.25Z",
+      "product_id": "prd-57572c5eaeab",
+      "version": "1.0.0",
+      "request_id": "CK-2",
+      "tool": "helpdesk_get_ticket",
+      "outcome": "ok",
+      "latency_ms": 1369,
+      "key_hash": null,
+      "arg_shape": {
+        "ticket_id": "str"
+      },
+      "links": {
+        "ticket_id": "8c0bd2d9f55f"
+      },
+      "money": {},
+      "status": null,
+      "reason_rules": [],
+      "indicators": []
+    }
+  ],
+  "cases": [],
+  "business_actions": [
+    {
+      "product_id": "prd-57572c5eaeab",
+      "action": "report_change_live",
+      "state": "started",
+      "created_at": "2026-12-16T15:41:11.735Z",
+      "completed_at": null,
+      "key_hash": "6013f3db415a",
+      "result_shape": {},
+      "result_status": null
+    }
+  ],
+  "approvals": [],
+  "models": [],
+  "practice_schedule": [
+    {
+      "product_id": "prd-57572c5eaeab",
+      "kind": "schedule.daily_summary",
+      "virtual_now": "2026-01-05T09:04:00Z",
+      "state": "awaiting_requirements",
+      "payload_shape": {
+        "job": "str"
+      },
+      "updated_at": "2026-12-16T15:41:10.568Z"
+    }
+  ],
+  "order_work": [
+    {
+      "state": "done",
+      "attempts": 1,
+      "created_at": "2026-12-16T15:40:35.188Z",
+      "updated_at": "2026-12-16T15:40:51.497Z",
+      "order_id": "check-order-1",
+      "indicators": []
+    },
+    {
+      "state": "failed",
+      "attempts": 2,
+      "created_at": "2026-12-16T15:41:03.266Z",
+      "updated_at": "2026-12-16T15:41:20.951Z",
+      "order_id": "check-change-1",
+      "indicators": [
+        "uncertain"
+      ]
+    }
+  ],
+  "ledger": [
+    {
+      "product_id": "prd-57572c5eaeab",
+      "order_id": "check-order-1",
+      "stage": "mold",
+      "harness": "direct",
+      "model": "none",
+      "started_at": "2026-12-16T15:40:39.846Z",
+      "finished_at": "2026-12-16T15:40:39.909Z",
+      "duration_ms": 49,
+      "outcome": "ok",
+      "commit_sha": null,
+      "indicators": []
+    },
+    {
+      "product_id": "prd-57572c5eaeab",
+      "order_id": "check-order-1",
+      "stage": "interim-artifact",
+      "harness": "direct",
+      "model": "none",
+      "started_at": "2026-12-16T15:40:45.011Z",
+      "finished_at": "2026-12-16T15:40:47.605Z",
+      "duration_ms": 2519,
+      "outcome": "ok",
+      "commit_sha": "e69cecc6eb95efe9b4c593f018bd4951b0399a85",
+      "indicators": []
+    },
+    {
+      "product_id": "prd-57572c5eaeab",
+      "order_id": "check-change-1",
+      "stage": "mold",
+      "harness": "direct",
+      "model": "none",
+      "started_at": "2026-12-16T15:41:06.139Z",
+      "finished_at": "2026-12-16T15:41:06.206Z",
+      "duration_ms": 53,
+      "outcome": "ok",
+      "commit_sha": null,
+      "indicators": []
+    },
+    {
+      "product_id": "prd-57572c5eaeab",
+      "order_id": "check-change-1",
+      "stage": "interim-artifact",
+      "harness": "direct",
+      "model": "none",
+      "started_at": "2026-12-16T15:41:07.259Z",
+      "finished_at": "2026-12-16T15:41:09.601Z",
+      "duration_ms": 2333,
+      "outcome": "ok",
+      "commit_sha": "8e92e9ecf71b0f6e4e2b623d65f6968ac7f14c5a",
+      "indicators": []
+    }
+  ],
+  "discovery": [],
+  "releases": [
+    {
+      "product_id": "prd-57572c5eaeab",
+      "version": "1.0.0",
+      "order_id": "check-order-1",
+      "state": "retired",
+      "commit_sha": "e69cecc6eb95efe9b4c593f018bd4951b0399a85",
+      "created_at": "2026-12-16T15:40:49.689Z",
+      "live_at": "2026-12-16T15:40:49.7Z"
+    },
+    {
+      "product_id": "prd-57572c5eaeab",
+      "version": "1.1.0",
+      "order_id": "check-change-1",
+      "state": "live",
+      "commit_sha": "8e92e9ecf71b0f6e4e2b623d65f6968ac7f14c5a",
+      "created_at": "2026-12-16T15:41:11.726Z",
+      "live_at": "2026-12-16T15:41:11.732Z"
+    }
+  ]
+}
