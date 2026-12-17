@@ -15,7 +15,7 @@ from collections.abc import Awaitable, Callable
 from dataclasses import dataclass, field
 from typing import Any
 
-from .approvals import CONFIRMED, hold, name_proof, note_units, paying
+from .approvals import CONFIRMED, hold, name_proof, note_units, paying, settle_routes
 from .gateway import refusal_code, takes_key
 from .mold import SHAPE, check_approvals, check_mold, check_order, speaks_of_approval
 from .routing import For, Router
@@ -83,7 +83,8 @@ below. The people's answers and documents are the truth; do not add rules from y
 - "guards": one for every tool that a rule about approvals concerns, also when that rule is a default, with the ids of all rules about that
   approval. The limit is in the service's unit and is the number that a confirmed rule states; an amount above it needs approval. If
   nobody settled the amount, set limit to null: then every use waits for an approval. If no service can ask for the approval, set
-  approval_tool and approval_amount_field to null: then a person takes the case.
+  approval_tool and approval_amount_field to null: then a person takes the case. The rule about an approval also says where the client wants to
+  be asked and who may approve, exactly as the client said it; approval_route repeats the place. The harness accepts no other place or person.
 - Every tool that moves money needs a decision about approvals: a guard, or an entry in "no_approval" that names the confirmed rule which
   says that no approval is needed. If nobody said either, add a default rule that it waits for approval, and a guard with limit null. A rule with
   an approval limit states the action, the amount and its unit, such as "Refunds above 12000 cents need approval", and its source.ref names
@@ -242,6 +243,9 @@ _NOT_DONE = re.compile(r"error|fail|exception|unavailable|time[d_ -]*out|refused
                        r"abort|incomplete|unsuccess|^(?:no|none|null|false|0|never)$|\b[45]\d\d\b", re.I)
 
 
+_CARRIER = re.compile(r"^(?:data|result|response|body|payload|answer|output|value|reply|practice_reset)$", re.I)
+
+
 def did_reset(answer: Any) -> bool:
     """Does nothing in this answer speak against the reset? Each field that tells how it went has to agree, at any depth: `"reset": true` next to
     `"result": false` proves nothing. Wording that says neither is accepted, because the official guide does not describe the answer."""
@@ -258,19 +262,25 @@ def did_reset(answer: Any) -> bool:
                     return False
                 if isinstance(value, str) and not did_reset(value):
                     return False
+            elif _CARRIER.search(key) and value not in (None, "") and not did_reset(value):  # the answer itself in an envelope
+                return False
             elif isinstance(value, (dict, list)) and not did_reset(value):
                 return False
             elif isinstance(value, str) and re.search(r"message|detail|reason|note|text|description", key, re.I) and not did_reset(value):
                 return False
         return service_error(answer) is None
     if isinstance(answer, list):
-        return all(map(did_reset, answer))
+        return all(not 400 <= v < 600 if type(v) in (int, float) else did_reset(v) for v in answer)
+    if type(answer) in (int, float):  # 503 alone is an error, and 0 alone says nothing good
+        return answer == 1 or 200 <= answer < 300
     return answer is not False and not (isinstance(answer, str) and (_NOT_DONE.search(re.sub(r"\b(?:no|0|without(?: any)?) (?:errors?|failures?|problems?)\b", "", answer.strip(), flags=re.I))))
 
 
 _PASSING = re.compile(r"unavailable|time[d_ -]*out|too[_ ]many|rate[_ ]limit|try[_ ]again|temporar|overload|internal|\b(?:429|50[0234])\b|retry", re.I)
 
 
+NAMELESS = "it names no answer, no document and no part of the material"
+_SAYS_NOTHING = re.compile(r"\bnot my (?:field|area|department|job)\b|\bI (?:do not|don't) know\b|\bno idea\b|\bask (?:a colleague|somebody else|someone else)\b", re.I)
 MATERIAL = re.compile(r"\b(?:REQUEST|WORLD|SERVICES|PRACTICE COPY)\b")
 
 
@@ -285,7 +295,7 @@ def topic_problem(where: Any, rows: list[dict[str, Any]], documents: set[str]) -
     if silent := cited - usable(rows):
         return f"{', '.join(f'Q{n}' for n in sorted(silent))} got no answer that can be used"
     if not cited and not any(d and d in text for d in documents) and not MATERIAL.search(text):
-        return "it names no answer, no document and no part of the material"
+        return NAMELESS
     return None
 
 
@@ -567,6 +577,10 @@ class Discovery:
             if unknown := [q["person"] for q in plan["ask"] if q["person"] not in known]:
                 raise ValueError(f"there is nobody called {unknown}; the people are {sorted(known)}")
             rows, documents = self.store.conversation(self.order["order_id"]), set(map(str, self.findings.documents))
+            for topic, where in plan["topics"].items():  # the model calls it settled and only forgot the numbers: they are known from the reasons for asking
+                if topic_problem(where, rows, documents) == NAMELESS and (asked := [r["seq"] for r in rows if r["seq"] in usable(rows) and re.search(
+                        rf"\b{re.escape(str(topic))}\b", str(r["why"])) and _SAYS_NOTHING.search(str(r["answer"])) is None]):
+                    plan["topics"][topic] = ", ".join(f"Q{n}" for n in asked) + " (asked about this topic)"
             wrong = {t: why for t in TOPICS if (why := topic_problem(plan["topics"][t], rows, documents) if t in plan["topics"] else "it is missing")}
             if wrong and tried < 3:
                 raise ValueError("these topics are not settled: " + "; ".join(f"{t}: {why}" for t, why in wrong.items())
@@ -647,13 +661,13 @@ class Discovery:
             material += ("\n\nNOT SETTLED WHEN THE QUESTIONS ENDED (decide from the last answers; where they are silent, take the careful option "
                          "and mark it \"default\")\n" + "\n".join(f"- {TOPICS[t]}" for t in topics))
 
-        texts, tried = self._texts(rows), 0
+        texts, gave, tried = self._texts(rows), {f"Q{r['seq']}": r["person"] for r in rows}, 0
 
         def check(value: Any) -> dict[str, Any]:
             nonlocal tried
             tried += 1
             if _readable(value):
-                value = name_proof(value, self.findings.tools, texts)
+                value = settle_routes(name_proof(value, self.findings.tools, texts), self.findings.tools, people(self.findings.view), texts, gave)
                 if tried >= LAST_TRY:  # what the model could not settle is held, not guessed
                     value = hold(value, self.findings.tools, texts)
             found = check_mold(value, self.findings.tools, answers, set(self.findings.documents), texts=texts)
@@ -719,7 +733,11 @@ class Discovery:
             nonlocal tried
             tried += 1
             proof = self._texts(self.store.conversation(order_id)), set(changed)  # the other rules were proven by the first conversation
-            complete = name_proof(complete, tools, *proof)
+            complete = settle_routes(name_proof(complete, tools, *proof), tools, people(self.findings.view), proof[0],
+                                     {f"Q{r['seq']}": r["person"] for r in self.store.conversation(order_id)}, old["guards"])
+            new["guards"] = complete["guards"]
+            before = " ".join(str(v) for g in old["guards"] for v in (g.get("approval_route") or {}).values())  # proven by the first conversation too
+            proof = (proof[0] | {"the policy before": before} if before else proof[0]), proof[1]
             if tried >= LAST_TRY:
                 complete = hold(complete | {"open_points": base["open_points"]}, tools, *proof)
                 new |= {k: complete[k] for k in ("guards", "no_approval", "open_points") if k in complete}

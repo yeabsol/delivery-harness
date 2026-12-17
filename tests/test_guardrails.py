@@ -18,6 +18,7 @@ from test_service_examples import tool
 from harness import control, routing
 from harness.apps import RunHeld
 from harness.config import Settings
+from harness.consent import note_event
 from harness.discovery import Findings
 from harness.gateway import Gateway, Instance, NotNow
 from harness.mold import Guard
@@ -74,8 +75,9 @@ def test_the_real_query_for_known_runs_works(tmp_path, capsys):
 def test_a_stop_while_the_approval_is_checked_still_holds_the_payment(tmp_path):
     """Checking an approval can ask other services. A stop that arrives meanwhile counts."""
     store, services = store_in(tmp_path), Services()
-    instance, gateway = Instance("p", "1", services, [Guard(PAY, "amount", 12000, ASK, "amount")], store, "run"), Gateway(None)
+    instance, gateway = Instance("p", "1", services, [Guard(PAY, "amount", 12000, ASK, "amount", approval_route={"channel": "c"})], store, "run"), Gateway(None)
     checked = gateway._approved
+    note_event(store, "p", "rq", "loan.returned", {"loan_id": "L"}, "1")
 
     async def slow(*args):
         await checked(*args)

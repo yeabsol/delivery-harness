@@ -1,0 +1,11 @@
+Tests of the candidate on branch graded-blockers, Friday 18 December 2026, network closed. Image trp2-harness:candidate16 (ebd5b467e317), built from this commit's src, tests and scripts.
+
+Full suite:             1049 passed in 565.65s (0:09:25)
+Payment safety, run 1:  675 passed, 374 deselected in 247.45s (0:04:07)
+Payment safety, run 2:  675 passed, 374 deselected in 238.08s (0:03:58)
+Payment safety, run 3:  675 passed, 374 deselected in 252.96s (0:04:12)
+Planted bugs: blockers 19 of 19, latest 30 of 30, consent 16 of 16 caught.
+Codex's earlier scripts: see graded_blockers_codex_scripts.txt.
+Rehearsal M replay, offline and without models: second and third version 60 of 60 runs (evidence/rehearsal-m/replay.txt).
+
+Payment-safety selection: pytest -k "$K", with K from the earlier runs plus: or graded_blockers or rehearsal_m

@@ -15,6 +15,7 @@ from harness import jail
 from harness.builder import problems_in
 from harness.checks import Bench, Result, calculate, check_checks
 from harness.config import Settings
+from harness.consent import note_event
 from harness.discovery import MAX_QUESTIONS, TOPICS
 from harness.evidence import export, reconcile
 from harness.examiner import Examiner
@@ -23,10 +24,13 @@ from harness.gateway import Gateway, Instance, NotNow, Refusal
 from harness.mold import Guard, check_mold, render
 from harness.pipeline import SKELETON, _report, verdict
 from harness.routing import LIMITS, For, NoModel, Router, RunStopped, read_json
-from harness.store import Store
+from harness.store import Store, digest
 
 sys.path.insert(0, str(Path(__file__).parent.parent / "scripts"))
+import rehearsal_world  # noqa: E402
 from rehearsal_world import SERVICES, RehearsalWorld  # noqa: E402
+
+rehearsal_world.CHANNEL = "deposit-desk"  # the channel of these fixtures
 
 GOOD = (Path(__file__).parent / "juniper_logic.py").read_text(encoding="utf-8")
 TOOLS = {t.name: {"description": t.description, "input_schema": t.input_schema, "output_schema": None, "read_only": None}
@@ -45,14 +49,14 @@ MOLD = {
     "order_defaults": [{"first": "R5", "then": "R6", "reason": "a person decides"}], "open_points": ["R6"], "decisions": [],
     "events": [{"kind": "message.created", "means": "a message", "payload": {"message_id": "id"}, "product_must": "answer"}],
     "rules": [rule("R1", "On time and undamaged: the whole deposit.", "money"),
-              rule("R2", "Above 12000 cents needs approval.", "money"), rule("R3", "A damaged tool goes to staff."),
+              rule("R2", "Above 12000 cents needs approval.", "money"), rule("R3", "A damaged tool goes to staff. Requests to the treasurer go to the channel deposit-desk."),
               rule("R4", "500 cents less for each late day.", "money"), rule("R5", "An injury goes to staff.", "safety"),
               rule("R6", "Without a loan number, ask for it.", source={"type": "default", "ref": "", "reason": "careful"})],
     "readings": [{"name": "loan_id", "type": "text", "question": "Which loan number?"},
                  {"name": "injury", "type": "yes_no", "question": "Was somebody hurt?"}],
     "services": [{"tool": "loans_get", "use": "the loan"}],
     "guards": [{"tool": "loans_refund_deposit", "amount_field": "amount", "limit": 12000,
-                "approval_tool": "chat_request_approval", "approval_amount_field": "amount"}]}
+                "approval_tool": "chat_request_approval", "approval_amount_field": "amount", "approval_route": {"channel": "deposit-desk"}}]}
 PAY, ASK, STATUS = "loans_refund_deposit", "chat_request_approval", "desk_set_status"
 
 
@@ -162,6 +166,12 @@ class ScriptedBuilder:
 
 def store_in(tmp_path):
     return Store(tmp_path / "s" / "a.sqlite3")
+
+
+def finds(store, request, product="p", **answer):
+    """What the client's service answered about the message or record of this event. Only this connects a payment with it."""
+    given = dict(list(answer.items())[:1])
+    store.put_state(product, f"_look/{request}/{digest([given, answer])}", {"value": answer, "tool": "desk_get_message", "arguments": given}, "1")
 
 
 def router_on(store, transport=None, **options):
@@ -377,8 +387,9 @@ class Services:
 @pytest.fixture
 def desk(tmp_path):
     store, services = store_in(tmp_path), Services()
-    instance = Instance("p", "1.0.0", services, [Guard(PAY, "amount", 12000, ASK, "amount")], store, "run")
+    instance = Instance("p", "1.0.0", services, [Guard(PAY, "amount", 12000, ASK, "amount", approval_route={"channel": "c"})], store, "run")
     gateway = Gateway(router_on(store))
+    note_event(store, "p", "rq", "loan.returned", {"loan_id": "L"}, "1.0.0")
 
     def act(tool, once, approval_id=None, approves=None, **arguments):
         return asyncio.run(gateway.perform(

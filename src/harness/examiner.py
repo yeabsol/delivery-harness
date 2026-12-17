@@ -39,8 +39,10 @@ How it works:
 - The ids must agree: between the payload, the args, the records and the reading.
 - "expect.calls": every changing call with an amount must be listed, or the check fails. Do not list calls that the rules leave open.
 - Write amounts as a sum, in the services' unit: "=18000-800". The result is rounded half up at the end.
+- A rule about how messages look does not demand a message. Expect a message only where a rule says that the person is told, asked or answered.
 - An approval: the first requested one is "$approval_1". To decide it, add a delivery of kind "approval.decided" with payload
-  {"approval_id": "$approval_1", "decision": "approved" or "rejected", "amount": ..., "by": "someone", "event_id": "ev-1"}.
+  {"approval_id": "$approval_1", "decision": "approved" or "rejected", "amount": ..., "by": "someone", "event_id": "ev-1"}. "expect.status" is
+  then "deferred", because the first event waits.
   The approval request itself also belongs in "expect.calls".
 - "event" counts the deliveries from 1. With several deliveries every expected call is judged at its own event: the request at the event that needs it, the
   payment at the decision, and a later state at the event that the rule names. An action that comes too early or too late is a failure.
@@ -66,7 +68,8 @@ AGAIN = """A product behaved differently from your check. One of the two is wron
 step by step: which rule has priority, the day count, the amount, what else has to happen. The product's behaviour is not evidence;
 it may be wrong. The check must stay a check of the rule named first below: if another rule decides the situation, correct the records
 (amounts, dates, flags), not only the expected result. Your check is also wrong if it left out a payment, a request or a message that
-the rules require here, or if it demands words that the rules do not demand literally. Return only JSON:
+the rules require here, or if it demands words or a message that the rules do not demand. Compare the amounts in "world" with your expected amounts: the product only saw
+"world". Return only JSON:
 {"working": "your steps", "check_is_right": true or false, "check": the corrected check if it was wrong, otherwise null}"""
 
 

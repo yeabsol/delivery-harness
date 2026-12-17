@@ -24,6 +24,7 @@ import httpx2
 from mcp import Client
 from mcp.client.streamable_http import streamable_http_client
 
+from .models import watch_dispatch
 from .store import CredentialStore, RunStopped, Store, digest
 
 log = logging.getLogger(__name__)
@@ -262,11 +263,13 @@ class WorldClient:
             async def may_leave(request: httpx2.Request) -> None:
                 """The last moment before the bytes leave. The SDK opens its session beside the call, so a check any earlier can miss a stop."""
                 if held and re.search(rb'"method"\s*:\s*"tools/', request.content if request.method == "POST" else b""):
-                    try:
-                        self._may_send(label, dispatching=True)
-                    except RunStopped as error:
-                        halted.append(error)
-                        raise
+                    def may_go() -> None:
+                        try:
+                            self._may_send(label, dispatching=True)
+                        except RunStopped as error:
+                            halted.append(error)
+                            raise
+                    watch_dispatch(request, may_go)
 
             async def note_status(response: httpx2.Response) -> None:
                 # The SDK turns every failed answer into the same internal error, so keep the real status here.

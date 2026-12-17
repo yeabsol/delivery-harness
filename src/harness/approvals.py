@@ -60,6 +60,8 @@ _NEEDS = re.compile(rf"\b(?:needs?|requires?|must (?:have|get)|always)\b[^,]*(?:
 _COMMON = frozenset("get set create issue make post send request add new payment payments pay order orders line item tool service".split())
 _KINDS = re.compile(r"\b(?:refund|credit|charge|payout|reimburse|transfer|discount|exchange|replacement|purchase|invoice|voucher)", re.I)
 CONFIRMED = ("person", "document", "request")
+# How many digits follow the decimal point of a currency, where it is not two.
+PLACES = dict.fromkeys(("JPY", "KRW", "VND", "CLP", "ISK", "UGX", "XAF", "XOF", "RWF"), 0) | dict.fromkeys(("KWD", "BHD", "OMR", "JOD", "TND", "IQD", "LYD"), 3)
 Unit = tuple[bool, str | None]  # (the small unit, such as cents?, currency)
 
 
@@ -155,11 +157,101 @@ def service_unit(tool: str, field: str | None, tools: dict[str, Any], told: list
     return unit if stated or not explicit else None
 
 
+def approval_unit(ask: str, field: str | None, unit: Unit | None, tools: dict[str, Any], told: list[str]) -> Unit | None:
+    """The unit of the amount in an approval request. A service that says nothing about it counts as the payment does only if everything that the
+    client and the services say names one and the same unit."""
+    if found := service_unit(ask, field, tools, told, explicit=True):
+        return found[0], found[1] or (unit[1] if unit else None)
+    if unit is None or service_unit(ask, field, tools, told) is not None:  # a bare code, which does not settle cents or dollars
+        return None
+    inputs = [f"{name.replace('_', ' ')} {schema.get('description') or ''}" for t in tools.values()
+              for name, schema in ((t.get("input_schema") or {}).get("properties") or {}).items() if isinstance(schema, dict)]
+    said = {u for text in [*(str(t.get("description") or "") for t in tools.values()), *inputs, *told] for u in _units(re.sub(r"[$€£]\s*\d[\d.,]*|\d[\d.,]*\s*(?:dollars|euros|pounds)", " ", text))}
+    return unit if {small for small, _ in said if small is not None} == {unit[0]} and not {c for _, c in said if c} - {unit[1]} else None
+
+
+def convert(amount: Any, source: Any, target: Any) -> int | float | None:
+    """The same money in the unit of another service. None if that is not known, not the same currency, or not exact."""
+    if not all(isinstance(u, (list, tuple)) and len(u) == 2 for u in (source, target)) or source[1] and target[1] and source[1] != target[1]:
+        return None
+    places, value = PLACES.get(source[1] or target[1], 2), Decimal(str(amount))
+    minor = value if source[0] else value.scaleb(places)
+    if minor != minor.to_integral_value():
+        return None
+    found = minor if target[0] else minor.scaleb(-places)
+    return int(found) if found == found.to_integral_value() else float(found)
+
+
 def note_units(mold: dict[str, Any], tools: dict[str, Any], texts: dict[str, str] | None = None) -> dict[str, Any]:
-    """Writes down in which unit each guarded service counts money, while the client's own words are at hand. The approver is told this unit."""
+    """Writes down in which unit each guarded service and its approval service count money, while the client's own words are at hand."""
     told = [str(r.get("text")) for r in mold["rules"] if r["source"].get("type") in CONFIRMED] + list((texts or {}).values())
-    return mold | {"guards": [g | {"unit": list(u) if (u := service_unit(str(g.get("tool")), g.get("amount_field"), tools, told, explicit=True)) else "unknown"}
-                              if g.get("amount_field") else g for g in mold["guards"]]}
+
+    def noted(guard: dict[str, Any]) -> dict[str, Any]:
+        if not guard.get("amount_field"):
+            return guard
+        unit = service_unit(str(guard.get("tool")), guard["amount_field"], tools, told, explicit=True)
+        guard = guard | {"unit": list(unit) if unit else "unknown"}
+        if ask := guard.get("approval_amount_field") and guard.get("approval_tool"):
+            other = approval_unit(str(ask), guard["approval_amount_field"], unit, tools, told)
+            guard |= {"approval_unit": list(other) if other else "unknown"}
+        return guard
+    return mold | {"guards": [noted(g) for g in mold["guards"]]}
+
+
+# --- where and whom to ask ------------------------------------------------------------------------------------------------------
+ROUTE = re.compile(r"^(?:approval_)?(?:channel|approver|recipient|to|assignee|queue|group|team|manager|room|destination)(?:_(?:id|name|email|key))?$")
+_CHANNEL = (re.compile(r"#([\w-]*[a-z][\w-]*)", re.I), re.compile(r"\bchannel\s+(?:named\s+|called\s+|is\s+)?[\"'`*]*([a-z][\w-]*-[\w-]+)", re.I),
+            re.compile(r"\b([a-z][\w-]*-[\w-]+)[\"'`*]*\s+channel\b", re.I), re.compile(r"\bchannel\s+(?:named\s+|called\s+)?[\"'`]([\w-]+)[\"'`]", re.I))
+
+
+def snake(name: Any) -> str:
+    return re.sub(r"(?<=[a-z0-9])(?=[A-Z])|[-.\s]+", "_", str(name)).lower()
+
+
+def same_place(one: Any, other: Any) -> bool:
+    return str(one).strip().lstrip("#@").casefold() == str(other).strip().lstrip("#@").casefold()
+
+
+def route_fields(tools: dict[str, Any], ask: Any) -> tuple[list[str], list[str]]:
+    """The arguments with which an approval request says where it goes, and those of them that it needs."""
+    fields, needed = _fields(tools, ask) or {}, ((tools.get(ask) or {}).get("input_schema") or {}).get("required") or [] if isinstance(ask, str) else []
+    found = [f for f in fields if ROUTE.search(snake(f))]
+    return found, [f for f in found if f in needed and len((fields[f] or {}).get("enum") or ()) != 1]
+
+
+def settle_routes(mold: dict[str, Any], tools: dict[str, Any], team: list[dict[str, Any]] = (), texts: dict[str, str] | None = None,
+                  asked: dict[str, str] | None = None, earlier: list[dict[str, Any]] = ()) -> dict[str, Any]:
+    """Fills in what the client's own words already settle: the one channel that the rules about this approval name, and the people of the client whom
+    they name as the ones who approve. `asked`: who gave each answer, because a person says "my yes". `earlier`: the guards before a change, which
+    count where the change names nobody. The gateway enforces both."""
+    rules = {str(r.get("id")): r for r in mold["rules"]}
+
+    def settled(guard: dict[str, Any]) -> dict[str, Any]:
+        if not guard.get("approval_tool"):
+            return guard
+        own = [r for i in guard.get("rules") or [] if (r := rules.get(str(i))) and r["source"].get("type") in CONFIRMED]
+        words = [c for r in own for text in (str(r["text"]), *_sources(r, texts or {})) for c in _CLAUSE.split(text)]
+        before = next((g for g in earlier if (g.get("tool"), g.get("approval_tool")) == (guard.get("tool"), guard["approval_tool"])), {})
+        route = {k: v.strip().lstrip("#") if isinstance(v, str) else v for k, v in (guard.get("approval_route") or {}).items() if v not in (None, "")}
+        for field in route_fields(tools, guard["approval_tool"])[0]:
+            if field not in route and "channel" in snake(field):
+                named = {m[1].casefold() for text in words for p in _CHANNEL for m in p.finditer(text)}
+                route |= {field: next(iter(named))} if len(named) == 1 else {}
+            if field not in route and (old := (before.get("approval_route") or {}).get(field)) is not None:
+                route[field] = old
+        people: dict[str, dict[str, Any]] = {}
+        for person in team:
+            role = str(person.get("role") or "").split()
+            names = {str(person.get("id") or ""), *role[-1:], *re.findall(r"\w{3,}", str(person.get("display_name") or person.get("name") or "")), str(person.get("role") or "")} - {""}
+            for rule in own:
+                clauses = [c for c in _CLAUSE.split(str(rule["text"])) if speaks_of_approval(c) or _NEEDS.search(c)]
+                mine = [c for name, text in (texts or {}).items() if re.search(rf"\b{re.escape(name)}\b", str(rule["source"].get("ref")))
+                        and (asked or {}).get(name) == person.get("id") for c in _CLAUSE.split(text)
+                        if re.search(r"\bmy (?:yes|ok|okay|approval|permission|sign-?off)\b|\bI (?:have to |must |need to |want to )?approve\b", c, re.I)]
+                if mine or any(re.search(rf"\b{re.escape(n)}\b", c, re.I) for n in names for c in clauses):
+                    people[str(person["id"])] = {"id": person["id"], "name": person.get("display_name") or person.get("name"), "role": person.get("role")}
+        return guard | {"approval_route": route, "approvers": list(people.values()) or before.get("approvers")}
+    return mold | {"guards": [settled(g) for g in mold["guards"]]}
 
 
 def _without_limit_word(lead: str) -> str:
@@ -370,9 +462,22 @@ def _problems(mold, tools, texts, fresh) -> list[tuple[str | None, str]]:
         needs(name, guard.get("amount_field") is not None or _amount_field(tools, name) is None, f"guard of {name}: name its amount argument in amount_field")
         if guard.get("amount_field") and _amount_field(tools, ask) and needs(
                 name, guard.get("approval_amount_field") is not None, f"guard of {name}: name the amount argument of {ask} in approval_amount_field"):
-            other = service_unit(ask, guard["approval_amount_field"], tools, told)
-            needs(name, not (unit and other) or _one({unit, other}), f"guard of {name}: {ask} counts money in another unit, so its approval proves "
-                                                                     "nothing. Set approval_tool and approval_amount_field to null")
+            exact = service_unit(name, guard["amount_field"], tools, told, explicit=True)
+            other = approval_unit(ask, guard["approval_amount_field"], exact, tools, told)
+            needs(name, exact is None or other is not None and (other[1] or exact[1]) == (exact[1] or other[1]),
+                  f"guard of {name}: {'nothing settles in which unit ' + ask + ' counts money' if other is None else ask + ' counts another currency'}, so its approval "
+                  "proves nothing. Set approval_tool and approval_amount_field to null")
+        where, needed = route_fields(tools, ask)
+        route = guard.get("approval_route") if isinstance(guard.get("approval_route"), dict) else {}
+        for field in where if ask and "held" not in guard else ():
+            if (value := route.get(field)) is None:
+                needs(name, field not in needed, f"guard of {name}: {ask} needs {field}. Put the value that the client wants into approval_route, and state it in the "
+                                                 "confirmed rule about this approval. If nobody named one, set approval_tool and approval_amount_field to null")
+            else:
+                # Without the client's words, as at the gate, this was already proven when the mold was made.
+                needs(name, texts is None or value in ((asked or {}).get(field) or {}).get("enum", ()) or any(re.search(rf"(?<![\w-]){re.escape(str(value).lstrip('#@'))}(?![\w-])", t, re.I)
+                                                                                              for t in told),
+                      f"guard of {name}: no confirmed rule and no answer names {value!r} as {field} of the approval. Use the one that the client named")
         conditions, multiple = guard.get("unless") or [], _currency_field(tools, name) is not None
         if conditions:
             wrong = next(filter(None, (_condition_problem(c, name, tools) for c in conditions)), None) if isinstance(conditions, list) else "unless must be a list"

@@ -8,6 +8,7 @@ from test_pipeline import ASK, GOOD, MOLD, PAY, STATUS, TOOLS, Services, fresh, 
 from test_shared_improvements import EnvelopeWorld, Talk, desk, envelope, through
 
 from harness.checks import Bench, check_checks, closed_states, conflict, money_tools
+from harness.consent import note_event
 from harness.discovery import LOST, TOPICS, reply_text, topic_problem, unanswered, usable
 from harness.gateway import Gateway, Instance, NotNow, Refusal
 from harness.mold import Guard, check_mold, render, speaks_of_approval
@@ -71,6 +72,7 @@ def gateway_with(tmp_path, *guards):
     store, services = store_in(tmp_path), Services()
     instance = Instance("p", "1.0.0", services, list(guards), store, "run")
     gateway = Gateway(None)
+    note_event(store, "p", "rq", "loan.returned", {"loan_id": "L"}, "1.0.0")
 
     def act(tool, once, approval_id=None, approves=None, **arguments):
         return asyncio.run(gateway.perform(
@@ -79,7 +81,7 @@ def gateway_with(tmp_path, *guards):
 
 
 def test_without_settled_terms_every_payment_waits_for_a_person(tmp_path):
-    store, services, act = gateway_with(tmp_path, Guard(PAY, "amount", None, ASK, "amount"))
+    store, services, act = gateway_with(tmp_path, Guard(PAY, "amount", None, ASK, "amount", approval_route={"channel": "c"}))
     with pytest.raises(Refusal) as error:
         act(PAY, "m1", loan_id="L", amount=1)
     assert error.value.code == "approval_required" and services.done == []

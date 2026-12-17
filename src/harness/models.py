@@ -7,6 +7,7 @@ has recorded a real answer from them.
 from __future__ import annotations
 
 import time
+from collections.abc import Callable
 from dataclasses import asdict, dataclass, field
 from typing import Any
 
@@ -92,10 +93,32 @@ def require_distinct(settings: Settings) -> tuple[str, str]:
     return builder, examiner
 
 
+def at_dispatch(may_leave: Callable[[], None] | None) -> dict[str, list[Any]]:
+    """Hooks for an HTTP client that ask `may_leave` at the last moments before a request goes out. Opening the connection can take seconds,
+    so the second question comes from the transport itself, right before it writes the request."""
+    if may_leave is None:
+        return {}
+
+    async def ready(request: httpx2.Request) -> None:
+        watch_dispatch(request, may_leave)
+    return {"request": [ready]}
+
+
+def watch_dispatch(request: httpx2.Request, may_leave: Callable[[], None]) -> None:
+    may_leave()
+
+    async def trace(name: str, _info: dict[str, Any]) -> None:
+        if name.endswith(".send_request_headers.started"):
+            may_leave()
+    request.extensions = {**request.extensions, "trace": trace}
+
+
 async def ask(provider: Provider, model: str, prompt: str | list[dict[str, Any]], *, system: str | None = None,
               max_tokens: int = 1024, timeout_s: float = 60, temperature: float | None = None,
-              effort: str | None = None, transport: httpx2.AsyncBaseTransport | None = None) -> ModelAnswer:
-    """One request, no hidden retries: the caller owns the quota. `prompt` is a text or a list of messages."""
+              effort: str | None = None, transport: httpx2.AsyncBaseTransport | None = None,
+              may_leave: Callable[[], None] | None = None) -> ModelAnswer:
+    """One request, no hidden retries: the caller owns the quota. `prompt` is a text or a list of messages. `may_leave` raises if the request
+    must not leave any more. It is asked when the client is ready, and once more when the connection stands and the first byte would go out."""
     turns = [{"role": "user", "content": prompt}] if isinstance(prompt, str) else list(prompt)
     if provider.dialect == "anthropic":
         # The base address may or may not end in /v1; the sandbox page has not been seen yet.
@@ -118,7 +141,7 @@ async def ask(provider: Provider, model: str, prompt: str | list[dict[str, Any]]
 
     started = time.monotonic()
     try:
-        async with httpx2.AsyncClient(timeout=timeout_s, transport=transport) as http:
+        async with httpx2.AsyncClient(timeout=timeout_s, transport=transport, event_hooks=at_dispatch(may_leave)) as http:
             response = await http.post(url, headers=headers, json=body)
     except httpx2.HTTPError as error:
         raise ModelError(f"{provider.name}: {type(error).__name__}") from error

@@ -18,7 +18,9 @@ from harness.routing import For
 from harness.store import Store
 from harness.world import DEFAULT_TRANSIENT, RetryPolicy, WorldClient, WorldError, WorldOutcomeUnknown, _opened, _Refused, _Rejected
 
-L = json.loads((Path(__file__).parent / "fixtures" / "rehearsal_l.json").read_text(encoding="utf-8"))
+L = json.loads((Path(__file__).parent / "fixtures" / "rehearsal_l.json").read_text(encoding="utf-8").replace("deposit-approvals", "deposit-desk"))
+for _guard in L["mold"]["guards"]:  # from before this field; the channel is the one of juniper_logic.py
+    _guard["approval_route"] = {"channel": "deposit-desk"}
 MOLD, TOOLS, SAMPLES = L["mold"], L["tools"], L["samples"]
 SAVED = {c["id"]: c for group in L["checks"].values() for c in group if not c.get("builtin")}
 MONEY = money_tools(TOOLS, MOLD)

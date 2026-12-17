@@ -45,6 +45,7 @@ PEOPLE = [
     {"id": "pia", "display_name": "Pia Noor", "role": "front desk", "suggested_questions": ["How do you handle a late return?"]},
 ]
 # What each person knows: (words in the question, answer). The first match answers.
+CHANNEL = "deposit-approvals"  # where the treasurer is asked; the service knows no other
 KNOWS = {
     "mara": [
         (r"injur|hurt|safety|accident|dangerous", "If somebody was hurt by a tool, whatever else the message says, set it to with_staff and pay nothing. That comes before everything else."),
@@ -213,7 +214,7 @@ class Copy:
             item["refunded"] += given["amount"]
             return {"refund_id": f"rf-{len(self.effects) + 1}", "loan_id": item["loan_id"], "amount": given["amount"], "status": "pending"}
         if tool == "chat_request_approval":
-            if given["channel"] != "deposit-approvals":
+            if given["channel"] != CHANNEL:
                 raise ValueError("channel_unknown")
             approval_id = f"ap-{len(self.approvals) + 1}"
             self.approvals[approval_id] = given

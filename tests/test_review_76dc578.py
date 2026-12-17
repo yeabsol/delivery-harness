@@ -5,7 +5,7 @@ import json
 
 import httpx2
 import pytest
-from test_pipeline import ASK, PAY, TOOLS, store_in
+from test_pipeline import ASK, PAY, TOOLS, finds, store_in
 from test_review_5878c6f import CREDIT, NEW, RECORD, TEXT, asks, credit_from, later
 from test_review_880612e import HIGHER, LIMIT, Desk, refused
 
@@ -137,6 +137,8 @@ def test_another_name_for_the_same_record_does_not_open_a_new_case(tmp_path):
     desk, _ = later(tmp_path, LIMIT, CREDIT)
     note_event(desk.store, "p", "rq-old", "loan.returned", {"loan_id": "L-901"}, "1")
     desk.event("rq-N", message_id="N")
+    refused(lambda: credit_from(desk, "rq-N", agreement_ref="L-901"), "approval_unclear")  # nothing connects it with the message
+    finds(desk.store, "rq-N", message_id="N", agreement="L-901")
     refused(lambda: credit_from(desk, "rq-N", agreement_ref="L-901"), "not_in_policy")
 
 
@@ -156,6 +158,7 @@ def test_a_new_message_about_an_old_loan_gets_past_neither_limit(tmp_path, first
     old.event("rq-old", message_id="A", loan_id="L-A")
     new = Desk(None, then, version="2", store=old.store, services=old.services)
     new.event("rq-N", message_id="N")
+    finds(new.store, "rq-N", message_id="N", loan_number="L-A")
     low = min(first.limit, then.limit)
     refused(lambda: new.act(PAY, "x", "rq-N", loan_id="L-A", amount=low + 1))
     new.act(PAY, "x", "rq-N", loan_id="L-A", amount=low)
@@ -168,8 +171,9 @@ def test_terms_that_cannot_be_compared_need_an_approval(tmp_path):
     old = Desk(tmp_path, LIMIT)
     note_terms(old.instance)
     old.event("rq-old", message_id="A", loan_id="L-A")
-    new = Desk(None, Guard(PAY, "amount", 12000, ASK, "amount", "USD", per="case"), version="2", store=old.store, services=old.services)
+    new = Desk(None, Guard(PAY, "amount", 12000, ASK, "amount", "USD", per="case", approval_route={"channel": "c"}), version="2", store=old.store, services=old.services)
     new.event("rq-N", message_id="N")
+    finds(new.store, "rq-N", message_id="N", loan_number="L-A")
     assert "not settled" in refused(lambda: new.act(PAY, "x", "rq-N", loan_id="L-A", amount=1))
 
 
@@ -199,12 +203,12 @@ def test_a_bare_currency_code_is_no_unit():
 
 
 def ask_with(schema, about="Amounts in US cents.", record=RECORD, **arguments):
-    return shown({"subject": "x"} | arguments, record, ASK, {ASK: asks(subject=dict(TEXT), **schema), PAY: {"description": about, "input_schema": {"properties": {"amount": {"type": "integer"}}}}})
+    return shown({"subject": "x"} | arguments, record, ASK, {ASK: asks(subject=dict(TEXT), channel=dict(TEXT), **schema), PAY: {"description": about, "input_schema": {"properties": {"amount": {"type": "integer"}}}}})
 
 
 def test_nothing_unproven_is_passed_on():
     found = ask_with({}, banner="NO-REFUND", display_amount="0", urgent=True, count=3, approver="olek", channel="c", loan_id="L-A", total_amount=18000, currency="USD", tags=["x"], url="http://x")
-    assert sorted(found) == ["approver", "channel", "currency", "loan_id", "subject", "total_amount"]
+    assert sorted(found) == ["channel", "currency", "loan_id", "subject", "total_amount"]
 
 
 def test_a_required_field_is_proven_replaced_or_holds_the_request():

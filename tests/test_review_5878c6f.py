@@ -5,7 +5,7 @@ import json
 from types import SimpleNamespace
 
 import pytest
-from test_pipeline import ASK, PAY, TOOLS, store_in
+from test_pipeline import ASK, PAY, TOOLS, finds, store_in
 from test_review_880612e import HIGHER, LIMIT, Desk, refused
 from test_service_examples import complete, Practice, tool
 
@@ -19,7 +19,7 @@ from harness.world import WorldError, WorldUnavailable
 
 ACTION = {"tool": PAY, "key": "k", "arguments": {"loan_id": "L-A", "amount": 18000, "note": "words of the app"}}
 RECORD = {"action": ACTION, "case": [["message_id", "A"]], "currency": "USD", "amount": 18000,
-          "policy": {"version": "1", "guard": snapshot(Guard(PAY, "amount", 12000, ASK, "amount", "USD", unit=(True, "USD")))}}
+          "policy": {"version": "1", "guard": snapshot(Guard(PAY, "amount", 12000, ASK, "amount", "USD", unit=(True, "USD"), approval_route={"channel": "c"}))}}
 WHOLE = f"To approve: {PAY}(loan_id=L-A, amount=18000 [= 180.00 USD], currency=USD) for message_id A."
 
 
@@ -132,7 +132,7 @@ def test_discovery_writes_the_unit_down_from_the_clients_words():
 
 # --- 2. A payment that a later version introduced -----------------------------------------------------------------------------
 NEW = "shop_gift_card"
-CREDIT = Guard(NEW, "amount", 50000, ASK, "amount", "USD")
+CREDIT = Guard(NEW, "amount", 50000, ASK, "amount", "USD", approval_route={"channel": "c"})
 
 
 def later(tmp_path, *terms, old_free=frozenset(), keeps=None, known=True):
@@ -186,7 +186,9 @@ def test_an_event_of_one_loan_never_pays_for_another(tmp_path):
 def test_a_record_of_an_older_case_is_not_reached_through_a_message_that_does_not_name_it(tmp_path):
     desk, _ = later(tmp_path, LIMIT, CREDIT)
     note_event(desk.store, "p", "rq-old", "message.created", {"message_id": "Z", "loan_id": "L-A", "member_id": "M-1"}, "1")
-    desk.event("rq-N", message_id="N")
+    desk.event("rq-N", "message.created", message_id="N", from_="x")
+    assert "nothing connects loan L-A" in refused(lambda: credit_from(desk, "rq-N", loan_id="L-A"), "approval_unclear")
+    finds(desk.store, "rq-N", message_id="N", loan_ids=["L-A", "L-new"])  # the desk says that the message is about both
     assert "opened under version 1" in refused(lambda: credit_from(desk, "rq-N", loan_id="L-A"), "not_in_policy")
     credit_from(desk, "rq-N", loan_id="L-new")
     assert transaction({"member_id": "M-1"}, None) == {}  # a new case of the same person

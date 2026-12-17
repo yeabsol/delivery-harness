@@ -4,7 +4,7 @@ import asyncio
 from copy import deepcopy
 
 import pytest
-from test_pipeline import ASK, PAY
+from test_pipeline import ASK, PAY, finds
 from test_review_5f1d853 import CORRECTED
 from test_review_880612e import HIGHER, LIMIT, Desk, refused
 from test_shared_improvements import L
@@ -51,6 +51,7 @@ def test_only_the_wording_of_an_explanation_may_change(tmp_path, name, before, a
         return changed
     desk.services.schemas = schemas
     desk.event("rq", message_id="A")
+    finds(desk.store, "rq", message_id="A", **({"loan_id": before} if name == "loan_id" else {"payee": before}))
     base = {"loan_id": "L-A"}
     request(desk, "rq", **(base | {name: before}))
     decided = desk.decide("ap-1", 18000)
@@ -60,7 +61,9 @@ def test_only_the_wording_of_an_explanation_may_change(tmp_path, name, before, a
     if ok:
         pay()
     else:
-        assert f"another {name}" in refused(pay)
+        refused(pay, "approval_required" if name == "reason" else "approval_unclear")  # nothing connects the other one with this case
+        finds(desk.store, "rq", message_id="A", **({"loan_id": after} if name == "loan_id" else {"payee": after}))
+        assert name == "loan_id" or f"another {name}" in refused(pay)
 
 
 # --- the policy under which a case was opened -----------------------------------------------------------------------------------

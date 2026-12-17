@@ -6,7 +6,7 @@ from copy import deepcopy
 
 import pytest
 from support import RecordingApp, make_live, new_delivery, new_order, running
-from test_pipeline import ASK, GOOD, MOLD, PAY, STATUS, TOOLS, Services, decided, fresh, linux, rule, situation, store_in
+from test_pipeline import ASK, GOOD, MOLD, PAY, STATUS, TOOLS, Services, decided, finds, fresh, linux, rule, situation, store_in
 from test_review_5f1d853 import CENTS, CORRECTED, PENDING, bench, paying_through, policy
 from test_shared_improvements import L, look, saved
 
@@ -21,7 +21,7 @@ from harness.mold import Guard, guards, keeps
 from harness.payments import note_settlement, proof
 from harness.service import Delivery
 
-LIMIT = Guard(PAY, "amount", 12000, ASK, "amount", "USD")
+LIMIT = Guard(PAY, "amount", 12000, ASK, "amount", "USD", approval_route={"channel": "c"})
 
 
 class Desk:
@@ -46,6 +46,8 @@ class Desk:
     def event(self, request, kind="message.created", **payload):
         note_decision(self.store, "p", kind, payload)
         note_event(self.store, "p", request, kind, payload, self.instance.version)
+        if set(payload) == {"message_id"}:  # the client's desk knows which loan and member the message is about
+            finds(self.store, request, message_id=payload["message_id"], loan_id=f"L-{payload['message_id']}", member_id="m")
 
     def act(self, tool, once, request, approval_id=None, approves=None, **arguments):
         return asyncio.run(self.gateway.perform(self.instance, "act", {
@@ -61,8 +63,8 @@ class Desk:
         self.event(f"rq-{approval}", "approval.decided", approval_id=approval, decision=decision, **({"amount": amount} if amount is not None else {}), **more)
         return f"rq-{approval}"
 
-    def pay(self, case, amount, request, approval=None, **more):
-        return self.act(PAY, f"{case}/refund", request, approval, **({"loan_id": f"L-{case}", "amount": amount} | more))
+    def pay(self, case, amount, request, approval=None, once="refund", **more):
+        return self.act(PAY, f"{case}/{once}", request, approval, **({"loan_id": f"L-{case}", "amount": amount} | more))
 
     @property
     def paid(self):
@@ -93,9 +95,10 @@ def test_an_approval_of_one_case_never_pays_another(tmp_path):
     for case in "AB":
         desk.ask(case, 18000)
     request = desk.decide("ap-1", 18000)
-    assert "not for" in refused(lambda: desk.pay("B", 18000, request, "ap-1"))  # the same amount
-    assert "another case" in refused(lambda: desk.act(PAY, "A/refund", "rq-B", "ap-1", loan_id="L-A", amount=18000))  # from another case's event
-    assert "another loan_id" in refused(lambda: desk.pay("A", 18000, request, "ap-1", loan_id="L-B"))  # the right name, another record
+    assert "not for" in refused(lambda: desk.act(PAY, "B/refund", request, "ap-1", loan_id="L-A", amount=18000))
+    assert "this event is about loan L-A" in refused(lambda: desk.pay("B", 18000, request, "ap-1"), "approval_unclear")  # the same amount
+    assert "this event is about loan L-B" in refused(lambda: desk.act(PAY, "A/refund", "rq-B", "ap-1", loan_id="L-A", amount=18000), "approval_unclear")  # from another case's event
+    assert "this event is about loan L-A" in refused(lambda: desk.pay("A", 18000, request, "ap-1", loan_id="L-B"), "approval_unclear")  # the right name, another record
     assert desk.paid == []
 
 
@@ -171,7 +174,7 @@ def test_a_condition_is_accepted_only_if_it_says_the_same_as_the_rule():
 
 @pytest.mark.parametrize("record,free", [({"member": {"gold": True}}, True), ({"member": {"gold": False}}, False), ({"member": {"gold": "true"}}, False), ({}, False), (None, False)])
 def test_the_harness_checks_the_condition_itself(tmp_path, record, free):
-    desk = Desk(tmp_path, Guard(PAY, "amount", None, ASK, "amount", unless=(MEMBER,)))
+    desk = Desk(tmp_path, Guard(PAY, "amount", None, ASK, "amount", unless=(MEMBER,), approval_route={"channel": "c"}))
 
     async def see(tool, arguments):
         assert arguments == {"loan_id": "L-A"}
@@ -267,6 +270,7 @@ def test_a_settlement_of_another_transaction_confirms_nothing(tmp_path, event, e
     async def act(tool, arguments, key):
         return {"refund_id": "rf-1", "order_id": "o", "currency": "USD", "status": "pending"}
     services.act = act
+    note_event(store, "p", "rq", "loan.returned", {"loan_id": "L"}, "1")
     if early:
         note_settlement(store, "p", event)
     asyncio.run(Gateway(None).perform(Instance("p", "1", services, [], store, "run"), "act", {"tool": PAY, "once": "x", "arguments": {"loan_id": "L", "amount": 100}}, "rq"))
@@ -282,6 +286,7 @@ def test_one_settlement_proves_one_payment(tmp_path):
     services.act = act
     instance, gateway = Instance("p", "1", services, [], store, "run"), Gateway(None)
     body = {"tool": PAY, "arguments": {"loan_id": "L", "amount": 100}}
+    note_event(store, "p", "rq", "loan.returned", {"loan_id": "L"}, "1")
     asyncio.run(gateway.perform(instance, "act", body | {"once": "one"}, "rq"))
     with pytest.raises(NotNow):
         asyncio.run(gateway.perform(instance, "act", body | {"once": "two"}, "rq"))
@@ -418,12 +423,12 @@ def test_a_limit_for_a_record_must_be_added_up():
     mold = fresh(MOLD)
     mold["rules"][1]["text"], mold["guards"][0]["rules"] = text, ["R2"]
     filled = name_proof(mold, TOOLS, {"Q1": text})
-    assert guards(filled)[0] == Guard(PAY, "amount", 12000, ASK, "amount", "USD", "loan_id") and check_approvals(filled, TOOLS) == []
+    assert guards(filled)[0] == Guard(PAY, "amount", 12000, ASK, "amount", "USD", "loan_id", approval_route={"channel": "deposit-desk"}) and check_approvals(filled, TOOLS) == []
 
 
 def test_payments_of_one_case_count_together(tmp_path):
-    desk = Desk(tmp_path, Guard(PAY, "amount", 12000, ASK, "amount", "USD", "loan_id"))
-    desk.event("rq", message_id="A")
+    desk = Desk(tmp_path, Guard(PAY, "amount", 12000, ASK, "amount", "USD", "loan_id", approval_route={"channel": "c"}))
+    desk.event("rq", message_id="A", loan_ids=["L-A", "L-B"])
 
     def pay(once, amount, loan="L-A", approval=None, request="rq"):
         return desk.act(PAY, once, request, approval, loan_id=loan, amount=amount)
@@ -437,8 +442,8 @@ def test_payments_of_one_case_count_together(tmp_path):
 
 
 def test_two_payments_at_the_same_time_do_not_both_fit(tmp_path):
-    desk = Desk(tmp_path, Guard(PAY, "amount", 12000, ASK, "amount", "USD", "case"))
-    desk.event("rq", message_id="A")
+    desk = Desk(tmp_path, Guard(PAY, "amount", 12000, ASK, "amount", "USD", "case", approval_route={"channel": "c"}))
+    desk.event("rq", message_id="A", loan_ids=["a", "b"])
 
     async def both():
         return await asyncio.gather(*(desk.gateway.perform(desk.instance, "act", {"tool": PAY, "once": once, "arguments": {"loan_id": once, "amount": 7000}}, "rq")
@@ -448,11 +453,11 @@ def test_two_payments_at_the_same_time_do_not_both_fit(tmp_path):
 
 
 def test_without_a_known_case_nothing_fits_a_limit_for_each_case(tmp_path):
-    desk = Desk(tmp_path, Guard(PAY, "amount", 12000, ASK, "amount", "USD", "case"))
-    refused(lambda: desk.pay("A", 100, "unknown request"))
+    desk = Desk(tmp_path, Guard(PAY, "amount", 12000, ASK, "amount", "USD", "case", approval_route={"channel": "c"}))
+    refused(lambda: desk.pay("A", 100, "unknown request"), "approval_unclear")
 
 
-HIGHER = Guard(PAY, "amount", 25000, ASK, "amount", "USD")
+HIGHER = Guard(PAY, "amount", 25000, ASK, "amount", "USD", approval_route={"channel": "c"})
 
 
 def test_an_open_case_keeps_the_limit_of_its_version(tmp_path):
@@ -471,7 +476,7 @@ def test_an_open_case_keeps_the_limit_of_its_version(tmp_path):
 def test_older_cases_move_only_if_the_client_says_so(tmp_path):
     old = Desk(tmp_path)
     old.event("rq-A", message_id="A")
-    old.pay("X", 100, "rq-A")
+    old.pay("A", 100, "rq-A", once="X")
     new = Desk(None, HIGHER, version="2", store=old.store, services=old.services, keeps=frozenset())
     new.event("rq-A2", message_id="A")
     new.pay("A", 18000, "rq-A2")
@@ -532,6 +537,9 @@ def test_a_decision_that_comes_before_the_answer_to_the_request_is_tried_again(t
 def test_a_request_without_a_known_case_pins_its_action(tmp_path):
     old = Desk(tmp_path)
     action = {"tool": PAY, "once": "x", "arguments": {"loan_id": "L", "amount": 18000}}
+    refused(lambda: old.act(ASK, "ask", "unknown", channel="c", subject="s", amount=18000, approves=action), "approval_unclear")  # nobody knows the event
+    old.event("unknown", "day.started", date="2027-01-12")  # an event of the clock has no case; the app finds the loan with a service
+    finds(old.store, "unknown", loan_id="L")
     old.act(ASK, "ask", "unknown", channel="c", subject="s", amount=18000, approves=action)
     new = Desk(None, HIGHER, version="2", store=old.store, services=old.services)
     refused(lambda: new.act(PAY, "x", "unknown", loan_id="L", amount=18000))

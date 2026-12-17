@@ -625,6 +625,11 @@ class Store(_Database):
             db.execute(f"UPDATE model_calls SET {','.join(f'{k}=?' for k in values)} WHERE call_id=?",
                        [*(redact_text(v) if isinstance(v, str) else v for v in values.values()), call_id])
 
+    def drop_model_call(self, call_id: int) -> None:
+        """Only for a call that is known never to have left the harness."""
+        with self.tx() as db:
+            db.execute("DELETE FROM model_calls WHERE call_id=? AND outcome='started'", (call_id,))
+
     def add_service_call(self, **values: Any) -> None:
         self._insert("service_calls", values)
 
@@ -704,6 +709,23 @@ class Store(_Database):
     def get_state(self, product_id: str, key: str) -> Any:
         row = self.one("SELECT value_json FROM app_state WHERE product_id=? AND key=?", product_id, key)
         return json.loads(row["value_json"]) if row else None
+
+    def states(self, product_id: str, prefix: str) -> dict[str, Any]:
+        rows = self.all("SELECT key, value_json FROM app_state WHERE product_id=? AND key>=? AND key<? ORDER BY key", product_id, prefix, prefix + "\uffff")
+        return {r["key"]: json.loads(r["value_json"]) for r in rows}
+
+    def answers(self, product_id: str, request_id: str) -> list[dict[str, Any]]:
+        """What the client's services answered while this request was handled. `own`: the call changed something, with arguments that the app chose."""
+        found = [{"tool": v["tool"], "arguments": v["arguments"], "value": v["value"], "own": False}
+                 for v in self.states(product_id, f"_look/{request_id}/").values() if "tool" in v]
+        for row in self.all("""SELECT DISTINCT a.action, s.arguments_json, a.result_json FROM business_actions a JOIN service_calls s
+                               ON s.product_id=a.product_id AND s.idempotency_key=a.idempotency_key
+                               WHERE a.product_id=? AND s.request_id=? AND a.state='done' AND a.result_json IS NOT NULL""", product_id, request_id):
+            found.append({"tool": row["action"], "arguments": json.loads(row["arguments_json"]), "value": json.loads(row["result_json"]).get("value"), "own": True})
+        return found
+
+    def readings_of(self, product_id: str, request_id: str) -> list[dict[str, Any]]:
+        return list(self.states(product_id, f"_read/{request_id}/").values())
 
     # --- pending work ---------------------------------------------------------------------------------
     def recover(self) -> dict[str, int]:

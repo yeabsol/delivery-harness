@@ -101,12 +101,12 @@ BUGS = [
 CONSENT = [
     ("an approval serves any action", "consent.py", 'if action["tool"] != guard.tool or action["key"] != key:', "if False:"),
     ("an approval serves any case", "consent.py", 'if record["case"] and case and _main(record["case"]) != _main(case):', "if False:"),
-    ("an approval serves any record", "consent.py", "        if meant != sent and not all(", "        if False and not all("),
-    ("the approved amount is not read", "consent.py", '[record["amount"], *_told(decision)]', '[record["amount"]]'),
+    ("an approval serves any record", "consent.py", "        if meant != sent and not (", "        if False and not ("),
+    ("the approved amount is not read", "consent.py", '[record["amount"], *_told(decision, record)]', '[record["amount"]]'),
     ("the approved currency is not read", "consent.py", "if currencies and currencies != {paid}:", "if False:"),
     ("the currency of a limit is ignored", "consent.py", "    if any(CURRENCY.search(str(k)) for k in arguments) and", "    if False and"),
     ("the limit counts for each payment", "consent.py", "        amount += sum(", "        amount += 0 * sum("),
-    ("a change moves every open case", "consent.py", "    if opened in (None, instance.version) or", "    if True or"),
+    ("a change moves every open case", "consent.py", "    opened = opened or instance.version", "    opened = instance.version"),
     ("other terms do not matter", "consent.py", 'if record["policy"]["guard"] != snapshot(guard):', "if False:"),
     ("a condition is taken as given", "consent.py", '        if found is None or type(found) is not type(condition["is"]) or found != condition["is"]:', "        if False:"),
     ("a conditional exemption is plain", "approvals.py", "if _conditional(words[r]) or _left(words[r], tool)]:", "if False]:"),
@@ -120,20 +120,19 @@ CONSENT = [
 # The corrections after the review of 89749a2, the guardrails and the service answers.
 LATEST = [
     ("the person does not see the action", "gateway.py", "arguments, record, tool, await instance.world.schemas()) if record else arguments", "arguments, record, tool, {}) if False else arguments"),
-    ("any text with a space may change", "consent.py", "if meant != sent and not (FREE_TEXT.search(name) and all(", "if meant != sent and not (all("),
+    ("any text with a space may change", "consent.py", "and not (FREE_TEXT.search(name) and all(", "and not (all("),
     ("unknown old terms count as the new ones", "consent.py", "return [replace(g, limit=None, unless=()) for g in instance.guards]", "return instance.guards"),
     ("an unknown unit is shown as it is", "consent.py", "        if unit is None:\n", "        if unit is None:\n            continue\n        if False:\n"),
     ("a call is counted only after it came back", "store.py", '"outcome": "started"}', '"outcome": "recorded"}'),
     ("discovery goes on although the run is stopped", "discovery.py", "        self._may_go_on()\n        return await", "        return await"),
-    ("an event pays for another record", "consent.py", "if (about := set(named.get(kind) or ())) and not values <= about:", "if False:"),
     ("a new payment for an old case", "gateway.py", "if old := unknown_to(instance, versions, tool):", "if old := None:"),
     ("a record does not bring its case", "consent.py", "*(_seen(store, product, records, opened) if records else [])", "*[]"),
     ("the looser of two limits counts", "consent.py", "limit=min(one.limit, other.limit)", "limit=max(one.limit, other.limit)"),
-    ("a payment without a record passes", "consent.py", "    if open_ and not better:\n", "    if False:\n"),
+    ("a payment without a record passes", "consent.py", "    if open_:\n", "    if False:\n"),
     ("a contradictory reset passes", "discovery.py", "if answer not in (None, \"\") and not did_reset(answer):", "if answer == {'ok': False}:"),
     ("the stop is not asked for at the dispatch", "world.py", "self._may_send(label, dispatching=True)", "pass"),
     ("a bare currency code is a unit", "approvals.py", "return unit if stated or not explicit else None", "return unit"),
-    ("unproven fields are passed on", "consent.py", "if checked(name, value) or where(name, value) or", "if checked(name, value) or True or"),
+    ("unproven fields are passed on", "consent.py", "elif checked(name, value) or name in needed and", "elif checked(name, value) or True or name in needed and"),
     ("a contradictory currency passes", "consent.py", "if len(currencies) != 1:", "if False:"),
     ("details are cut off", "consent.py", "isinstance(longest := (fields.get(n) or {}).get(\"maxLength\"), int) and len(text) > longest", "False"),
     ("an error is a sample", "discovery.py", 'if "result" in sample and (wrong := service_error(sample["result"])) is not None:  # an error', "if False:  # an error"),
@@ -152,11 +151,35 @@ LATEST = [
     ("an unknown answer is not named", "discovery.py", "        if name in unknown:\n", "        if False:\n"),
 ]
 
+# The five blockers of a graded run (review of 8d53235) and what rehearsal M showed.
+BLOCKERS = [
+    ("a text argument that names a record is overlooked", "identity.py", "            found.setdefault(plain, set()).add(str(value).strip())\n    better", "            pass\n    better"),
+    ("an unconnected record is paid", "identity.py", "        elif left := {v for v in values if v not in every or not distinctive(v)}:", "        elif left := set():"),
+    ("another record of the same kind is paid", "identity.py", "            if not values <= about:", "            if False:"),
+    ("what the app sends connects records", "identity.py", '            if answer["own"]:  # what', '            if False:  # what'),
+    ("one of several records is guessed", "identity.py", "& known.several:", "& set():"),
+    ("the number in the message does not decide", "identity.py", "            fixed[kind] = {v for p in parts", "            _ = {v for p in parts"),
+    ("records under their own numbers are unknown", "identity.py", "            if by_number(inner):", "            if False:"),
+    ("any person may be paid", "identity.py", "        if not {v.casefold() for v in values} <= known.people:", "        if False:"),
+    ("an unknown event may pay", "identity.py", "    if known is None:\n", "    if known is None:\n        return\n    if False:\n"),
+    ("any channel may approve", "consent.py", "is not None and not same_place(found, place):", "is not None and False:"),
+    ("anybody may approve", "consent.py", "    if guard.approvers:\n", "    if False:\n"),
+    ("cents and dollars are the same", "approvals.py", "def convert(amount: Any, source: Any, target: Any)", "def convert(amount, source, target):\n    return amount\n\n\ndef _unused(amount: Any, source: Any, target: Any)"),
+    ("a decision is read in the wrong unit", "consent.py", "else other, unit) for k, v in found]", "else other, other) for k, v in found]"),
+    ("a nested failure is a reset", "discovery.py", "_CARRIER.search(key) and value not in", "False and value not in"),
+    ("a bare 503 is a reset", "discovery.py", "return answer == 1 or 200 <= answer < 300", "return answer != 0"),
+    ("the stop is not asked when the client is ready", "models.py", "    may_leave()\n\n", "\n"),
+    ("a reserved request leaves after a stop", "routing.py", "may_leave=lambda: self._may_leave(call.run_id)", "may_leave=None"),
+    ("a check takes another record's fields", "checks.py", "fill(base_for(item, samples, bases), item", "fill(real.get(tool), item"),
+    ("a reply that no rule demands", "checks.py", "            if extra:\n", "            if False:\n"),
+]
+
 
 def main() -> int:
-    chosen = {"consent": (CONSENT, ["tests/test_review_880612e.py", "tests/test_review_5f1d853.py"]),
-              "latest": (LATEST, ["tests/test_review_76dc578.py", "tests/test_review_5878c6f.py", "tests/test_review_89749a2.py", "tests/test_guardrails.py", "tests/test_service_examples.py"])}
-    results, (bugs, tests) = [], chosen.get(" ".join(sys.argv[1:]), ([*BUGS, *CONSENT, *LATEST], []))
+    chosen = {"consent": (CONSENT, ["tests/test_review_880612e.py", "tests/test_review_5f1d853.py", "tests/test_graded_blockers.py"]),
+              "latest": (LATEST, ["tests/test_review_76dc578.py", "tests/test_review_5878c6f.py", "tests/test_review_89749a2.py", "tests/test_guardrails.py", "tests/test_service_examples.py"]),
+              "blockers": (BLOCKERS, ["tests/test_graded_blockers.py", "tests/test_rehearsal_m.py"])}
+    results, (bugs, tests) = [], chosen.get(" ".join(sys.argv[1:]), ([*BUGS, *CONSENT, *LATEST, *BLOCKERS], []))
     for name, file, old, new in bugs:
         with tempfile.TemporaryDirectory() as folder:
             copy = Path(folder) / "repo"

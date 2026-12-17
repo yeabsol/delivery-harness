@@ -14,7 +14,7 @@ from test_shared_improvements import SAVED, EnvelopeWorld, Talk, desk, envelope,
 from harness.apps import AppFailed, AppHost, PaymentOpen
 from harness.approvals import hold, name_proof, thresholds
 from harness.checks import Bench, pretended_approval
-from harness.consent import snapshot
+from harness.consent import note_event, snapshot
 from harness.contracts import DeliverInput
 from harness.discovery import TOPICS, reply_text, unanswered, usable
 from harness.gateway import Gateway, Instance, NotNow, Refusal
@@ -92,7 +92,11 @@ def test_the_unit_must_come_from_the_service_or_the_client():
     dollars[PAY]["description"], dollars[ASK]["description"] = "Pays back, in US dollars.", "Asks. Amount in US dollars."
     assert policy(text, 120, dollars) == "" and "no confirmed rule" in policy(text, 12000, dollars)
     dollars[ASK]["description"] = "Asks. Amount in US cents."
-    assert "another unit" in policy(text, 120, dollars)
+    assert policy(text, 120, dollars) == ""  # the harness converts the amount of the request
+    dollars[ASK]["description"] = "Asks. Amount in euro cents."
+    assert "another currency" in policy(text, 120, dollars)
+    dollars[ASK]["description"] = "Asks. Amount in USD."
+    assert "in which unit chat_request_approval" in policy(text, 120, dollars)
 
 
 def test_every_payment_needs_a_decision_whatever_words_the_rules_use():
@@ -137,7 +141,8 @@ def test_what_is_not_settled_is_held(change, tmp_path):
     guard = next(g for g in held["guards"] if g["tool"] == PAY)
     assert guard["limit"] is None and guard["approval_tool"] == ASK and any(PAY in p for p in held["open_points"])
     services = Services()
-    instance = Instance("p", "1", services, [Guard(PAY, guard["amount_field"], guard["limit"], ASK, guard["approval_amount_field"])], store_in(tmp_path), "run")
+    instance = Instance("p", "1", services, [Guard(PAY, guard["amount_field"], guard["limit"], ASK, guard["approval_amount_field"], approval_route={"channel": "c"})], store_in(tmp_path), "run")
+    note_event(instance.store, "p", "rq", "loan.returned", {"loan_id": "L"}, "1")
     with pytest.raises(Refusal) as error:
         asyncio.run(Gateway(None).perform(instance, "act", {"tool": PAY, "once": "x", "arguments": {"loan_id": "L", "amount": 1}}, "rq"))
     assert error.value.code == "approval_required" and services.done == []
@@ -260,6 +265,7 @@ def test_a_settlement_of_another_amount_confirms_nothing(tmp_path):
         return {"refund_id": "rf-1", "status": "pending"}
     services.act = act
     instance = Instance("p", "1", services, [], store, "run")
+    note_event(store, "p", "rq", "loan.returned", {"loan_id": "L"}, "1")
     asyncio.run(Gateway(None).perform(instance, "act", {"tool": PAY, "once": "x", "arguments": SENT}, "rq"))
     assert note_settlement(store, "p", {"refund_id": "rf-1", "amount": 90, "status": "settled"}) == [] and state(store) == "started"
 
@@ -277,6 +283,7 @@ def test_an_event_that_runs_again_does_not_mistake_its_own_payment_for_an_old_on
             paid.append(arguments["amount"])
         return answers.pop(0)
     services.look, services.act = see, act
+    note_event(store, "p", "rq", "loan.returned", {"loan_id": "L"}, "1")
     gateway, instance = Gateway(None), Instance("p", "1", services, [], store, "run")
 
     def look_up(request):
@@ -302,6 +309,7 @@ def test_a_held_cancellation_is_confirmed_by_its_own_answer(tmp_path):
     store.add_approval("p", "ap-1", "run", {}, {"case": [], "policy": {"version": "1", "guard": snapshot(guard)}, "amount": None, "currency": None, "action": {
         "tool": "orders_cancel", "key": "p/orders_cancel/x", "arguments": {"order_id": "o-1"}}})
     store.decide_approval("p", "ap-1", "approved", {})
+    note_event(store, "p", "rq", "order.cancelled", {"order_id": "o-1"}, "1")
     instance = Instance("p", "1", services, [guard], store, "run")
     body = {"tool": "orders_cancel", "once": "x", "arguments": {"order_id": "o-1"}, "approval_id": "ap-1"}
     assert asyncio.run(Gateway(None).perform(instance, "act", body, "rq"))["status"] == "cancelled" and state(store) == "done"
@@ -357,14 +365,14 @@ def test_the_dispatcher_tells_an_unproven_payment_from_another_failure(tmp_path,
     async def ensure(_):
         return app
     host.ensure = ensure
-    request = DeliverInput(product_id="p", request_id="rq", kind="message.created", virtual_now="2027-01-12T12:00:00+00:00", payload={})
+    request = DeliverInput(product_id="p", request_id="rq", kind="message.created", virtual_now="2027-01-12T12:00:00+00:00", payload={"loan_id": "L"})
     with pytest.raises(AppFailed) as error:
         asyncio.run(host.dispatch(Delivery(request, {"product_id": "p", "version": "1"}, False)))
     assert isinstance(error.value, PaymentOpen) is sent
 
 
 # --- 3. Rehearsal L -------------------------------------------------------------------------------------------------------------------------
-CORRECTED = json.loads((Path(__file__).parent / "fixtures" / "rehearsal_l_corrections.json").read_text(encoding="utf-8"))["checks"]["R9-1"]
+CORRECTED = json.loads((Path(__file__).parent / "fixtures" / "rehearsal_l_corrections.json").read_text(encoding="utf-8").replace("deposit-approvals", "deposit-desk"))["checks"]["R9-1"]
 
 
 def test_the_corrected_r9_1_asks_first_and_then_waits():

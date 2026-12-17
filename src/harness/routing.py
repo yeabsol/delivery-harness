@@ -203,11 +203,15 @@ class Router:
                 provider, model = resolve(self.settings, name)
                 answer = await ask(provider, model, prompt, system=system, max_tokens=max_tokens, temperature=0,
                                    effort=LIMITS.get(name, Limits()).effort,
-                                   timeout_s=max(1.0, min(timeout_s, until - started)), transport=self.transport)
+                                   timeout_s=max(1.0, min(timeout_s, until - started)), transport=self.transport,
+                                   may_leave=lambda: self._may_leave(call.run_id))
                 if not answer.text.strip():
                     raise ModelError(f"{name}: empty answer ({answer.finish})")
                 if whole and answer.finish == "length":
                     raise ModelError(f"{name}: the answer was cut off after {answer.output_tokens} tokens")
+            except RunStopped:  # nothing left, so nothing is counted
+                self.store.drop_model_call(reserved)
+                raise
             except ModelError as error:
                 last = str(error)
                 self._close(name, error)
@@ -252,6 +256,10 @@ class Router:
         if run_id and (used["n"] >= self.max_calls_per_run or budget and used["usd"] >= budget):
             self.store.stop_run(run_id, "the model budget of this run is used up")
             raise RunStopped(f"run {run_id} has used its model budget")
+
+    def _may_leave(self, run_id: str | None) -> None:
+        if reason := self.store.stopped(run_id):
+            raise RunStopped(f"run {run_id} is stopped: {reason}")
 
     def _close(self, name: str, error: ModelError) -> None:
         health = self._health.setdefault(name, _Health())

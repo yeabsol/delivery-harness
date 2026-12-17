@@ -35,6 +35,9 @@ class Guard:
     per: str | None = None  # the record whose payments are added up before they are compared with the limit: an argument, an event field, or "case"
     unless: tuple[dict[str, Any], ...] = ()  # facts that the harness checks itself; only if all hold, no approval is needed
     unit: Any = None  # (small unit such as cents?, currency) of its amounts; "unknown": discovery could not settle it; None: from before this field
+    approval_unit: Any = None  # the same for the amount in the approval request
+    approval_route: Any = None  # where the client wants to be asked, such as {"channel": "refund-approvals"}; the gateway sends exactly this
+    approvers: Any = None  # the people who may approve, as [{"id", "name", "role"}]; None: the client named nobody
 
 
 SHAPE = """{
@@ -52,6 +55,7 @@ SHAPE = """{
  "services": [{"tool": "exact tool name", "use": "when and for what"}],
  "guards": [{"tool": "tool that moves money", "amount_field": "its amount argument", "limit": 0,
              "approval_tool": "tool that asks for approval", "approval_amount_field": "its amount argument",
+             "approval_route": {"channel": "each argument with which that tool says where or whom to ask, with the client's own value, without #"},
              "currency": "code of the limit's currency, such as USD, or null", "per": null or the id field whose payments the rule adds up, such as "order_id",
              "unless": [only for a conditional exemption, with limit null: {"tool": "reading service", "args": {"its argument": "argument of the payment"},
                          "field": "field.of.its.answer", "is": the exact value that frees the payment}],
@@ -143,7 +147,8 @@ def check_mold(mold: Any, tools: dict[str, dict[str, Any]], answers: int | Set[i
 
 def guards(mold: dict[str, Any]) -> list[Guard]:
     return [Guard(g["tool"], g.get("amount_field"), g.get("limit"), g.get("approval_tool"), g.get("approval_amount_field"),
-                  g.get("currency"), g.get("per"), tuple(g.get("unless") or ()), g.get("unit")) for g in mold["guards"]]
+                  g.get("currency"), g.get("per"), tuple(g.get("unless") or ()), g.get("unit"),
+                  g.get("approval_unit"), g.get("approval_route"), g.get("approvers")) for g in mold["guards"]]
 
 
 def free(mold: dict[str, Any]) -> frozenset[str]:
@@ -186,10 +191,11 @@ def render(mold: dict[str, Any]) -> str:
     lines += table("Events", ["Kind", "Meaning", "What the product must do"],
                    [[e.get("kind"), e.get("means", ""), e.get("product_must", "")] for e in mold["events"]])
     lines += table("Services", ["Tool", "Use"], [[s["tool"], s.get("use", "")] for s in mold["services"]])
-    lines += table("Approval limits enforced by the gateway", ["Tool", "Amount", "Above", "Approval by"],
+    lines += table("Approval limits enforced by the gateway", ["Tool", "Amount", "Above", "Approval by", "Asked in", "Who may approve"],
                    [[g["tool"], g.get("amount_field") or "every use", ("every use, unless " + json.dumps(g["unless"]) if g.get("unless") else "NOT SETTLED: every use") if g.get("limit") is None else
                     f"{g['limit']}{' ' + g['currency'] if g.get('currency') else ''}{' for each ' + g['per'] if g.get('per') else ''}",
-                    g.get("approval_tool") or "a person, outside the product"] for g in mold["guards"]])
+                    g.get("approval_tool") or "a person, outside the product", ", ".join(f"{k} {v}" for k, v in (g.get("approval_route") or {}).items()),
+                    ", ".join(str(p.get("name") or p.get("id")) for p in g.get("approvers") or []) or "not named by the client"] for g in mold["guards"]])
     lines += table("Success", ["Measure", "Target", "Source"],
                    [[s.get("measure"), s.get("target"), s.get("source", "")] for s in mold.get("success", [])])
     lines += table("Decisions", ["Decision", "Reason", "Source"],

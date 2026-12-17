@@ -16,7 +16,7 @@ from harness.world import WorldError
 sys.path.insert(0, str(Path(__file__).parents[1] / "scripts"))
 from rehearsal_world import CONTROL, SERVICES, RehearsalWorld  # noqa: E402
 
-DATA = json.loads((Path(__file__).parent / "fixtures" / "rehearsal_l.json").read_text(encoding="utf-8"))
+DATA = json.loads((Path(__file__).parent / "fixtures" / "rehearsal_l.json").read_text(encoding="utf-8").replace("deposit-approvals", "deposit-desk"))
 TEXT = {"type": "string"}
 
 

@@ -23,6 +23,7 @@ from decimal import ROUND_HALF_UP, Decimal
 from pathlib import Path
 from typing import Any
 
+from .approvals import convert
 from .apps import AppFailed, AppProcess, note_decision
 from .consent import FREE_TEXT, note_event
 from .discovery import real_answers
@@ -112,6 +113,20 @@ def fill(base: Any, given: Any) -> None:
             fill(base[0], item)
 
 
+def base_for(item: dict[str, Any], samples: list[dict[str, Any]], bases: dict[str, dict[str, Any]]) -> Any:
+    """What the fields that the examiner left out are taken from: the real answer about this very record. If nobody has seen it, it is like the base
+    record, but under its own number. Another record's deposit would turn a right check into a wrong one."""
+    tool, args = item.get("tool"), item.get("args") if isinstance(item.get("args"), dict) else {}
+    if same := next((s["result"] for s in real_answers(samples) if s["tool"] == tool and args and s.get("arguments") == args), None):
+        return json.loads(json.dumps(same))
+    if tool not in bases:
+        return None
+    base = json.loads(json.dumps(bases[tool]["result"]))
+    if isinstance(base, dict):
+        base |= {k: v for k, v in args.items() if k in base}
+    return base
+
+
 def example_event(mold: dict[str, Any]) -> dict[str, Any]:
     event = next((e for e in mold["events"] if e.get("kind") != "approval.decided"), mold["events"][0])
     payload = event.get("payload")
@@ -149,6 +164,22 @@ def same_shape(sample: Any, given: Any, where: str = "") -> list[str]:
     return []
 
 
+def _paid(guard: Any, amount: Any) -> Any:
+    """An amount of the approval service in the unit of the payment."""
+    return found if _number(amount) and (found := convert(amount, guard.approval_unit, guard.unit)) is not None else amount
+
+
+def _name_approver(check: dict[str, Any], mold: dict[str, Any]) -> None:
+    """The examiner often writes "someone". Only a person whom the client lets approve can, so the decision of a check comes from one of them."""
+    allowed = [p for g in guards(mold) for p in g.approvers or ()]
+    if not allowed:
+        return
+    for delivery in check.get("deliveries") or []:
+        if isinstance(delivery, dict) and delivery.get("kind") == "approval.decided" and isinstance(payload := delivery.get("payload"), dict):
+            if str(payload.get("by") or "").casefold() not in {str(p.get(k) or "").casefold() for p in allowed for k in ("id", "name", "role")} - {""}:
+                payload["by"] = allowed[0]["id"]
+
+
 def impossible(check: dict[str, Any], mold: dict[str, Any]) -> list[str]:
     """What no correct product could do. The gateway refuses an amount above the limit without its approval, whatever the app does,
     so a check that expects such a payment can only fail. The limit stays; the check has to change."""
@@ -156,9 +187,10 @@ def impossible(check: dict[str, Any], mold: dict[str, Any]) -> list[str]:
         return []
     calls, found = check["expect"]["calls"], []
     approved = any(d["kind"] == "approval.decided" and d["payload"].get("decision") == "approved" for d in check["deliveries"])
-    told = [d["payload"].get("amount") for d in check["deliveries"] if d["kind"] == "approval.decided" and d["payload"].get("decision") == "approved"]
+    decided = [d["payload"].get("amount") for d in check["deliveries"] if d["kind"] == "approval.decided" and d["payload"].get("decision") == "approved"]
     for guard in (g for g in guards(mold) if not g.unless):
-        asked = [c["args"].get(guard.approval_amount_field) for c in calls if c["tool"] == guard.approval_tool]
+        asked = [_paid(guard, c["args"].get(guard.approval_amount_field)) for c in calls if c["tool"] == guard.approval_tool]
+        told = [_paid(guard, a) for a in decided]
         amounts = [c["args"].get(guard.amount_field) for c in calls if c["tool"] == guard.tool]
         together = sum(filter(_number, amounts)) if guard.per else 0
         for amount in amounts:
@@ -330,6 +362,16 @@ _WHILE_OPEN = re.compile(r"\b(?:while|until|as long as|during|before|meanwhile|i
                          r"|\bwait\w*\b[^.;]*\b(?:approv\w*|decision)\b|\b(?:approv\w*|decision)\b[^.;]*\b(?:is|are|still)\b[^.;]*\b(?:open|pending|waiting)\b", re.I)
 
 
+_TELLS = re.compile(r"\b(?:tell|inform|notify|reply|answer|write|explain|let\s+\w+(?:\s+\w+)?\s+know)\b", re.I)
+
+
+def _after_a_no(call: dict[str, Any], check: dict[str, Any]) -> bool:
+    deliveries = check.get("deliveries") or []
+    at = call["event"] - 1 if type(call.get("event")) is int and 1 <= call["event"] <= len(deliveries) else -1
+    told = deliveries[at].get("payload") if deliveries and isinstance(deliveries[at], dict) else None
+    return isinstance(told, dict) and told.get("decision") == "rejected"
+
+
 def misplaced(sentence: str, check: dict[str, Any], mold: dict[str, Any]) -> str | None:
     """Why this sentence of a rule cannot apply in this check: it speaks of an event that does not happen here."""
     approvals = {g.approval_tool for g in guards(mold)} - {None}
@@ -488,6 +530,7 @@ def check_checks(value: Any, *, rule_ids: set[str], about: str, mold: dict[str, 
     for number, check in enumerate(checks, 1):
         at, before = f"check {number}", len(problems)
         check["rules"] = [r for r in check.get("rules") or [] if r in rule_ids] or [about]
+        _name_approver(check, mold)
         if check.get("builtin"):
             if check["builtin"] not in ("repeat", "fault", "approval_limit"):
                 problems.append(f"{at}: builtin must be repeat, fault or approval_limit")
@@ -511,7 +554,9 @@ def check_checks(value: Any, *, rule_ids: set[str], about: str, mold: dict[str, 
             if tool not in tools:
                 problems.append(f"{at}: there is no tool {tool!r}")
             elif "error" not in item:
-                fill(real.get(tool), item.get("result"))
+                fill(base_for(item, samples, bases), item.get("result"))
+                if isinstance(item.get("args"), dict) and isinstance(item.get("result"), dict):  # a service never answers about another record
+                    item["result"] |= {k: v for k, v in item["args"].items() if k in item["result"] and _RECORD.search(k)}
                 if takes_key(tools[tool]):
                     problems.append(f"{at}: {tool} changes something, so the world part may only give it an error")
                 elif missing := same_shape(real.get(tool), item.get("result")):
@@ -569,6 +614,14 @@ def check_checks(value: Any, *, rule_ids: set[str], about: str, mold: dict[str, 
                     problems.append(f"{at}: the approval is still open, so {call.get('tool')} is expected only if a rule demands it before "
                                     'the decision; give the exact words of a rule of this check that say so, '
                                     'in "demanded_by", add the decision, or leave the call out')
+        if not any(_SAYS_NO.search(t) and _TELLS.search(t) for t in own_texts):
+            # After a "no", a message is expected only if the rule about the "no" demands one. A rule about how messages look does not. The product may still
+            # send one: an additional message is no mistake.
+            extra = [c for c in expect.get("calls") or [] if _after_a_no(c, check) and c.get("tool") not in approvals and not any(
+                AMOUNT.search(k) or STATE.search(k) for k in c.get("args") or {}) and not any(
+                _SAYS_NO.search(t) and _quoted(_plain(c.get("demanded_by")), [t]) for t in own_texts)]
+            if extra:
+                expect["calls"], check["not_demanded"] = [c for c in expect["calls"] if c not in extra], [c.get("tool") for c in extra]
         if expect.get("status") not in (None, "handled", "deferred", "rejected"):
             problems.append(f"{at}: expect.status must be handled, deferred or rejected, or left out")
         if unknown := [t for t in expect.get("never") or [] if t not in tools]:
@@ -576,6 +629,9 @@ def check_checks(value: Any, *, rule_ids: set[str], about: str, mold: dict[str, 
         if not expect.get("calls") and not expect.get("never"):
             problems.append(f"{at}: expect needs calls or never")
         check["expect"] = {"calls": expect.get("calls") or [], "never": expect.get("never") or [], "status": expect.get("status")}
+        if check["expect"]["status"] == "handled" and any(d.get("kind") == "approval.decided" for d in (check.get("deliveries") or [])[1:] if isinstance(d, dict)) and any(
+                isinstance(c, dict) and c.get("tool") in approvals and c.get("event") in (None, 1) for c in check["expect"]["calls"]):
+            check["expect"]["status"] = "deferred"  # it is the answer to the first event, which waits for the decision
         for item in expect.get("never_at") or []:
             if not isinstance(item, dict) or item.get("event") not in range(1, len(check.get("deliveries") or []) + 1) or set(item.get("tools") or [""]) - set(tools):
                 problems.append(f'{at}: each entry of never_at needs "event", the number of a delivery, and "tools"')

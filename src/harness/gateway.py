@@ -28,7 +28,7 @@ from starlette.requests import Request
 from starlette.responses import JSONResponse
 from starlette.routing import Route
 
-from .consent import Denied, case_of, covers, exempt, make_record, records_of, reserve, same_records, shown, terms, transaction, unknown_to, within_limit
+from .consent import Denied, case_of, covers, exempt, make_record, payment_records, reserve, shown, terms, unknown_to, within_limit
 from .mold import Guard
 from .models import ModelError
 from .payments import confirm, makes_payment, moves_money, proof
@@ -216,8 +216,10 @@ class Gateway:
         if action == "recall":
             return instance.store.get_state(instance.product_id, str(body["key"]))
         if action == "read":
-            return await instance.world.read(str(body["text"] or ""), body.get("about"),
-                                             For(instance.run_id, instance.product_id, None, request_id))
+            found = await instance.world.read(text := str(body["text"] or ""), body.get("about"), For(instance.run_id, instance.product_id, None, request_id))
+            if request_id and instance.proves_payments and isinstance(found, dict):  # a number in a message leads to its record
+                instance.store.put_state(instance.product_id, f"_read/{request_id}/{digest([text, body.get('about')])}", {"text": text, "found": found}, "harness")
+            return found
         if action not in ("look", "act"):
             raise Refusal("unknown_action", action)
         tool, arguments = str(body["tool"]), {k: v for k, v in body["arguments"].items() if v is not None}
@@ -267,7 +269,7 @@ class Gateway:
             if any(makes_payment(a["action"], schemas.get(a["action"])) for a in store.sent_actions(instance.product_id, request_id)):
                 return first["value"]
         found = await instance.world.look(tool, arguments)
-        store.put_state(instance.product_id, seen, {"value": found}, instance.version)
+        store.put_state(instance.product_id, seen, {"value": found, "tool": tool, "arguments": arguments}, instance.version)
         return found
 
     async def _act(self, instance, tool, arguments, key, body, request_id) -> tuple[Any, str]:
@@ -382,8 +384,7 @@ class Gateway:
         if not moves_money(tool, schema) and not any(g.tool == tool for g in [*instance.guards, *terms(instance, case, key)[1]]):
             return
         try:  # first what the payment is for, then whose case that is, and only then which policy counts
-            records = transaction(arguments, schema)
-            same_records(records_of(instance.store, instance.product_id, request_id), records)
+            records, _ = payment_records(instance, request_id, arguments, schema)
         except Denied as error:
             raise Refusal(error.code, error.message) from None
         versions, guards = terms(instance, case, key, records)
