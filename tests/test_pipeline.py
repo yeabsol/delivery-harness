@@ -380,9 +380,9 @@ def desk(tmp_path):
     instance = Instance("p", "1.0.0", services, [Guard(PAY, "amount", 12000, ASK, "amount")], store, "run")
     gateway = Gateway(router_on(store))
 
-    def act(tool, once, approval_id=None, **arguments):
+    def act(tool, once, approval_id=None, approves=None, **arguments):
         return asyncio.run(gateway.perform(
-            instance, "act", {"tool": tool, "once": once, "approval_id": approval_id, "arguments": arguments}, "rq"))
+            instance, "act", {"tool": tool, "once": once, "approval_id": approval_id, "approves": approves, "arguments": arguments}, "rq"))
     return store, services, act, gateway, instance
 
 
@@ -412,13 +412,13 @@ def test_an_amount_above_the_limit_needs_its_own_approval(desk):
         assert error.value.code == code
     act(PAY, "limit", loan_id="L", amount=12000)
     refused("approval_required", once="m1", loan_id="L", amount=12001)
-    act(ASK, "m1", channel="c", subject="s", amount=15000)
+    act(ASK, "m1", channel="c", subject="s", amount=15000, approves={"tool": PAY, "once": "m1", "arguments": {"loan_id": "L", "amount": 15000}})
     refused("approval_required", once="m1", approval_id="ap-1", loan_id="L", amount=15000)  # not decided yet
     store.decide_approval("p", "ap-1", "approved", {})
     store.decide_approval("p", "ap-1", "rejected", {})  # the first decision stands
     refused("approval_required", once="m1", approval_id="ap-1", loan_id="L", amount=15001)  # more than approved
     act(PAY, "m1", approval_id="ap-1", loan_id="L", amount=15000)
-    refused("approval_used", once="m2", approval_id="ap-1", loan_id="L", amount=15000)
+    refused("approval_required", once="m2", approval_id="ap-1", loan_id="L", amount=15000)
     assert [a["amount"] for t, a, _ in services.done if t == PAY] == [12000, 15000]
 
 

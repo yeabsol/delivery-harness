@@ -15,9 +15,10 @@ from typing import Any
 import httpx2
 
 from . import jail
+from .consent import note_event
 from .contracts import DeliverOutput
 from .gateway import Gateway, Instance, LiveWorld, Refusal
-from .mold import guards
+from .mold import guards, keeps
 from .models import ModelError
 from .payments import moves_money, note_settlement
 from .routing import For, Router
@@ -180,7 +181,7 @@ class AppHost:
                 mold = json.loads((folder / "mold" / "mold.json").read_text(encoding="utf-8"))
                 client = self._client(release)
                 world = LiveWorld(client, reader(self.router, self.store, mold))
-                app = AppProcess(folder, Instance(*key, world, guards(mold), self.store, release["run_id"]), self.gateway)
+                app = AppProcess(folder, Instance(*key, world, guards(mold), self.store, release["run_id"], keeps=keeps(mold)), self.gateway)
                 await app.start()
                 self._apps[key] = app
                 log.info("version %s of %s is running", release["version"], release["product_id"])
@@ -203,11 +204,16 @@ class AppHost:
         try:
             app = await self.ensure(delivery.release)
             note_decision(self.store, request.product_id, request.kind, request.payload)
+            note_event(self.store, request.product_id, request.request_id, request.kind, request.payload, key[1])
             if request.kind != "approval.decided":
                 about = {n: str(t.get("description") or "") for n, t in (await app.instance.world.schemas()).items()} if self.store.open_actions(
                     request.product_id) else {}
-                for paid in note_settlement(self.store, request.product_id, request.payload, about):
+                for paid in note_settlement(self.store, request.product_id, request.payload, about, request.kind):
                     log.info("the world confirmed the payment %s", paid)
+            elif self.store.approval(request.product_id, str(request.payload.get("approval_id"))) is None and any(
+                    a["state"] == "started" and "approv" in a["action"] for a in self.store.all(
+                        "SELECT action, state FROM business_actions WHERE product_id=?", request.product_id)):
+                raise PaymentOpen("a decision arrived while an approval request has no answer yet; it is tried again")
             try:
                 answer = await app.send({"request_id": request.request_id, "kind": request.kind, "virtual_now": request.virtual_now,
                                          "payload": request.payload, "duplicate_event": delivery.duplicate_event})

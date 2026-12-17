@@ -24,9 +24,10 @@ from pathlib import Path
 from typing import Any
 
 from .apps import AppFailed, AppProcess, note_decision
+from .consent import note_event
 from .gateway import Gateway, Instance, NotNow, Refusal, approval_id_in, takes_key
-from .mold import guards
-from .payments import makes_payment, payment_kinds, proof
+from .mold import guards, keeps
+from .payments import makes_payment, payment_kinds, proof, references
 from .store import Store
 
 AMOUNT = re.compile(r"amount|cents|price|total|credit", re.I)
@@ -154,10 +155,13 @@ def impossible(check: dict[str, Any], mold: dict[str, Any]) -> list[str]:
         return []
     calls, found = check["expect"]["calls"], []
     approved = any(d["kind"] == "approval.decided" and d["payload"].get("decision") == "approved" for d in check["deliveries"])
-    for guard in guards(mold):
+    told = [d["payload"].get("amount") for d in check["deliveries"] if d["kind"] == "approval.decided" and d["payload"].get("decision") == "approved"]
+    for guard in (g for g in guards(mold) if not g.unless):
         asked = [c["args"].get(guard.approval_amount_field) for c in calls if c["tool"] == guard.approval_tool]
-        for amount in (c["args"].get(guard.amount_field) for c in calls if c["tool"] == guard.tool):
-            if guard.limit is not None and (not _number(amount) or amount <= guard.limit):
+        amounts = [c["args"].get(guard.amount_field) for c in calls if c["tool"] == guard.tool]
+        together = sum(filter(_number, amounts)) if guard.per else 0
+        for amount in amounts:
+            if guard.limit is not None and (not _number(amount) or max(amount, together) <= guard.limit):
                 continue
             why = "has no settled limit" if guard.limit is None else f"is above the limit {guard.limit}"
             if guard.approval_tool is None:
@@ -167,6 +171,8 @@ def impossible(check: dict[str, Any], mold: dict[str, Any]) -> list[str]:
                              "a delivery approval.decided with decision approved; or expect only the request; or use an amount within the limit")
             elif _number(amount) and all(_number(a) and a < amount for a in asked):
                 found.append(f"{guard.tool} of {amount} is more than the approval of {max(asked)} allows")
+            elif _number(amount) and told and all(_number(a) and a < amount for a in told):
+                found.append(f"{guard.tool} of {amount} is more than the {max(told)} that the decision approves")
     return found
 
 
@@ -234,6 +240,63 @@ def _demands_first(quote: str, state: str, later: str) -> bool:
     return bool(re.search(r"\b(?:after|once|first)\b[^.,;]*$", lead)) and not re.search(r"\b(?:or|if|otherwise|unless)\b", between) and first is here
 
 
+def _kind_parts(kind: Any) -> list[str]:
+    return [p for p in re.split(r"[._\s-]+", str(kind).lower()) if len(p) > 2]
+
+
+def _names_event(text: str, kind: Any) -> bool:
+    """"on the next staff-completed event" names staff.completed."""
+    parts = _kind_parts(kind)
+    return bool(parts) and str(kind).lower() in text or len(parts) > 1 and bool(
+        re.search(r"\W{1,3}".join(rf"\b{re.escape(p)}\w*" for p in parts) + r"|" + r"\W{1,3}".join(rf"\b{re.escape(p)}\w*" for p in reversed(parts)), text))
+
+
+def _event_of_state(state: str, rule_texts: list[str], check: dict[str, Any]) -> int | None:
+    """The delivery at which a rule wants this state, if the same part of a sentence names both the state and the event."""
+    for part in (p for text in rule_texts for p in re.split(r"[.;!?]\s|,?\s+(?:and\s+)?then\b", text)):
+        if _at(state, part) and not _NEGATION.search(part):
+            for place, delivery in enumerate(check["deliveries"]):
+                if place and delivery["kind"] != "approval.decided" and _names_event(part, delivery["kind"]):
+                    return place
+    return None
+
+
+def _demands_by_event(quote: str, state: str, later: str, check: dict[str, Any]) -> bool:
+    """"Keep it in with_staff. On the next staff-completed event, set it to solved." The event must come in this check, after another one."""
+    here, there = _at(state, quote), _at(later, quote)
+    if not here or not there or there.start() < here.end() or _NEGATION.search(quote[:there.start()]):
+        return False
+    place = _event_of_state(later, [quote], check)
+    return place is not None and _event_of_state(state, [quote], check) in (None, *range(place))
+
+
+def when_due(check: dict[str, Any], mold: dict[str, Any]) -> list[tuple[int, int] | None]:
+    """For each expected call the first and the last delivery at which it may happen, counted from 0. None: the check does not say it, and it
+    cannot be derived."""
+    deliveries, calls, last = check["deliveries"], check["expect"]["calls"], len(check["deliveries"]) - 1
+    if not last:
+        return [(0, 0)] * len(calls)
+    terms, texts = guards(mold), [_plain(r["text"]) for r in mold["rules"] if r["id"] in check["rules"]]
+    asks, decided = {g.approval_tool for g in terms} - {None}, [i for i, d in enumerate(deliveries) if d["kind"] == "approval.decided"]
+    found: list[tuple[int, int] | None] = []
+    for call in calls:
+        state = next((v for k, v in call["args"].items() if STATE.search(k) and isinstance(v, str)), None)
+        sentence = _quoted(_plain(call.get("demanded_by")), texts) or ""
+        if type(call.get("event")) is int and 1 <= call["event"] <= last + 1:
+            found.append((call["event"] - 1,) * 2)
+        elif call["tool"] in asks:  # the first event that needs an approval asks for it; waiting starts there
+            found.append((0, 0) if sum(c["tool"] in asks for c in calls) == 1 else (0, last))
+        elif state and (place := _event_of_state(state, texts, check)) is not None:
+            found.append((place, place))
+        elif not decided:
+            found.append(None)
+        elif any(g.tool == call["tool"] for g in terms) or not (sentence and re.search(_WAITING, sentence) and _WHILE_OPEN.search(sentence)):
+            found.append((decided[0], decided[0] if state or any(g.tool == call["tool"] for g in terms) and len(decided) == 1 else last))
+        else:
+            found.append((0, decided[0] - 1))
+    return found
+
+
 def _quoted(words: str, rule_texts: list[str]) -> str | None:
     """The complete sentences of the rule around these words. A part of a sentence can hide its "never", its "if" or its event."""
     for text in rule_texts if len(words) >= 12 else []:
@@ -297,7 +360,7 @@ def two_final_states(check: dict[str, Any], rule_texts: list[str], mold: dict[st
             sentence = _quoted(quote, rule_texts) if state != later else None
             if sentence and (why := misplaced(sentence, check, mold)):
                 found.append(f"the rule quoted for the state {state} does not apply: {why}")
-            elif state != later and not (sentence and _demands_first(sentence, state, later)):
+            elif state != later and not (sentence and (_demands_first(sentence, state, later) or _demands_by_event(sentence, state, later, check))):
                 found.append(f"the same record is expected to end as {' and as '.join(sorted((state, later)))}; keep the one that the first rule "
                              f"in the order decides. Only if a rule of this check says that it is {state} before it is {later}, give those exact "
                              'words in "demanded_by" of the first of the two calls')
@@ -494,6 +557,13 @@ def check_checks(value: Any, *, rule_ids: set[str], about: str, mold: dict[str, 
         if not expect.get("calls") and not expect.get("never"):
             problems.append(f"{at}: expect needs calls or never")
         check["expect"] = {"calls": expect.get("calls") or [], "never": expect.get("never") or [], "status": expect.get("status")}
+        for item in expect.get("never_at") or []:
+            if not isinstance(item, dict) or item.get("event") not in range(1, len(check.get("deliveries") or []) + 1) or set(item.get("tools") or [""]) - set(tools):
+                problems.append(f'{at}: each entry of never_at needs "event", the number of a delivery, and "tools"')
+        check["expect"] |= {"never_at": expect["never_at"]} if expect.get("never_at") else {}
+        if len(problems) == before and None in (due := when_due(check, mold)):
+            unclear = sorted({c["tool"] for c, d in zip(check["expect"]["calls"], due) if d is None})
+            problems.append(f'{at}: there are several deliveries, so say in "event" of each expected call at which one it has to happen, counted from 1: {unclear}')
         if len(problems) == before:
             problems += [f"{at}: {p}" for p in [*impossible(check, mold), *two_final_states(check, own_texts, mold), *invented_states(check, vocabulary, tools),
                                                   *pretended_approval(check, mold)]]
@@ -582,6 +652,9 @@ class StandIn:
                 "done", "pending"):
             # The sample does not show a completed payment. How the harness treats such an answer is tested there, not with each product.
             result = {f"{min(payment_kinds(tool, about))}_id": f"made-{self._made}", "status": "settled"}
+        elif makes_payment(tool, self.tools.get(tool)):  # the service never gives two payments the same id, as a repeated sample would
+            for old in references(result, arguments, tool, str(self.tools[tool].get("description") or "")):
+                result = json.loads(json.dumps(result).replace(json.dumps(old), json.dumps(f"made-{self._made}")))
         self._done[key] = result
         return result
 
@@ -618,7 +691,7 @@ class Bench:
     def __init__(self, folder: Path, gateway: Gateway, mold: dict[str, Any], tools, samples, version: str):
         self.mold, self.tools, self.samples = mold, tools, samples
         self.money = money_tools(tools, mold)
-        self.instance = Instance("candidate", version, None, guards(mold), None)
+        self.instance = Instance("candidate", version, None, guards(mold), None, keeps=keeps(mold))
         self.app = AppProcess(folder, self.instance, gateway)
 
     async def __aenter__(self) -> Bench:
@@ -678,7 +751,9 @@ class Bench:
             payload = json.loads(re.sub(r"\$approval_(\d+)", lambda m: (world.approvals[int(m[1]) - 1:][:1] or ["approval-unknown"])[0],
                                         json.dumps(delivery["payload"])))
             note_decision(store, "candidate", delivery["kind"], payload)
-            event = {"request_id": f"check-{uuid.uuid4().hex[:8]}", "kind": delivery["kind"], "virtual_now": delivery["now"],
+            request_id = f"check-{uuid.uuid4().hex[:8]}"
+            note_event(store, "candidate", request_id, delivery["kind"], payload, self.instance.version)
+            event = {"request_id": request_id, "kind": delivery["kind"], "virtual_now": delivery["now"],
                      "payload": payload, "duplicate_event": repeated}
             for attempt in range(8):  # the front door repeats a failed event in the same way
                 try:
@@ -704,12 +779,18 @@ class Bench:
         result.problems += [f"the call to {r['tool']} was wrong: {r['detail']}" for r in looked
                             if re.match(r"invalid_arguments|unknown_tool|wrong_call", r["detail"])]
         left = list(result.actions)
-        for wanted in check["expect"]["calls"]:
+        for place, action in enumerate(left):  # the delivery that led to it, counted from 0
+            action["event"] = sum(place >= mark for mark in result.marks[:len(check["deliveries"]) - 1])
+        for wanted, due in zip(check["expect"]["calls"], when_due(check, self.mold)):
             texts = [str(t).lower() for t in wanted.get("text_contains") or []]
-            found = next((a for a in left if a["tool"] == wanted["tool"] and _matches(wanted["args"], a["arguments"])
-                          and all(t in json.dumps(a["arguments"], ensure_ascii=False).lower() for t in texts)), None)
+            right = [a for a in left if a["tool"] == wanted["tool"] and _matches(wanted["args"], a["arguments"])
+                     and all(t in json.dumps(a["arguments"], ensure_ascii=False).lower() for t in texts)]
+            found = next((a for a in right if due is None or due[0] <= a["event"] <= due[1]), right[0] if right else None)
             if found:
                 left.remove(found)
+                if due and not due[0] <= found["event"] <= due[1]:
+                    result.problems.append(f"the app did this at delivery {found['event'] + 1}, which is not the event at which the rules want it: {_calls([found])}")
+                    result.private.append(f"expected {wanted['tool']} at delivery {due[0] + 1}" + (f" to {due[1] + 1}" if due[1] > due[0] else ""))
                 continue
             near = [a for a in left if a["tool"] == wanted["tool"]]
             result.problems.append(f"the app called {_calls(near)}, which is not what the rules say" if near
@@ -719,12 +800,26 @@ class Bench:
             if action["tool"] in self.money or action["tool"] in check["expect"]["never"]:
                 result.problems.append(f"the rules do not allow this call here: {_calls([action])}")
                 result.private.append(f"not expected: {action['tool']}")
+        for item in check["expect"].get("never_at") or []:
+            if early := [a for a in result.actions if a["event"] == item["event"] - 1 and a["tool"] in item["tools"]]:
+                result.problems.append(f"the rules do not allow this at delivery {item['event']}: {_calls(early)}")
+        self._judge_waiting(check, result)
         wanted = check["expect"].get("status")
         first = result.answers[0].get("status") if result.answers and isinstance(result.answers[0], dict) else None
         if wanted and first != wanted:  # the builder learns that the status is wrong, not which one is right
             result.problems.append("the status that the app answered is not what these rules require")
             result.private.append(f"the first answer was {first}, expected {wanted}")
         self._judge_states(check, result)
+
+    def _judge_waiting(self, check, result: Result) -> None:
+        """Nobody closes a case whose approval is still open."""
+        decided = next((i for i, d in enumerate(check["deliveries"]) if d["kind"] == "approval.decided"), len(check["deliveries"]))
+        asked = next((a["event"] for a in result.actions if a["tool"] in {g.approval_tool for g in guards(self.mold)}), None)
+        expected = {str(v).lower() for c in check["expect"]["calls"] for k, v in c["args"].items() if STATE.search(k)} if decided == len(check["deliveries"]) else set()
+        for action in result.actions if asked is not None else ():
+            closed = [v for k, v in action["arguments"].items() if STATE.search(k) and re.fullmatch(r"solved|closed|done|resolved|completed?|finished|refunded|paid", str(v), re.I)]
+            if closed and asked <= action["event"] < decided and str(closed[0]).lower() not in expected:
+                result.problems.append(f"the app closed the case while its approval was still open: {_calls([action])}")
 
     def _judge_states(self, check, result: Result) -> None:
         """What counts is the state in which a record is left. A right state that a later action overwrites is wrong, and a record that goes

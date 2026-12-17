@@ -14,6 +14,7 @@ from test_shared_improvements import SAVED, EnvelopeWorld, Talk, desk, envelope,
 from harness.apps import AppFailed, AppHost, PaymentOpen
 from harness.approvals import hold, name_proof, thresholds
 from harness.checks import Bench, pretended_approval
+from harness.consent import snapshot
 from harness.contracts import DeliverInput
 from harness.discovery import TOPICS, reply_text, unanswered, usable
 from harness.gateway import Gateway, Instance, NotNow, Refusal
@@ -297,9 +298,11 @@ def test_a_held_cancellation_is_confirmed_by_its_own_answer(tmp_path):
         return TOOLS | {"orders_cancel": {"description": "", "read_only": None, "output_schema": None, "input_schema": {
             "type": "object", "properties": {"order_id": {"type": "string"}, "idempotency_key": {"type": "string"}}}}}
     services.act, services.schemas = act, schemas
-    store.add_approval("p", "ap-1", "run", {})
+    guard = Guard("orders_cancel", None, None, ASK, None)
+    store.add_approval("p", "ap-1", "run", {}, {"case": [], "policy": {"version": "1", "guard": snapshot(guard)}, "amount": None, "currency": None, "action": {
+        "tool": "orders_cancel", "key": "p/orders_cancel/x", "arguments": {"order_id": "o-1"}}})
     store.decide_approval("p", "ap-1", "approved", {})
-    instance = Instance("p", "1", services, [Guard("orders_cancel", None, None, ASK, None)], store, "run")
+    instance = Instance("p", "1", services, [guard], store, "run")
     body = {"tool": "orders_cancel", "once": "x", "arguments": {"order_id": "o-1"}, "approval_id": "ap-1"}
     assert asyncio.run(Gateway(None).perform(instance, "act", body, "rq"))["status"] == "cancelled" and state(store) == "done"
 

@@ -23,7 +23,8 @@ Return only JSON: {"checks": [{
  "reading": {"reading name": value},
  "deliveries": [EVENT, more events if the situation needs them],
  "world": [{"tool": "a reading service", "args": {the arguments that matter}, "result": {only the fields that differ from its base record}}],
- "expect": {"calls": [{"tool": "...", "args": {only the arguments that the rules decide}, "text_contains": ["..."]}], "never": ["tools that must not be used"],
+ "expect": {"calls": [{"tool": "...", "args": {only the arguments that the rules decide}, "event": number of the delivery at which it must happen, "text_contains": ["..."]}],
+            "never": ["tools that must not be used at any event"], "never_at": [{"event": 1, "tools": ["tools that must not be used at this event"]}],
             "status": null, or only if the rules decide it: "handled" (finished), "deferred" (finished later, such as after an approval)
                       or "rejected" (not for this product): the product's answer to the first event}
 }]}
@@ -41,6 +42,9 @@ How it works:
 - An approval: the first requested one is "$approval_1". To decide it, add a delivery of kind "approval.decided" with payload
   {"approval_id": "$approval_1", "decision": "approved" or "rejected", "amount": ..., "by": "someone", "event_id": "ev-1"}.
   The approval request itself also belongs in "expect.calls".
+- "event" counts the deliveries from 1. With several deliveries every expected call is judged at its own event: the request at the event that needs it, the
+  payment at the decision, and a later state at the event that the rule names. An action that comes too early or too late is a failure.
+- "amount" in a decision is what the person approved. No payment may be higher.
 - While an approval is still open, expect only the request, unless a rule demands something else before the decision. Then that call
   needs "demanded_by": the exact words of a rule of this check that say what to do while waiting. A rule about how messages look does not demand a message. To test what follows
   the decision, add the decision.

@@ -77,14 +77,19 @@ class Git:
         path.mkdir(parents=True, exist_ok=True)
         self.run("init", "-q", "-b", "main", cwd=path)
         self.run("remote", "add", "origin", push_url, cwd=path)
+        try:  # a run that was cut off after its first push: go on from that commit, never over it
+            self.run("fetch", "-q", "origin", "refs/heads/main", cwd=path)
+        except ForgeError:
+            return
+        self.run("update-ref", "refs/heads/main", "FETCH_HEAD", cwd=path)
 
-    def commit(self, path: Path, message: str, *, issue: str, run_id: str) -> str:
+    def commit(self, path: Path, message: str, *, issue: str, run_id: str, empty: bool = False) -> str:
         """Commit everything in the folder. Every commit names its issue and the run that made it."""
         for label, value in (("issue", issue), ("run", run_id)):
             if not value.strip() or "\n" in value:
                 raise ForgeError(f"a commit needs a one-line {label} identifier")
         self.run("add", "--all", cwd=path)
-        self.run("commit", "-q", "-m", message, "-m", f"Issue: {issue}\nRun: {run_id}", cwd=path)
+        self.run("commit", "-q", *(["--allow-empty"] if empty else []), "-m", message, "-m", f"Issue: {issue}\nRun: {run_id}", cwd=path)
         return self.run("rev-parse", "HEAD", cwd=path)
 
     def push(self, path: Path, branch: str = "main") -> None:

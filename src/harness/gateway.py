@@ -28,9 +28,10 @@ from starlette.requests import Request
 from starlette.responses import JSONResponse
 from starlette.routing import Route
 
+from .consent import Denied, case_of, covers, exempt, make_record, reserve, terms, within_limit
 from .mold import Guard
 from .models import ModelError
-from .payments import makes_payment, proof, settled_before
+from .payments import confirm, makes_payment, proof
 from .redact import register_secret
 from .routing import For, Router, RunStopped
 from .store import KeyReuseError, Store, digest
@@ -128,7 +129,8 @@ class Instance:
     token: str = field(default_factory=lambda: secrets.token_urlsafe(32), repr=False)
     effects_until: float | None = None
     approval_group: ApprovalGroup | None = None
-    proves_payments: bool = True  # False: the closed interim mode, which follows its settlements itself
+    proves_payments: bool = True  # False: the closed interim mode, which follows its approvals and settlements itself
+    keeps: frozenset[str] | None = None  # versions whose open cases keep their own approval terms; None: all of them
 
 
 class Gateway:
@@ -280,9 +282,9 @@ class Gateway:
                     return json.loads(first["result_json"])["value"] | {"payment_confirmed": False}, "conflict"
                 if first["state"] != "done":
                     raise NotNow("the first action under this name is not finished") from None
-                return json.loads(first["result_json"])["value"], "conflict"
+                return _answer(json.loads(first["result_json"])), "conflict"
             if known["status"] == "done":
-                return known["result"]["value"], "repeated"
+                return _answer(known["result"]), "repeated"
             accepted = known["result"] is not None  # the service took it before, but had not completed it
             sent = known["status"] == "started"  # an earlier attempt may have reached the service
             try:
@@ -293,7 +295,8 @@ class Gateway:
                     raise Refusal("deadline_passed", "No action was sent on this attempt")
                 if reason := store.stopped(instance.run_id):
                     raise NotNow(f"the run is stopped: {reason}")
-                self._approved(instance, tool, arguments, body.get("approval_id"), key)
+                await self._approved(instance, tool, arguments, body.get("approval_id"), key, request_id)
+                record = self._record(instance, tool, arguments, body.get("approves"), request_id)
                 sent = True
                 try:
                     async with asyncio.timeout(left):
@@ -304,8 +307,11 @@ class Gateway:
                     raise NotNow("The action deadline elapsed; the keyed outcome may still be pending") from error
                 if result is None:  # kept as started: the same key is sent again, or a person looks
                     raise NotNow(f"{tool} gave no confirmation")
-                if instance.proves_payments and (pending := await self._unproven(instance, tool, arguments, key, result)) is not None:
-                    return pending, "repeated" if accepted else "pending"
+                event = None
+                if instance.proves_payments:
+                    pending, event = await self._unproven(instance, tool, arguments, key, result)
+                    if pending is not None:
+                        return pending, "repeated" if accepted else "pending"
             except Refusal as error:
                 if known["status"] == "new" and not getattr(error, "uncertain", False):
                     store.forget_action(instance.product_id, key)
@@ -314,33 +320,76 @@ class Gateway:
                 if not sent:
                     store.forget_action(instance.product_id, key)
                 raise
-            store.finish_action(instance.product_id, key, {"value": result})
-            if any(g.approval_tool == tool for g in instance.guards):
-                if found := approval_id_in(result):
-                    store.add_approval(instance.product_id, found, instance.run_id, arguments)
-            return result, "repeated" if accepted else "ok"
+            if self._asks(instance, tool) and (found := approval_id_in(result)):  # first, so a crash cannot lose what the approval is for
+                store.add_approval(instance.product_id, found, instance.run_id, arguments, record)
+            stored = {"value": result} | ({"settlement": event} if event else {})
+            store.finish_action(instance.product_id, key, stored)
+            return _answer(stored), "repeated" if accepted else "ok"
 
     @staticmethod
-    async def _unproven(instance: Instance, tool: str, arguments: dict[str, Any], key: str, result: Any) -> dict[str, Any] | None:
-        """None if the answer proves the payment, or if the tool pays nothing. A payment that the service accepted and settles later stays
+    def _asks(instance: Instance, tool: str) -> bool:
+        return any(g.approval_tool == tool for g in instance.guards)
+
+    def _record(self, instance: Instance, tool: str, arguments: dict[str, Any], approves: Any, request_id: str) -> dict[str, Any] | None:
+        if not instance.proves_payments or not self._asks(instance, tool):
+            return None
+        try:
+            return make_record(instance, tool, arguments, approves, request_id, lambda name, once: f"{instance.product_id}/{name}/{once}")
+        except Denied as error:
+            raise Refusal(error.code, error.message) from None
+
+    @staticmethod
+    async def _unproven(instance: Instance, tool: str, arguments: dict[str, Any], key: str, result: Any) -> tuple[dict[str, Any] | None, Any]:
+        """(None, the settlement event if one proved it) if the payment is proven, or if the tool pays nothing. A payment that the service accepted and settles later stays
         open in our records and is handed to the app as not confirmed. An answer that proves nothing is no result at all."""
         schema = (await instance.world.schemas()).get(tool) or {}
-        if any(g.approval_tool == tool for g in instance.guards) or not (
+        if Gateway._asks(instance, tool) or not (
                 makes_payment(tool, schema) or any(g.tool == tool and g.amount_field for g in instance.guards)):
-            return None
+            return None, None
         about = str(schema.get("description") or "")
         shown = proof(result, arguments, tool, about)
-        if shown == "done" or shown == "pending" and settled_before(instance.store, instance.product_id, result, arguments, tool, about):
-            return None
+        if shown in ("done", "pending"):
+            proven, event = confirm(instance.store, instance.product_id, key, result, arguments, tool, about)
+            if proven:
+                return None, event
+            if shown == "done":
+                shown = "unclear"  # the service's id belongs to another payment of ours
         if shown == "refused":
             raise Refusal("payment_refused", f"{tool}: {json.dumps(result, ensure_ascii=False)[:200]}")
         if shown == "unclear":
             log.warning("%s: the answer does not prove the payment %s; it is asked again with the same key", tool, key)
             raise NotNow(f"{tool}: the answer does not show whether the payment was made")
         instance.store.note_answer(instance.product_id, key, {"value": result})
-        return result | {"payment_confirmed": False}
+        return result | {"payment_confirmed": False}, None
 
-    def _approved(self, instance: Instance, tool: str, arguments: dict[str, Any], approval_id: str | None, key: str) -> None:
+    async def _approved(self, instance: Instance, tool: str, arguments: dict[str, Any], approval_id: str | None, key: str, request_id: str) -> None:
+        if not instance.proves_payments:
+            return self._approved_interim(instance, tool, arguments, approval_id, key)
+        case = case_of(instance.store, instance.product_id, request_id)
+        version, guards = terms(instance, case, key)
+        mine = [g for g in guards if g.tool == tool]
+        free = []
+        for guard in (g for g in mine if g.unless):
+            try:
+                if await exempt(instance, guard, arguments):
+                    free.append(guard)
+            except Refusal as error:  # no such record, so nothing shows that the condition holds
+                log.warning("%s: the condition of an exemption could not be checked: %s", tool, error)
+        # From here to the reservation nothing waits, so no other payment of this case can come between.
+        for guard in (g for g in mine if g not in free and not within_limit(instance, g, case, arguments, key)):
+            if guard.approval_tool is None:
+                raise Refusal("approval_required", f"{tool} needs an approval that no service can give; a person has to take the case")
+            try:
+                covers(instance, guard, version, case, approval_id, arguments, key)
+            except Denied as error:
+                limit = "its terms are not settled" if guard.limit is None else f"the limit is {guard.limit}" + (f" for each {guard.per}" if guard.per else "")
+                raise Refusal(error.code, f"{error.message} ({limit})") from None
+            if not instance.store.use_approval(instance.product_id, str(approval_id), key):
+                raise Refusal("approval_used", "this approval was already used for another action")
+        reserve(instance, mine, case, tool, arguments, key)
+
+    @staticmethod
+    def _approved_interim(instance: Instance, tool: str, arguments: dict[str, Any], approval_id: str | None, key: str) -> None:
         for guard in (g for g in instance.guards if g.tool == tool):
             amount = arguments.get(guard.amount_field) if guard.amount_field else None
             if guard.amount_field and (not isinstance(amount, (int, float)) or isinstance(amount, bool) or not math.isfinite(amount)):
@@ -385,6 +434,13 @@ class Gateway:
                          "message": {"role": "assistant", "content": answer.text}}],
             "usage": {"prompt_tokens": answer.input_tokens or 0, "completion_tokens": answer.output_tokens or 0,
                       "total_tokens": (answer.input_tokens or 0) + (answer.output_tokens or 0)}})
+
+
+def _answer(stored: dict[str, Any]) -> Any:
+    """What the app sees of a finished action: the service's answer, with the status of the event that settled it. Whether the event came before or
+    after the answer makes no difference. The stored answer itself stays as the service gave it."""
+    event = stored.get("settlement")
+    return stored["value"] | {"status": event.get("status", "settled"), "payment_confirmed": True} if event else stored["value"]
 
 
 def approval_id_in(result: Any) -> str | None:

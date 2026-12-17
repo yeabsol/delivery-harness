@@ -1,6 +1,6 @@
 """Correct logic for the synthetic rehearsal client, so tests need no model. Not part of any product."""
 
-from .kit import Refused, days_between, deferred, handled, money, rejected
+from .kit import Refused, action, days_between, deferred, handled, money, rejected
 
 
 def handle(event, ctx):
@@ -39,7 +39,8 @@ def on_message(message_id, ctx):
     case = {"message_id": message_id, "loan_id": loan["loan_id"], "amount": amount}
     if amount > 12000:
         asked = ctx.act("chat_request_approval", f"{message_id}/approval", channel="deposit-approvals",
-                        subject=f"Deposit {loan['loan_id']}", amount=amount)
+                        subject=f"Deposit {loan['loan_id']}", amount=amount,
+                        approves=action("loans_refund_deposit", f"{message_id}/refund", loan_id=loan["loan_id"], amount=amount))
         ctx.remember(f"approval/{asked['approval_id']}", case)
         return deferred("R2")
     return pay(ctx, case, None)

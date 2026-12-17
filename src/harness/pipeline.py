@@ -286,7 +286,7 @@ class Pipeline:
                 "written by the builder for this client.\n", encoding="utf-8")
             async with self._stage(order, "scaffold", issue=issues[0]["number"]) as entry:
                 entry["commit"] = await self._commit(order, product, f"Add the mold {mold['version']} and the skeleton",
-                                                     issues[0]["number"])
+                                                     issues[0]["number"], empty=True)
             folder.write("scaffold", entry["commit"])
         return repository, product
 
@@ -321,8 +321,8 @@ class Pipeline:
               f"adds the idempotency key.\n\n{describe_tools(findings.tools, text=400)}\n\n## Real answers of the practice copy\n\n"
               f"```\n{samples_text(findings.samples, limit=1500)}\n```\n")
 
-    async def _commit(self, order, product: Path, message: str, issue: str) -> str:
-        sha = await asyncio.to_thread(self.forge.git.commit, product, message, issue=issue, run_id=order["run_id"])
+    async def _commit(self, order, product: Path, message: str, issue: str, empty: bool = False) -> str:
+        sha = await asyncio.to_thread(self.forge.git.commit, product, message, issue=issue, run_id=order["run_id"], empty=empty)
         await asyncio.to_thread(self.forge.git.push, product)
         return sha
 

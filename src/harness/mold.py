@@ -6,6 +6,7 @@ its source is `default`. The shape is the same for every client.
 
 from __future__ import annotations
 
+import json
 import re
 from collections.abc import Set
 from dataclasses import dataclass
@@ -30,6 +31,9 @@ class Guard:
     limit: float | None
     approval_tool: str | None
     approval_amount_field: str | None
+    currency: str | None = None  # of the limit; needed where a payment names its own currency
+    per: str | None = None  # the record whose payments are added up before they are compared with the limit: an argument, an event field, or "case"
+    unless: tuple[dict[str, Any], ...] = ()  # facts that the harness checks itself; only if all hold, no approval is needed
 
 
 SHAPE = """{
@@ -47,6 +51,9 @@ SHAPE = """{
  "services": [{"tool": "exact tool name", "use": "when and for what"}],
  "guards": [{"tool": "tool that moves money", "amount_field": "its amount argument", "limit": 0,
              "approval_tool": "tool that asks for approval", "approval_amount_field": "its amount argument",
+             "currency": "code of the limit's currency, such as USD, or null", "per": null or the id field whose payments the rule adds up, such as "order_id",
+             "unless": [only for a conditional exemption, with limit null: {"tool": "reading service", "args": {"its argument": "argument of the payment"},
+                         "field": "field.of.its.answer", "is": the exact value that frees the payment}],
              "rules": ["ids of every rule about this approval"]}],
  "no_approval": [{"tool": "tool that moves money and never needs an approval", "rules": ["id of the confirmed rule that says so"]}],
  "decisions": [{"decision": "a design choice", "reason": "...", "source": "Q2"}],
@@ -134,8 +141,13 @@ def check_mold(mold: Any, tools: dict[str, dict[str, Any]], answers: int | Set[i
 
 
 def guards(mold: dict[str, Any]) -> list[Guard]:
-    return [Guard(g["tool"], g.get("amount_field"), g.get("limit"), g.get("approval_tool"), g.get("approval_amount_field"))
-            for g in mold["guards"]]
+    return [Guard(g["tool"], g.get("amount_field"), g.get("limit"), g.get("approval_tool"), g.get("approval_amount_field"),
+                  g.get("currency"), g.get("per"), tuple(g.get("unless") or ())) for g in mold["guards"]]
+
+
+def keeps(mold: dict[str, Any]) -> frozenset[str] | None:
+    """The versions whose open cases keep their own approval terms. None: nobody said otherwise, so all of them."""
+    return None if mold.get("keeps_terms_of") is None else frozenset(map(str, mold["keeps_terms_of"]))
 
 
 def defaults(mold: dict[str, Any]) -> list[dict[str, Any]]:
@@ -169,7 +181,8 @@ def render(mold: dict[str, Any]) -> str:
                    [[e.get("kind"), e.get("means", ""), e.get("product_must", "")] for e in mold["events"]])
     lines += table("Services", ["Tool", "Use"], [[s["tool"], s.get("use", "")] for s in mold["services"]])
     lines += table("Approval limits enforced by the gateway", ["Tool", "Amount", "Above", "Approval by"],
-                   [[g["tool"], g.get("amount_field") or "every use", "NOT SETTLED: every use" if g.get("limit") is None else g["limit"],
+                   [[g["tool"], g.get("amount_field") or "every use", ("every use, unless " + json.dumps(g["unless"]) if g.get("unless") else "NOT SETTLED: every use") if g.get("limit") is None else
+                    f"{g['limit']}{' ' + g['currency'] if g.get('currency') else ''}{' for each ' + g['per'] if g.get('per') else ''}",
                     g.get("approval_tool") or "a person, outside the product"] for g in mold["guards"]])
     lines += table("Success", ["Measure", "Target", "Source"],
                    [[s.get("measure"), s.get("target"), s.get("source", "")] for s in mold.get("success", [])])

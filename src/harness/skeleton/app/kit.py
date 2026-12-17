@@ -54,13 +54,15 @@ class Context:
         """Call a service that only reads."""
         return self._post("/app/look", {"tool": tool, "arguments": arguments})
 
-    def act(self, tool: str, once: str, approval_id: str | None = None, **arguments):
+    def act(self, tool: str, once: str, approval_id: str | None = None, approves: dict | None = None, **arguments):
         """Call a service that changes something, at most once for each `once` name.
 
         `once` names the business action, such as "ticket-12/line-1/refund", never the request or the time.
         The same name again returns the first result and does nothing. An amount above the approval limit needs
-        the `approval_id` of an approved request."""
-        return self._post("/app/act", {"tool": tool, "once": once, "approval_id": approval_id, "arguments": arguments})
+        the `approval_id` of an approved request. A call that asks for an approval names in `approves` the action that it is for:
+        approves=action("payments_refund", "ticket-12/line-1/refund", order_id=..., amount=...). The approval then allows exactly
+        this action, with this `once` name and these arguments, or a smaller amount."""
+        return self._post("/app/act", {"tool": tool, "once": once, "approval_id": approval_id, "approves": approves, "arguments": arguments})
 
     def read(self, text: str, about=None) -> dict:
         """Turn a person's free text into the facts listed under `readings` in the mold. Unknown facts are None.
@@ -75,6 +77,11 @@ class Context:
     def recall(self, key: str):
         """What was remembered under this key, or None."""
         return self._post("/app/recall", {"key": key})
+
+
+def action(tool: str, once: str, **arguments) -> dict:
+    """The action that an approval is asked for, written exactly as ctx.act will send it later."""
+    return {"tool": tool, "once": once, "arguments": arguments}
 
 
 # --- answers ------------------------------------------------------------------------------------
@@ -135,5 +142,5 @@ def context_from_environment(event: dict) -> Context:
     return Context(event, os.environ["GATEWAY_URL"], os.environ["APP_TOKEN"])
 
 
-__all__ = ["Refused", "Unavailable", "Context", "handled", "deferred", "rejected", "parse_time", "local_date",
+__all__ = ["Refused", "Unavailable", "Context", "action", "handled", "deferred", "rejected", "parse_time", "local_date",
            "days_between", "percent", "ratio", "money", "timedelta"]

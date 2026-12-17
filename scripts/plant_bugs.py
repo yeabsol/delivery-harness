@@ -97,9 +97,31 @@ BUGS = [
 ]
 
 
+# For the approval record, the settlement and the events (review of 880612e). `python scripts/plant_bugs.py consent` plants only these, against their tests.
+CONSENT = [
+    ("an approval serves any action", "consent.py", 'if action["tool"] != guard.tool or action["key"] != key:', "if False:"),
+    ("an approval serves any case", "consent.py", 'if record["case"] and case and _main(record["case"]) != _main(case):', "if False:"),
+    ("an approval serves any record", "consent.py", "        if meant != sent and not all(", "        if False and not all("),
+    ("the approved amount is not read", "consent.py", '[record["amount"], *_told(decision)]', '[record["amount"]]'),
+    ("the approved currency is not read", "consent.py", "if currencies and currencies != {paid}:", "if False:"),
+    ("the currency of a limit is ignored", "consent.py", "    if any(CURRENCY.search(str(k)) for k in arguments) and", "    if False and"),
+    ("the limit counts for each payment", "consent.py", "        amount += sum(", "        amount += 0 * sum("),
+    ("a change moves every open case", "consent.py", "    if opened in (None, instance.version) or", "    if True or"),
+    ("other terms do not matter", "consent.py", 'if record["policy"]["guard"] != snapshot(guard):', "if False:"),
+    ("a condition is taken as given", "consent.py", '        if found is None or type(found) is not type(condition["is"]) or found != condition["is"]:', "        if False:"),
+    ("a conditional exemption is plain", "approvals.py", "if _conditional(words[r]) or _left(words[r], tool)]:", "if False]:"),
+    ("a settlement of another order counts", "payments.py", "    return all(not (told[name] - known[name])", "    return all(True or not (told[name] - known[name])"),
+    ("one settlement proves two payments", "store.py", '(product_id, tool, *sorted(payment_ids), key)).fetchone():', '(product_id, tool, *sorted(payment_ids), key)).fetchone() and False:'),
+    ("any event settles a payment", "payments.py", "or not _SETTLES.search(kind):", "or False:"),
+    ("the event of an action is not judged", "checks.py", "if due and not due[0] <= found[\"event\"] <= due[1]:", "if False:"),
+    ("a case may close while it waits", "checks.py", "            if closed and asked <=", "            if False and asked <="),
+]
+
+
 def main() -> int:
-    results = []
-    for name, file, old, new in BUGS:
+    results, only = [], sys.argv[1:] == ["consent"]
+    tests = ["tests/test_review_880612e.py", "tests/test_review_5f1d853.py"] if only else []
+    for name, file, old, new in CONSENT if only else [*BUGS, *CONSENT]:
         with tempfile.TemporaryDirectory() as folder:
             copy = Path(folder) / "repo"
             shutil.copytree(ROOT, copy, ignore=shutil.ignore_patterns(".git", "data", "__pycache__", "evidence"))
@@ -109,7 +131,7 @@ def main() -> int:
                 sys.exit(f"cannot plant {name!r}: the code has changed")
             target.write_text(text.replace(old, new), encoding="utf-8")
             env = {"PATH": "/usr/local/bin:/usr/bin:/bin", "PYTHONDONTWRITEBYTECODE": "1", "PYTHONPATH": str(copy / "src")}
-            run = subprocess.run([sys.executable, "-m", "pytest", "-q", "-x", "-p", "no:cacheprovider"], cwd=copy,
+            run = subprocess.run([sys.executable, "-m", "pytest", "-q", "-x", "-p", "no:cacheprovider", *tests], cwd=copy,
                                  env=env, capture_output=True, text=True, timeout=400)
             failed = [line.split(" - ")[0] for line in run.stdout.splitlines() if line.startswith("FAILED")]
             results.append({"bug": name, "file": file, "caught": run.returncode == 1 and bool(failed),

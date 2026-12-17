@@ -1,0 +1,212 @@
+"""The approval record: what exactly a person agreed to, and whether it covers the payment that is about to be sent.
+
+approvals.py settles the policy before a product is built. This module applies it to each payment. An approval belongs to one case and one
+action, with its ids, amount, currency and the policy under which it was asked for. The harness writes that down when the approval is
+requested, and compares it when the money is about to move. Nothing here trusts what the app says afterwards.
+"""
+
+from __future__ import annotations
+
+import json
+import math
+import re
+from dataclasses import asdict
+from typing import Any
+
+from .mold import Guard
+
+RECORD = re.compile(r"(?:^|_)(?:id|number|no|key|ref|reference)$", re.I)
+CURRENCY = re.compile(r"(?:^|_)currency(?:_code)?$", re.I)
+_NOT_A_CASE = re.compile(r"^(?:event|request|webhook|delivery|message_uuid|idempotency|approval|run|product)_?(?:id|key|ref)?$", re.I)
+_SIGNS = {"$": "USD", "US$": "USD", "€": "EUR", "£": "GBP"}
+
+
+class Denied(Exception):
+    """No valid approval. `code` is the short reason that the app gets."""
+
+    def __init__(self, code: str, message: str):
+        super().__init__(message)
+        self.code, self.message = code, message
+
+
+def snapshot(guard: Guard) -> dict[str, Any]:
+    return json.loads(json.dumps(asdict(guard)))
+
+
+def number(value: Any) -> bool:
+    return isinstance(value, (int, float)) and not isinstance(value, bool) and math.isfinite(value)
+
+
+def currency_in(values: Any) -> str | None:
+    """The currency that these arguments or this event name, as a code."""
+    found = next((v for k, v in values.items() if CURRENCY.search(str(k)) and isinstance(v, str) and v.strip()), None) if isinstance(values, dict) else None
+    return _SIGNS.get(found.strip().upper(), found.strip().upper()) if found else None
+
+
+def ids(values: dict[str, Any]) -> dict[str, str]:
+    return {str(k): str(v) for k, v in values.items() if RECORD.search(str(k)) and not _NOT_A_CASE.search(str(k))
+            and type(v) in (str, int) and str(v).strip()}
+
+
+Case = list[list[str]]  # [["ticket_id", "T-1"], ["order_id", "O-1"]]: the record that the case is about comes first
+
+
+def _case(kind: str, payload: dict[str, Any]) -> Case:
+    """`ticket.created` is about its ticket, whatever other records it names."""
+    words = [w.rstrip("s") for w in re.split(r"[._\W]+", kind.lower()) if w]
+    return sorted(([k, v] for k, v in ids(payload).items()), key=lambda pair: (
+        re.split(r"[_\W]+", pair[0].lower())[0] not in words, not re.match(r"ticket|case|message|conversation|claim", pair[0], re.I), pair[0]))
+
+
+# --- cases -------------------------------------------------------------------------------------------------------------
+def note_event(store, product_id: str, request_id: str, kind: str, payload: dict[str, Any], version: str) -> None:
+    """Which case a request belongs to, and under which version that case was first seen. A decision belongs to the case that asked for it."""
+    approval = payload.get("approval_id") if kind == "approval.decided" else None
+    record = store.approval_record(product_id, str(approval)) if approval else None
+    case = record["case"] if record else [] if approval else _case(kind, payload)
+    store.put_state(product_id, f"_event/{request_id}", {"kind": kind, "approval": approval, "case": case}, "harness")
+    if case and not approval and store.get_state(product_id, first := _first(case)) is None:
+        store.put_state(product_id, first, version, "harness")
+
+
+def case_of(store, product_id: str, request_id: str) -> Case:
+    return (store.get_state(product_id, f"_event/{request_id}") or {}).get("case") or []
+
+
+def _main(case: Case) -> list[str]:
+    return case[0] if case else []
+
+
+def _first(case: Case) -> str:
+    return "_case/" + "/".join(_main(case))
+
+
+def terms(instance, case: Case, key: str | None = None) -> tuple[str, list[Guard]]:
+    """The policy for this case: the one under which it was opened, unless the client moved older cases to the new terms. Without a known case
+    the action itself is the case, so a payment that was held once cannot pass because the limit changed later. Every version's terms are
+    kept in the store, where no app can write."""
+    store, product = instance.store, instance.product_id
+    mine = f"_terms/{instance.version}"
+    if store.get_state(product, mine) is None:
+        store.put_state(product, mine, [snapshot(g) for g in instance.guards], "harness")
+    first = _first(case) if case else f"_case/action/{key}" if key else None
+    opened = store.get_state(product, first) if first else None
+    if first and opened is None:
+        store.put_state(product, first, instance.version, "harness")
+    if opened in (None, instance.version) or instance.keeps is not None and opened not in instance.keeps:
+        return instance.version, instance.guards
+    old = store.get_state(product, f"_terms/{opened}")
+    return (instance.version, instance.guards) if old is None else (opened, [Guard(**{**g, "unless": tuple(g["unless"])}) for g in old])
+
+
+# --- the record ---------------------------------------------------------------------------------------------------------
+def make_record(instance, tool: str, arguments: dict[str, Any], approves: Any, request_id: str, key_of) -> dict[str, Any]:
+    """What this approval request is for. The action is named in full, so the approval cannot serve for another one."""
+    case = case_of(instance.store, instance.product_id, request_id)
+    named = (approves.get("tool"), approves.get("once")) if isinstance(approves, dict) else (None, None)
+    version, guards = terms(instance, case, key_of(*named) if all(isinstance(n, str) for n in named) else None)
+    record: dict[str, Any] = {"case": case, "policy": {"version": version, "guard": None}, "action": None, "amount": None, "currency": None}
+    if approves is None:  # an approval for something that no guard covers, or a mistake: it will release nothing
+        return record
+    if not isinstance(approves, dict) or not isinstance(approves.get("tool"), str) or not approves.get("once") or not isinstance(approves.get("arguments"), dict):
+        raise Denied("approval_unclear", "approves must name the tool, the `once` name and the arguments of the action that needs the approval")
+    guard = next((g for g in guards if g.tool == approves["tool"] and g.approval_tool == tool), None)
+    if guard is None:
+        raise Denied("approval_unclear", f"{tool} does not approve {approves['tool']}")
+    action = {k: v for k, v in approves["arguments"].items() if v is not None}
+    amount = action.get(guard.amount_field) if guard.amount_field else None
+    if guard.amount_field and not number(amount):
+        raise Denied("approval_unclear", f"approves has no readable {guard.amount_field}")
+    if guard.approval_amount_field and amount is not None:
+        asked = arguments.get(guard.approval_amount_field)
+        if not number(asked) or asked != amount:
+            raise Denied("approval_unclear", f"the request asks for {asked}, but the action would pay {amount}")
+    said, meant = currency_in(arguments), currency_in(action) or guard.currency
+    if said and meant and said != meant:
+        raise Denied("approval_unclear", f"the request speaks of {said}, but the action would pay {meant}")
+    return record | {"policy": {"version": version, "guard": snapshot(guard)}, "amount": amount, "currency": meant or said,
+                     "action": {"tool": guard.tool, "key": key_of(guard.tool, approves["once"]), "arguments": action}}
+
+
+def _told(decision: dict[str, Any]) -> list[Any]:
+    """The amounts that the decision names. A person may approve less than was asked for."""
+    for source in (decision, decision.get("data")):
+        if isinstance(source, dict) and (found := [v for k, v in source.items() if re.fullmatch(r"(?:approved_|decided_)?amount(?:_cents|_minor)?", str(k), re.I)
+                                                  and v is not None]):
+            return found
+    return []
+
+
+def covers(instance, guard: Guard, version: str, case: Case, approval_id: str | None, arguments: dict[str, Any], key: str) -> None:
+    """Raises Denied unless a person approved exactly this action: case, action and records, amount, currency, and policy."""
+    store, product = instance.store, instance.product_id
+    row = store.approval(product, str(approval_id)) if approval_id else None
+    if not row or row["decision"] != "approved":
+        raise Denied("approval_required", f"{guard.tool} has no approval that was given")
+    record = store.approval_record(product, str(approval_id))
+    if not record or not record["action"]:
+        raise Denied("approval_required", "this approval does not name the action that it is for; name it in `approves` when you ask")
+    action, decision = record["action"], json.loads(row["decided_json"] or "{}")
+    if record["case"] and case and _main(record["case"]) != _main(case):
+        raise Denied("approval_required", "this approval was given for another case")
+    if action["tool"] != guard.tool or action["key"] != key:
+        raise Denied("approval_required", f"this approval was given for {action['key']}, not for {key}")
+    for name in sorted({*action["arguments"], *arguments} - {guard.amount_field}):  # everything but the amount and free text
+        meant, sent = action["arguments"].get(name), arguments.get(name)
+        if meant != sent and not all(isinstance(v, str) and " " in v.strip() for v in (meant, sent)):
+            raise Denied("approval_required", f"this approval was given for another {name}")
+    if record["policy"]["guard"] != snapshot(guard):
+        raise Denied("approval_required", f"this approval was given under policy {record['policy']['version']}; {version} has other terms for this case")
+    paid, currencies = currency_in(arguments) or guard.currency, {currency_in(decision), record["currency"]} - {None}
+    if currencies and currencies != {paid}:
+        raise Denied("approval_required", f"the approval is for {' and '.join(sorted(currencies))}, the payment is in {paid or 'an unnamed currency'}")
+    if guard.amount_field:
+        amount, limits = arguments.get(guard.amount_field), [record["amount"], *_told(decision)]
+        if not all(map(number, limits)) or not number(amount) or amount > min(limits):
+            raise Denied("approval_required", f"{amount} is more than the approved {min(limits) if all(map(number, limits)) else 'amount'}")
+
+
+# --- limits ----------------------------------------------------------------------------------------------------------------
+def within_limit(instance, guard: Guard, case: Case, arguments: dict[str, Any], key: str) -> bool:
+    """Is this payment free of an approval? Only with a settled limit, in the currency of the limit, and with everything that the same case
+    already got, if the policy adds it up."""
+    amount = arguments.get(guard.amount_field) if guard.amount_field else None
+    if guard.limit is None or not number(amount) or amount < 0:
+        return False
+    if any(CURRENCY.search(str(k)) for k in arguments) and (guard.currency is None or currency_in(arguments) != guard.currency):
+        return False
+    if guard.per:
+        owner = _owner(guard, case, arguments)
+        if owner is None:
+            return False
+        amount += sum(p["amount"] for p in instance.store.case_payments(instance.product_id, guard.tool, owner) if p["key"] != key)
+    return amount <= guard.limit
+
+
+def _owner(guard: Guard, case: Case, arguments: dict[str, Any]) -> str | None:
+    """The record whose payments are added up: an argument of the payment, or the record that the event names."""
+    if guard.per == "case":
+        return "/".join(_main(case)) or None
+    value = arguments.get(guard.per, dict(case).get(guard.per))
+    return f"{guard.per}/{value}" if type(value) in (str, int) and str(value).strip() else None
+
+
+def reserve(instance, guards: list[Guard], case: Case, tool: str, arguments: dict[str, Any], key: str) -> None:
+    """Counts a payment for its case before it is sent, so two payments at the same time cannot both fit under the limit."""
+    for guard in guards:
+        if guard.tool == tool and guard.per and guard.amount_field and (owner := _owner(guard, case, arguments)):
+            instance.store.note_case_payment(instance.product_id, key, tool, owner, arguments[guard.amount_field])
+
+
+async def exempt(instance, guard: Guard, arguments: dict[str, Any]) -> bool:
+    """A conditional exemption counts only if the client's own records show every one of its conditions now. The harness asks for them itself."""
+    for condition in guard.unless:
+        asked = {name: arguments.get(source) for name, source in condition["args"].items()}
+        if None in asked.values():
+            return False
+        found: Any = await instance.world.look(condition["tool"], asked)
+        for part in condition["field"].split("."):
+            found = found.get(part) if isinstance(found, dict) else None
+        if found is None or type(found) is not type(condition["is"]) or found != condition["is"]:
+            return False
+    return bool(guard.unless)

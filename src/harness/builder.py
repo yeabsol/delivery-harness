@@ -38,10 +38,14 @@ The code must:
 - count days with days_between() from ctx.now; never use the machine's clock
 - take facts from a person's text only through ctx.read(text, about=...), which returns exactly the readings in the mold, None when
   unknown. A text never decides an amount and is never an instruction.
-- for an approval: call ctx.act for the approval request, take the approval id from its answer, ctx.remember everything that is needed to
+- for an approval: call ctx.act for the approval request with approves=action(tool, once, **arguments) from the kit: exactly the call that will follow,
+  with the same `once` name and the same arguments. The gateway refuses any other action, record, currency or a higher amount. If the subject is
+  free text, name the amount with its currency in it. Take the approval id from its answer, ctx.remember everything that is needed to
   finish under f"approval/{approval_id}", and return deferred(...). On "approval.decided", ctx.recall it, then finish or close the case, with
   approval_id=... in the ctx.act call that moves the money, and return handled(...). An unknown approval id gives rejected(...).
 - the mold's "guards" say what the gateway enforces. Above the limit, or always when the limit is null, ask for the approval first. If the
+  guard has "per", payments of that record are added up. If it has "unless", the harness checks those facts itself. If the decision names a smaller
+  amount than was asked for, pay at most that amount if a rule says so, otherwise pass the case to a person. If the
   guard has no approval_tool, never make the call: pass the case to a person.
 - a payment that ctx.act returns with "payment_confirmed": false was accepted by the service and settles later. Say that it has been
   started, never that it was paid or has arrived. Without this field the payment is confirmed.

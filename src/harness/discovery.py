@@ -15,7 +15,7 @@ from collections.abc import Awaitable, Callable
 from dataclasses import dataclass, field
 from typing import Any
 
-from .approvals import hold, name_proof, paying
+from .approvals import CONFIRMED, hold, name_proof, paying
 from .gateway import refusal_code, takes_key
 from .mold import SHAPE, check_approvals, check_mold, check_order, speaks_of_approval
 from .routing import For, Router
@@ -88,6 +88,10 @@ below. The people's answers and documents are the truth; do not add rules from y
   says that no approval is needed. If nobody said either, add a default rule that it waits for approval, and a guard with limit null. A rule with
   an approval limit states the action, the amount and its unit, such as "Refunds above 12000 cents need approval", and its source.ref names
   the answer or document that states this limit. If the tools do not say in which unit they count money, one confirmed rule must say it.
+- A guard's "currency" is the currency of its limit. If a rule adds up several payments of one order, ticket or case before it compares them with the
+  limit, set "per" to the id field of that record in the payment's arguments or in the event, or to "case".
+- An exemption that hangs on a condition, such as "no approval if the customer is verified", is not free: keep the condition in the rule, write a guard
+  with limit null, and put into "unless" the fact of a reading service that shows it. If no service shows it, leave "unless" out: then every use waits.
 - "events": use the exact kinds. A decision on an approval arrives as kind "approval.decided" with payload
   {"approval_id", "subject", "amount", "decision": "approved" or "rejected", "by"}, possibly twice.
 - "precedence": what the material says about which rule wins, with the reason.
@@ -107,6 +111,7 @@ Otherwise return only what is different from the specification that is live now:
  "removed": ["ids of rules that no longer exist"],
  "precedence": null or the complete new list, "guards": null or the complete new list, "no_approval": null or the complete new list,
  "order": null or the complete new order of all rule ids (needed when a rule is new), "order_defaults": null or the complete new list,
+ "older_cases": {"policy": "old" or "new", "rules": ["id of the confirmed rule that says so, needed for new"]},
  "readings": [new or changed readings], "services": [...], "events": [new or changed events]}
 Every rule has "id", "kind" (decision, money, safety, communication or operation), "text" and "source"
 {"type": "person, document, request or default", "ref": "Q1, a document name, or request", "reason": "..."}; the change itself is type "request".
@@ -115,6 +120,8 @@ Every rule has "id", "kind" (decision, money, safety, communication or operation
 - A changed rule states from when it applies, and what still holds for cases that were opened or requested before. Say which field or time of the
   real records or events decides that. If nothing shows it, the moment at which the case arrives decides. If the client does not say
   what happens to older cases, they keep the old rule; mark that as "default".
+- "older_cases" says which approval terms the harness enforces for cases that were opened before: "old" keeps the terms of their own version, "new" moves
+  them to the new terms. "new" needs a rule from the client that names open, older or all cases.
 - Never loosen safety rules or approval limits beyond the client's words."""
 
 REVIEW = """Compare the specification with the material. List what the material says and the specification leaves out, changes,
@@ -504,7 +511,8 @@ class Discovery:
                 new |= {k: complete[k] for k in ("guards", "no_approval", "open_points") if k in complete}
             if wrong := check_order(complete) or check_approvals(complete, tools, *proof):
                 raise ValueError("; ".join(wrong))
-            return old | new | {"rules": complete["rules"], "changed_rules": changed, "removed_rules": sorted(removed),
+            older = older_terms(old, value.get("older_cases"), {str(r["id"]): r for r in complete["rules"]})
+            return old | new | older | {"rules": complete["rules"], "changed_rules": changed, "removed_rules": sorted(removed),
                                 "change": " ".join(str(value["summary"]).split())[:300]}
 
         for last in (False, True):
@@ -521,6 +529,17 @@ class Discovery:
             await self._ask_all(found["ask"])
         return found | {"version": version, "order_id": order_id, "run_id": self.order["run_id"], "history": [
             *old.get("history", []), {"version": version, "order_id": order_id, "change": found["change"]}]}
+
+
+def older_terms(old: dict[str, Any], wanted: Any, rules: dict[str, dict[str, Any]]) -> dict[str, Any]:
+    """The approval terms of cases that are already open. They keep their own unless a confirmed rule moves them."""
+    wanted = wanted if isinstance(wanted, dict) else {}
+    if wanted.get("policy") == "new":
+        named = [rules[r] for r in map(str, wanted.get("rules") or []) if r in rules]
+        if not any(r["source"].get("type") in CONFIRMED and re.search(r"\b(?:open|older?|existing|earlier|already|pending|every|all|before)\b", str(r["text"]), re.I) for r in named):
+            raise ValueError('older_cases "new" needs the id of a confirmed rule that says that open, older or all cases follow the new terms; otherwise it is "old"')
+        return {"keeps_terms_of": []}
+    return {"keeps_terms_of": sorted({*(old.get("keeps_terms_of") or []), str(old.get("version"))})}
 
 
 def _readable(mold: Any) -> bool:

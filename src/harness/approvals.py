@@ -39,7 +39,23 @@ _OLD = re.compile(r"\b(?:no longer|not|instead of|rather than|formerly|previousl
 _NOT_MONEY = re.compile(r"\s*(?:(?:calendar |business )?(?:days?|weeks?|hours?|months?|years?|times?|items?|pieces?|people)\b|%|percent)", re.I)
 # A limit for a week or a customer adds payments up. One limit per payment cannot keep that.
 _ADDED_UP = re.compile(r"\b(?:per|a|an|each|every)\s+(?:\w+\s+)?(?:hour|day|week|month|quarter|year|customer|member|client|person)\b|"
-                       r"\b(?:cumulative\w*|combined|altogether|in total|added up|daily|weekly|monthly|yearly)\b", re.I)
+                       r"\b(?:daily|weekly|monthly|yearly)\b", re.I)
+# Payments of one case are added up by the gateway, if the rule says so and the case can be recognised.
+_TOGETHER = re.compile(r"\b(?:cumulative\w*|combined|altogether|in total|(?:add|count)(?:s|ed)? (?:\w+ )?(?:up|together)|sum of)\b", re.I)
+_EACH = re.compile(r"\b(?:per|each|every|(?:for|on|in|within|of|to) (?:one|the same|a single|any one))\s+(?:single\s+)?([a-z]+)\b|(?<=\d)\s*(?:\w+\s+)?an?\s+([a-z]+)\b", re.I)
+_CASES = frozenset("case order ticket loan booking return claim message invoice rental subscription item line request reservation delivery parcel".split())
+# What makes an exemption conditional. An amount is no condition: the limit covers it.
+_IF = re.compile(rf"\b(?:if|when|whenever|unless|only|provided|as long as|once|after|before|until|where|who|whose|which|except\w*|should|having|with(?!out))\b|"
+                 r"\bfor\s+(?!(?:(?:the|any|all|every|each|a|an|our|your|such|these|this|store|shop)\s+)*(?:refund|credit|charge|payout|payment|transfer|amount|discount|exchange|"
+                 r"replacement|voucher|it\b|them\b|that\b|us\b|me\b|[$€£\d]))", re.I)
+_IF_AMOUNT = re.compile(r"\b(?:if|when|where|as long as)\s+(?:(?:it|they|the|a|an|any|this|that|refunds?|credits?|payments?|amounts?|total|is|are|stays?)\s+)*"
+                        r"(?=at most|up to|under|below|less|no more|not more|exactly|[$€£\d])", re.I)
+_SMALLER = re.compile(r"\d|\b(?:below|under|smaller|less|lower|up to|small)\b", re.I)
+_PLAIN = frozenset("a an any all every each always ever never no not none do does did need needs needed require requires required without the of for to in at is are be we i you "
+                   "my our your approval approvals approve approved approving permission sign off signoff authorization authorisation go ahead green light store shop money amount amounts "
+                   "size whatever regardless please made given issued issue give pay paid payment payments kind they it and or can may must us".split())
+_LINKS = frozenset("if when unless provided as long has have had customer customers member members client clients person people record account order ticket status marked flagged "
+                   "flag shown set that their his her its who whose with true false only".split())
 _NEEDS = re.compile(rf"\b(?:needs?|requires?|must (?:have|get)|always)\b[^,]*(?:{_APPROVAL})", re.I)
 _COMMON = frozenset("get set create issue make post send request add new payment payments pay order orders line item tool service".split())
 _KINDS = re.compile(r"\b(?:refund|credit|charge|payout|reimburse|transfer|discount|exchange|replacement|purchase|invoice|voucher)", re.I)
@@ -93,29 +109,48 @@ def concerns(tool: str, text: str, others: list[str]) -> bool:
 
 
 # --- amounts and units ----------------------------------------------------------------------------------------------------------
-def _units(text: str) -> set[Unit]:
-    return {(bool(re.search(r"cent|pence|minor", m[0], re.I)),
+def _units(text: str) -> set[tuple[bool | None, str | None]]:
+    """A code alone, such as USD, names the currency but not whether it is counted in dollars or cents."""
+    return {(None if re.fullmatch(r"\s*(?:usd|eur|gbp|etb)\s*", m[0], re.I) else bool(re.search(r"cent|pence|minor", m[0], re.I)),
              next((_CODES[w] for w in re.findall(r"us\$|[$€£]|\w+", m[0].lower()) if w in _CODES), None)) for m in _UNITS.finditer(text)}
 
 
-def _one(found: set[Unit]) -> Unit | None:
+def _one(found: set[tuple[bool | None, str | None]]) -> Unit | None:
     """None if no unit is named, or two that contradict each other."""
-    sizes, currencies = {small for small, _ in found}, {c for _, c in found if c}
-    return (sizes.pop(), next(iter(currencies), None)) if len(sizes) == 1 and len(currencies) <= 1 else None
+    sizes, currencies = {small for small, _ in found if small is not None}, {c for _, c in found if c}
+    return (next(iter(sizes), False), next(iter(currencies), None)) if found and len(sizes) <= 1 and len(currencies) <= 1 else None
+
+
+def _currency_field(tools: dict[str, Any], tool: Any) -> str | None:
+    return next((f for f in _fields(tools, tool) or {} if re.search(r"(?:^|_)currency(?:_code)?$", f, re.I)), None)
 
 
 def service_unit(tool: str, field: str | None, tools: dict[str, Any], told: list[str]) -> Unit | None:
-    """The unit in which this service counts money: what its own argument says, then its description, then its neighbours, then the client.
-    The closest source that says anything decides. If it contradicts itself, nothing is settled."""
+    """The unit and the currency in which this service counts money: what its own argument says, then its description, then its neighbours, then
+    the client. The closest source that says anything decides the unit, and the closest one that names a currency decides that. If the closest
+    contradicts itself, or a bare code such as USD stands against cents elsewhere, nothing is settled."""
     schema = (_fields(tools, tool) or {}).get(field or "")
     argument = f"{(field or '').replace('_', ' ')} {(schema.get('description') or '') if isinstance(schema, dict) else ''}"
     neighbours = [str(t.get("description") or "") for n, t in tools.items() if n.split("_")[0] == tool.split("_")[0]]
     general = [c for text in told for c in _CLAUSE.split(text) if not re.search(r"\d", c)
                and re.search(r"\b(?:amounts?|everything|all|prices?|sums?|units?|values?|money)\b", c, re.I)]
+    unit, sure = None, False
     for texts in ([argument], [str((tools.get(tool) or {}).get("description") or "")], neighbours, general):
-        if found := {u for t in texts for u in _units(t)}:
-            return _one(found)
-    return None
+        if not (found := {u for t in texts for u in _units(t)}):
+            continue
+        one, exact = _one(found), any(size is not None for size, _ in found)
+        if unit is None:
+            if one is None:
+                return None
+            unit, sure = one, exact
+        elif not sure and exact and (one is None or one[0]):
+            return None
+        elif unit[1] is None and one and one[1]:
+            unit = unit[0], one[1]
+    if unit and unit[1] is None:  # nobody near it names the currency: only if the client uses a single one everywhere is it that one
+        every = {c for text in [*told, *(str(t.get("description") or "") for t in tools.values())] for _, c in _units(text) if c}
+        unit = unit[0], next(iter(every)) if len(every) == 1 else None
+    return unit
 
 
 def _without_limit_word(lead: str) -> str:
@@ -144,10 +179,42 @@ def _needs_without_amount(clause: str) -> bool:
     return False
 
 
-def thresholds(text: str, tool: str, others: list[str], unit: Unit) -> set[tuple[Decimal, bool]] | None:
+def _conditional(text: str) -> bool:
+    """Does an exemption in these words hang on anything but the amount? "Refunds up to $50 need no approval if the customer is verified"."""
+    clauses = _CLAUSE.split(text)
+    for place, clause in enumerate(clauses):
+        if _FREE.search(clause) and not _DEMAND.search(clause):
+            parts = [p for p in re.split(r",|\b(?:and|but|while)\b", clause) if _FREE.search(p) or not _YES.search(p)]
+            follows = clauses[place + 1] if place + 1 < len(clauses) else ""
+            if any(_IF.search(_IF_AMOUNT.sub(" ", p)) for p in parts) or re.match(
+                    r"\s*(?:(?:but|and)\s+)?(?:only|except|unless|provided|if)\b|\s*(?:that|this|it|they)\b[^.;]*\b(?:only|appl\w+|if|when|for|unless)\b", follows, re.I):
+                return True
+    return False
+
+
+def per_record(text: str, tool: str, tools: dict[str, Any], events: list[dict[str, Any]]) -> str | None:
+    """The record whose payments this rule adds up: an argument of the payment, a field of an event, or "case". "?" if it cannot be recognised."""
+    known = [*(_fields(tools, tool) or {}), *(f for e in events if isinstance(e.get("payload"), dict) for f in e["payload"])]
+    adds = bool(_TOGETHER.search(text))
+    for clause in (c for c in _CLAUSE.split(text) if _YES.search(c) or _TOGETHER.search(c)):
+        for noun in (m[1] or m[2] for m in _EACH.finditer(clause)):
+            noun = noun.lower()
+            if noun in _action(tool) or noun in ("payment", "refund", "credit"):
+                continue
+            if found := next((f for f in known if re.fullmatch(rf"{re.escape(noun)}(?:_(?:id|no|number|ref|key))?", f, re.I)), None):
+                return found
+            if noun in _CASES:
+                return "case" if noun in ("case", "request") else "?"
+    return "?" if adds else None
+
+
+def thresholds(text: str, tool: str, others: list[str], unit: Unit, any_currency: bool = False) -> set[tuple[Decimal, bool]] | None:
     """The amounts, in the service's unit, from which these words ask for an approval of this action, and whether the amount itself needs one.
-    None if an amount has no unit, another currency, or a form that cannot be read for certain."""
+    None if an amount has no unit, another currency, a form that cannot be read for certain, or if what stays below it is free only on a condition.
+    `any_currency`: each payment names its own currency, so the gateway compares that with the currency of the limit."""
     found: set[tuple[Decimal, bool]] = set()
+    if _conditional(text) and any(_SMALLER.search(c) for c in _CLAUSE.split(text) if _FREE.search(c) and concerns(tool, c, others)):
+        return None
     for clause in (c for c in _CLAUSE.split(text) if _YES.search(c) and concerns(tool, c, others)):
         free = bool(_FREE.search(clause)) and not _DEMAND.search(clause)
         asks = speaks_of_approval(clause) or not _FREE.search(clause)
@@ -174,7 +241,7 @@ def thresholds(text: str, tool: str, others: list[str], unit: Unit) -> set[tuple
             if bare and _NOT_MONEY.match(tail) or _owner(clause, money.start(), tool, others) not in (None, tool):
                 continue
             named = _one(_units(f"{money['before'] or ''} {money['after'] or ''}"))
-            if included is None or named is None or _ADDED_UP.search(clause) or named[1] and unit[1] and named[1] != unit[1]:
+            if included is None or named is None or _ADDED_UP.search(clause) or named[1] and not any_currency and named[1] != unit[1]:
                 return None
             amount = Decimal(money["number"].replace(",", "")) * {"k": 1000, "m": 1_000_000}.get((money["times"] or "").lower(), 1)
             found.add((amount * (1 if named[0] else 100) / (1 if unit[0] else 100), included))
@@ -187,6 +254,56 @@ def _agrees(limit: float, amounts: set[tuple[Decimal, bool]] | None) -> bool:
         return False
     lowest, included = min(amounts, key=lambda a: (a[0], not a[1]))
     return lowest - 1 <= Decimal(str(limit)) < lowest if included else Decimal(str(limit)) == lowest
+
+
+def _limit_currency(text: str, unit: Unit) -> str | None:
+    named = {c for _, c in _units(text) if c}
+    return next(iter(named)) if len(named) == 1 else unit[1] if not named else None
+
+
+# --- exemptions --------------------------------------------------------------------------------------------------------------------
+def _left(text: str, tool: str, more: set[str] = frozenset()) -> set[str]:
+    """The words that say more than "this payment needs no approval"."""
+    known = _PLAIN | more | {w for w in tool.lower().split("_")}
+    return {w for w in re.findall(r"[a-z]+|\d+", text.lower().replace("n't", " not")) if w not in known and w.rstrip("s") not in known and not _KINDS.match(w) and w != "s"}
+
+
+def _frees(text: str, tool: str, money: list[str]) -> bool:
+    return concerns(tool, text, money) and bool(_FREE.search(text)) and not speaks_of_approval(text) and not re.search(r"\d", text)
+
+
+def _meaning(condition: dict[str, Any]) -> set[str]:
+    words = [*re.findall(r"[a-z]+", condition["field"].lower()), *re.findall(r"[a-z]+", str(condition["is"]).lower())]
+    return {w.rstrip("s") for w in words} | set(words)
+
+
+def _fits(text: str, tool: str, conditions: list[dict[str, Any]]) -> bool:
+    """Do these conditions say everything that this exemption hangs on, and nothing else?"""
+    said = {w.rstrip("s") for w in re.findall(r"[a-z]+", text.lower())}
+    for condition in conditions:
+        value = condition["is"]
+        key = {w.rstrip("s") for w in re.findall(r"[a-z]+", (condition["field"].rpartition(".")[2] if isinstance(value, bool) else str(value)).lower())} - {"is", "ha", "flag", "id"}
+        if not key or not key <= said:
+            return False
+    tail = (_IF.search(text) or re.search("$", text)).start()
+    rest = _FREE.sub(" ", text[tail:] if tail > (_FREE.search(text) or re.search("^", text)).start() else text)
+    denies = bool(re.search(r"\b(?:not|no|never|unless|without|except)\b|n't", rest, re.I))
+    return not _left(text, tool, _LINKS | {w for c in conditions for w in _meaning(c)}) and denies == any(c["is"] is False for c in conditions) and not re.search(
+        r"\bor\b", text, re.I)
+
+
+def _condition_problem(condition: Any, tool: str, tools: dict[str, Any]) -> str | None:
+    if not isinstance(condition, dict) or not isinstance(condition.get("args"), dict) or not isinstance(condition.get("field"), str) or not condition["field"]:
+        return 'each entry of unless needs "tool", "args", "field" and "is"'
+    asked = tools.get(condition.get("tool")) or {}
+    schema = asked.get("input_schema") or {}
+    if not asked or "idempotency_key" in (schema.get("properties") or {}) or asked.get("read_only") is False:
+        return f"unless: {condition.get('tool')!r} is not a service that only reads"
+    if set(condition["args"]) - set(schema.get("properties") or {}) or set(schema.get("required") or []) - set(condition["args"]) or not condition["args"]:
+        return f"unless: args must map the arguments {sorted(schema.get('required') or [])} of {condition['tool']} to arguments of {tool}"
+    if set(map(str, condition["args"].values())) - set(_fields(tools, tool) or {}):
+        return f"unless: {sorted(map(str, condition['args'].values()))} must be arguments of {tool}"
+    return None if isinstance(condition.get("is"), (bool, str, int)) and condition["is"] != "" else "unless: is must be the exact value that frees the payment"
 
 
 # --- the decision for each service ---------------------------------------------------------------------------------------------------
@@ -247,6 +364,17 @@ def _problems(mold, tools, texts, fresh) -> list[tuple[str | None, str]]:
             other = service_unit(ask, guard["approval_amount_field"], tools, told)
             needs(name, not (unit and other) or _one({unit, other}), f"guard of {name}: {ask} counts money in another unit, so its approval proves "
                                                                      "nothing. Set approval_tool and approval_amount_field to null")
+        conditions, multiple = guard.get("unless") or [], _currency_field(tools, name) is not None
+        if conditions:
+            wrong = next(filter(None, (_condition_problem(c, name, tools) for c in conditions)), None) if isinstance(conditions, list) else "unless must be a list"
+            if wrong or limit is not None:
+                needs(name, False, f"guard of {name}: {wrong or 'unless belongs to a guard with limit null; a limit and a condition together are not settled'}")
+                continue
+            freeing = [r for r in about if r in confirmed and _frees(words[r], name, others) and _fits(words[r], name, conditions)]
+            if needs(name, freeing, f"guard of {name}: no confirmed rule of {named} says in one plain sentence that this payment needs no approval under exactly "
+                     "the conditions in unless. Without such a rule leave unless out") and texts is not None and (judged := [r for r in freeing if fresh is None or r in fresh]):
+                needs(name, any(_frees(c, name, others) and _fits(c, name, conditions) for r in judged for t in _sources(rules[r], texts) for c in _CLAUSE.split(t)),
+                      f"guard of {name}: the source that {judged} name does not state this exemption with exactly these conditions. Leave unless out")
         if limit is None:
             continue
         if not needs(name, not isinstance(limit, bool) and isinstance(limit, (int, float)) and math.isfinite(limit) and limit >= 0,
@@ -260,16 +388,27 @@ def _problems(mold, tools, texts, fresh) -> list[tuple[str | None, str]]:
         if not needs(name, unit, f"guard of {name}: nothing settles in which unit this service counts money, so no limit is settled. Set limit to null, "
                                  "or add the confirmed rule that names the unit of all amounts"):
             continue
-        given = {r: thresholds(words[r], name, others, unit) for r in about if r in confirmed}
+        given = {r: thresholds(words[r], name, others, unit, multiple) for r in about if r in confirmed}
         proven = [r for r, amounts in given.items() if _agrees(limit, amounts)]
         if not needs(name, proven, f"guard of {name}: no confirmed rule of {named} states the limit {limit} for this payment, with its unit and as the amount "
                                    "above which an approval is needed. If the client did not settle it, set limit to null: then every use waits for a "
                                    "person's approval"):
             continue
+        stated = {_limit_currency(words[r], unit) for r in proven}
+        currency = stated.pop() if len(stated) == 1 else None
+        needs(name, not multiple or currency, f"guard of {name}: each payment names its own currency, but no rule says for which one the limit counts. Set limit to null")
+        needs(name, guard.get("currency") == currency or guard.get("currency") is None and not multiple,
+              f"guard of {name}: currency must be {currency!r}, the currency of the limit")
+        adding = {record for r in words if r in about or r in confirmed and _TOGETHER.search(words[r]) and concerns(name, words[r], others)
+                  if (record := per_record(words[r], name, tools, mold.get("events") or []))}
+        if needs(name, "?" not in adding and len(adding) <= 1, f"guard of {name}: the rules add payments up, but not for one record that the payment or its event names. "
+                                                               "Set limit to null"):
+            needs(name, guard.get("per") == next(iter(adding), None), f"guard of {name}: per must be {next(iter(adding), None)!r}, because the rules "
+                  + ("add up all payments of it" if adding else "do not add payments up"))
         needs(name, all(not amounts and amounts is not None or r in proven for r, amounts in given.items()),
               f"guard of {name}: the rules {sorted(given)} give different or unclear limits, so none is settled. Set limit to null")
         if texts is not None and (judged := [r for r in proven if fresh is None or r in fresh]):
-            needs(name, any(_agrees(limit, thresholds(t, name, others, unit)) for r in judged for t in _sources(rules[r], texts)),
+            needs(name, any(_agrees(limit, thresholds(t, name, others, unit, multiple)) for r in judged for t in _sources(rules[r], texts)),
                   f"guard of {name}: the source that {judged} name does not state the limit {limit} for this payment. Name the answer or document "
                   "that does, or set limit to null")
 
@@ -279,8 +418,15 @@ def _problems(mold, tools, texts, fresh) -> list[tuple[str | None, str]]:
         if tool in guarded:
             needs(tool, tool not in free, f"{tool} has a guard and is also in no_approval; only one of the two can be right")
             continue
-        freed = [r for r in map(str, (free.get(tool) or {}).get("rules") or []) if r in confirmed and concerns(tool, words[r], money)
-                 and _FREE.search(words[r]) and not speaks_of_approval(words[r]) and not re.search(r"\d", words[r])]
+        freed = [r for r in map(str, (free.get(tool) or {}).get("rules") or []) if r in confirmed and _frees(words[r], tool, money)]
+        if hanging := [r for r in freed if _conditional(words[r]) or _left(words[r], tool)]:
+            needs(tool, False, f"{tool}: the rules {hanging} free this payment only under a condition ({', '.join(sorted(set().union(*(_left(words[r], tool) for r in hanging))))}"
+                  "), or say more than one thing. Give it a guard with limit null, and the conditions in unless if a reading service shows them; or, if the client "
+                  "named no condition, say in one plain rule that this payment needs no approval")
+            continue
+        if freed and texts is not None and (judged := [r for r in freed if fresh is None or r in fresh]):
+            needs(tool, any(_frees(c, tool, money) and not _conditional(t) for r in judged for t in _sources(rules[r], texts) for c in _CLAUSE.split(t)),
+                  f"{tool}: the source that {judged} name does not say without a condition that this payment needs no approval. Give it a guard with limit null")
         asking = [r for r in words if speaks_of_approval(words[r]) and concerns(tool, words[r], money)]
         needs(tool, freed and not asking, f"{tool} moves money, but nothing settles whether it needs an approval"
               + (f" (rules {asking} speak of one)" if asking else "") + ". Add a guard for it, with limit null if the terms are open; or name in "
@@ -322,18 +468,25 @@ def name_proof(mold: dict[str, Any], tools: dict[str, dict[str, Any]], texts: di
     """Models often name the wrong answer as the source of a limit. If another of the client's texts states exactly this limit, and none states a
     different one, the rule gets that source. Nothing else about the rule changes, and a limit that no text states stays unproven."""
     rules, money = {str(r.get("id")): r for r in mold["rules"]}, paying(tools, mold["guards"])
+    mold = mold | {"guards": [dict(g) for g in mold["guards"]]}
     told = [str(r.get("text")) for r in mold["rules"] if r["source"].get("type") in CONFIRMED] + list(texts.values())
     for guard in mold["guards"]:
         tool, limit = guard.get("tool"), guard.get("limit")
         if _fields(tools, tool) is None or type(limit) not in (int, float) or not math.isfinite(limit) or not (
                 unit := service_unit(tool, guard.get("amount_field"), tools, told)):
             continue
-        said = {n: found for n, t in texts.items() if (found := thresholds(t, tool, money, unit))}
+        multiple = _currency_field(tools, tool) is not None
+        about = [str(rules[r].get("text")) for r in map(str, guard.get("rules") or []) if r in rules]
+        if guard.get("currency") is None and len(named := {_limit_currency(t, unit) for t in about if _agrees(limit, thresholds(t, tool, money, unit, multiple))}) == 1:
+            guard["currency"] = named.pop()
+        if guard.get("per") is None and len(adds := {per_record(t, tool, tools, mold.get("events") or []) for t in about} - {None}) == 1 and "?" not in adds:
+            guard["per"] = adds.pop()
+        said = {n: found for n, t in texts.items() if (found := thresholds(t, tool, money, unit, multiple))}
         right = sorted((n for n in said if _agrees(limit, said[n])), key=lambda n: (n == "request", not re.fullmatch(r"Q\d+", n), n))
         for r in guard.get("rules") or list(rules):
             rule = rules.get(str(r)) or {}
             if rule and rule["source"].get("type") in CONFIRMED and (fresh is None or str(r) in fresh) and len(right) == len(said) > 0 and _agrees(
-                    limit, thresholds(str(rule.get("text")), tool, money, unit)) and not any(t in _sources(rule, texts) for t in map(texts.get, right)):
+                    limit, thresholds(str(rule.get("text")), tool, money, unit, multiple)) and not any(t in _sources(rule, texts) for t in map(texts.get, right)):
                 kind = "request" if right[0] == "request" else "person" if re.fullmatch(r"Q\d+", right[0]) else "document"
                 rules[str(r)] = rule | {"source": rule["source"] | {"type": kind, "ref": right[0]}}
     return mold | {"rules": [rules[str(r.get("id"))] for r in mold["rules"]]}

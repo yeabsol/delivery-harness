@@ -115,7 +115,7 @@ def proof(result: Any, arguments: dict[str, Any], tool: str, description: str = 
     for name, value in part.items():  # it speaks of another amount, currency, order or line than the call did
         if name in arguments and (AMOUNT.search(name) or _ID.search(name) or name == "currency") and value != arguments[name] and str(value) != str(arguments[name]):
             return "unclear"
-    if not same_amount(part, arguments):
+    if not same_amount(part, arguments) or not same_payment(result, {}, arguments, amounts=False):  # the whole answer, not only the part about the refund
         return "unclear"
     named = {_word(v) for k, v in part.items() if isinstance(v, str) and re.fullmatch(rf"(?:{'|'.join(kinds)})_(?:status|state)", str(k), re.I)}
     plain = {_word(v) for k, v in part.items() if isinstance(v, str) and str(k).lower() in ("status", "state", "outcome")}
@@ -145,26 +145,70 @@ def same_amount(payload: dict[str, Any], arguments: dict[str, Any]) -> bool:
     return not told or not sent or bool(set(told) & set(sent))
 
 
-def note_settlement(store, product_id: str, payload: dict[str, Any], descriptions: dict[str, str] | None = None) -> list[str]:
-    """Completes the open payments that this event confirms, such as refund.settled. Returns their keys. The event is kept under its ids, also for a
-    payment whose answer is still on its way."""
-    for key, value in payload.items() if isinstance(payload, dict) else ():
+def _plain_key(name: str) -> str:
+    return re.sub(r"_(?:id|ref|reference|number|code|cents|minor)$", "", name.lower())
+
+
+def _facts(values: Any) -> dict[str, set[str]]:
+    """What an answer, an event or a call says about its payment: records, amounts, currency, by a name that does not depend on the spelling.
+    A plain `order` counts as the order's id if the other side calls it that."""
+    found: dict[str, set[str]] = {}
+    for key, value in values.items() if isinstance(values, dict) else ():
+        if isinstance(value, dict):
+            for name, inner in _facts(value).items():
+                found.setdefault(name if name != "id" else _plain_key(str(key)), set()).update(inner)
+        elif type(value) in (str, int, float) and str(value).strip():
+            name = _plain_key(str(key))
+            if AMOUNT.search(str(key)) and type(value) in (int, float):
+                found.setdefault("amount", set()).add(str(value + 0.0))
+            elif name == "currency" or _ID.search(str(key)):
+                found.setdefault(name, set()).add(str(value).upper() if name == "currency" else str(value))
+            elif type(value) is str and " " not in value and re.fullmatch(r"order|ticket|loan|booking|return|claim|invoice|subscription|customer|member|line|account", name):
+                found.setdefault(name, set()).add(value)
+    return found
+
+
+def same_payment(event: dict[str, Any], answer: Any, arguments: dict[str, Any], amounts: bool = True) -> bool:
+    """Does the event contradict what we sent or what the service answered? Another order, amount or currency is another payment, whatever its id."""
+    told = _facts(event)
+    return all(not (told[name] - known[name]) for known in (_facts(answer), _facts(arguments)) for name in told.keys() & known.keys()
+               if name not in ("event", "webhook", "request") and (amounts or name != "amount"))
+
+
+_SETTLES = re.compile(r"settle|paid|complete|succe|refund|payment|payout|credit|charge|transfer|reimburse|top_?up", re.I)
+
+
+def note_settlement(store, product_id: str, payload: dict[str, Any], descriptions: dict[str, str] | None = None, kind: str = "refund.settled") -> list[str]:
+    """Completes the open payment that this event confirms, such as refund.settled. Returns its key. The event is kept under its ids, also for a
+    payment whose answer is still on its way. The service's own answer is never rewritten: the event is stored beside it."""
+    if not isinstance(payload, dict) or not _SETTLES.search(kind):  # a customer's message proves nothing, whatever it contains
+        return []
+    for key, value in payload.items():
         if _ID.search(str(key)) and type(value) in (str, int) and any(_STATUS.search(str(k)) for k in payload):
             old = store.get_state(product_id, f"_settled/{value}") or []
             if payload not in old:
-                store.put_state(product_id, f"_settled/{value}", [*old, payload][-5:], "world")
+                store.put_state(product_id, f"_settled/{value}", [*old, payload][-20:], "world")
     done = []
     for row in store.open_actions(product_id):
-        answer, arguments = json.loads(row["result_json"])["value"], json.loads(row["arguments_json"] or "{}")
+        stored, arguments = json.loads(row["result_json"]), json.loads(row["arguments_json"] or "{}")
         about = (descriptions or {}).get(row["action"]) or ""
-        if settled_before(store, product_id, answer, arguments, row["action"], about):
-            store.finish_action(product_id, row["idempotency_key"], {"value": answer | {"status": "settled", "payment_confirmed": True}})
+        proven, event = confirm(store, product_id, row["idempotency_key"], stored["value"], arguments, row["action"], about)
+        if proven:
+            store.finish_action(product_id, row["idempotency_key"], stored | {"settlement": event})
             done.append(row["idempotency_key"])
     return done
 
 
-def settled_before(store, product_id: str, answer: Any, arguments: dict[str, Any], tool: str, description: str = "") -> bool:
-    """Did an event of the world report the payment in this answer as completed? The same proof is asked of the event as of an answer."""
-    ids = references(answer, arguments, tool, description)
-    return any(proof(event, arguments, tool, description) == "done" and ids & references(event, arguments, tool, description)
-               for found in ids for event in store.get_state(product_id, f"_settled/{found}") or [])
+def confirm(store, product_id: str, key: str, answer: Any, arguments: dict[str, Any], tool: str, description: str = "") -> tuple[bool, dict[str, Any] | None]:
+    """Is this payment completed, by the service's answer or by an event of the world, whichever came first? The same proof is asked of both.
+    One settlement completes one payment: an id that already proved another action of ours proves nothing here."""
+    found = references(answer, arguments, tool, description)
+    if not found:
+        return False, None
+    if proof(answer, arguments, tool, description) == "done":
+        return store.claim_settlement(product_id, key, tool, found), None
+    for event in (e for one in sorted(found) for e in store.get_state(product_id, f"_settled/{one}") or []):
+        if proof(event, arguments, tool, description) == "done" and found & references(event, arguments, tool, description) and same_payment(
+                event, answer, arguments) and store.claim_settlement(product_id, key, tool, found, event):
+            return True, event
+    return False, None

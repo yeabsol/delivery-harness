@@ -92,6 +92,13 @@ CREATE TABLE IF NOT EXISTS approvals (
   product_id TEXT NOT NULL, approval_id TEXT NOT NULL, run_id TEXT, request_json TEXT NOT NULL,
   decision TEXT, decided_json TEXT, requested_at TEXT NOT NULL, decided_at TEXT, used_by TEXT,
   PRIMARY KEY (product_id, approval_id));
+CREATE TABLE IF NOT EXISTS approval_records (
+  product_id TEXT NOT NULL, approval_id TEXT NOT NULL, record_json TEXT NOT NULL, PRIMARY KEY (product_id, approval_id));
+CREATE TABLE IF NOT EXISTS case_payments (
+  product_id TEXT NOT NULL, key TEXT NOT NULL, tool TEXT NOT NULL, owner TEXT NOT NULL, amount REAL NOT NULL, PRIMARY KEY (product_id, key));
+CREATE TABLE IF NOT EXISTS settlements (
+  product_id TEXT NOT NULL, key TEXT NOT NULL, tool TEXT NOT NULL, payment_id TEXT NOT NULL, event_json TEXT,
+  PRIMARY KEY (product_id, tool, payment_id));
 CREATE TABLE IF NOT EXISTS app_state (
   product_id TEXT NOT NULL, key TEXT NOT NULL, value_json TEXT NOT NULL, written_by TEXT NOT NULL,
   updated_at TEXT NOT NULL, PRIMARY KEY (product_id, key));
@@ -484,6 +491,26 @@ class Store(_Database):
         with self.tx() as db:
             db.execute("DELETE FROM business_actions WHERE product_id=? AND idempotency_key=? AND state='started'",
                        (product_id, key))
+            db.execute("DELETE FROM case_payments WHERE product_id=? AND key=?", (product_id, key))
+
+    def claim_settlement(self, product_id: str, key: str, tool: str, payment_ids: set[str], event: Any = None) -> bool:
+        """One payment of the service proves one action. False if the evidence already belongs to another action."""
+        with self.tx() as db:
+            marks = ",".join("?" * len(payment_ids))
+            if db.execute(f"SELECT 1 FROM settlements WHERE product_id=? AND tool=? AND payment_id IN ({marks}) AND key<>?",
+                          (product_id, tool, *sorted(payment_ids), key)).fetchone():
+                return False
+            for found in payment_ids:
+                db.execute("INSERT INTO settlements VALUES (?,?,?,?,?) ON CONFLICT DO UPDATE SET event_json=COALESCE(event_json, excluded.event_json)",
+                           (product_id, key, tool, found, canonical(event) if event else None))
+            return True
+
+    def note_case_payment(self, product_id: str, key: str, tool: str, owner: str, amount: float) -> None:
+        with self.tx() as db:
+            db.execute("INSERT OR REPLACE INTO case_payments VALUES (?,?,?,?,?)", (product_id, key, tool, owner, amount))
+
+    def case_payments(self, product_id: str, tool: str, owner: str) -> list[dict[str, Any]]:
+        return self.all("SELECT key, amount FROM case_payments WHERE product_id=? AND tool=? AND owner=?", product_id, tool, owner)
 
     # --- stage ledger ---------------------------------------------------------------------------
     def start_stage(self, *, product_id: str, order_id: str, run_id: str, stage: str, harness: str,
@@ -592,8 +619,12 @@ class Store(_Database):
         return row["reason"] if row else None
 
     # --- approvals and app state ------------------------------------------------------------------------------
-    def add_approval(self, product_id: str, approval_id: str, run_id: str | None, request: dict[str, Any]) -> None:
+    def add_approval(self, product_id: str, approval_id: str, run_id: str | None, request: dict[str, Any],
+                     record: dict[str, Any] | None = None) -> None:
+        """`record`: what the approval is for, written once when it is requested (consent.py)."""
         with self.tx() as db:
+            if record is not None:
+                db.execute("INSERT OR IGNORE INTO approval_records VALUES (?,?,?)", (product_id, approval_id, canonical(record)))
             db.execute("""INSERT OR IGNORE INTO approvals (product_id,approval_id,run_id,request_json,requested_at)
                           VALUES (?,?,?,?,?)""", (product_id, approval_id, run_id, canonical(request), utc_now_iso()))
 
@@ -611,6 +642,10 @@ class Store(_Database):
 
     def approval(self, product_id: str, approval_id: str) -> dict[str, Any] | None:
         return self.one("SELECT * FROM approvals WHERE product_id=? AND approval_id=?", product_id, approval_id)
+
+    def approval_record(self, product_id: str, approval_id: str) -> dict[str, Any] | None:
+        row = self.one("SELECT record_json FROM approval_records WHERE product_id=? AND approval_id=?", product_id, approval_id)
+        return json.loads(row["record_json"]) if row else None
 
     def use_approval(self, product_id: str, approval_id: str, key: str) -> bool:
         """One approval covers one action. The same action may come back for it after a crash."""

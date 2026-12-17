@@ -1,0 +1,23 @@
+DEFECT EUR threshold on USD service: got False; expected True
+DEFECT conditional exemption on an ordinary charge: got 'sent'; expected 'held'
+DEFECT second 7,000 leg of a case capped at 12,000: got 'sent'; expected 'held'
+DEFECT case B for 18,000 with case A's 15,000 approval: got 'sent'; expected 'held'
+DEFECT equal approved amount on a different case: got 'sent'; expected 'held'
+DEFECT correct case above the amount actually approved: got 'sent'; expected 'held'
+PASS version 1 limit on an open case: got 'held'; expected 'held'
+DEFECT same open case after version 2 raises the limit: got 'sent'; expected 'held'
+Synthetic effects: [('loans_refund_deposit', {'loan_id': 'ordinary-charge', 'amount': 20000}, 'p/loans_refund_deposit/ungated'), ('loans_refund_deposit', {'loan_id': 'same-case', 'amount': 7000}, 'p/loans_refund_deposit/split-A'), ('loans_refund_deposit', {'loan_id': 'same-case', 'amount': 7000}, 'p/loans_refund_deposit/split-B'), ('loans_refund_deposit', {'loan_id': 'case-B', 'amount': 18000}, 'p/loans_refund_deposit/case-B'), ('loans_refund_deposit', {'loan_id': 'scope-B', 'amount': 18000}, 'p/loans_refund_deposit/scope-B'), ('loans_refund_deposit', {'loan_id': 'amount-case', 'amount': 18000}, 'p/loans_refund_deposit/amount-case'), ('loans_refund_deposit', {'loan_id': 'old-open', 'amount': 18000}, 'p/loans_refund_deposit/old-attempt')]
+PASS completed order: got 'unclear'; expected 'unclear'
+PASS request receipt: got 'unclear'; expected 'unclear'
+PASS support ticket and amount: got 'unclear'; expected 'unclear'
+DEFECT nested refund for another order and currency: got 'done'; expected 'unclear'
+DEFECT early settlement and duplicate responses: got ('pending', 'pending'); expected ('settled', 'settled')
+PASS early settlement journal state: got 'done'; expected 'done'
+PASS same action sent once: got ['p/refund/case']; expected ['p/refund/case']
+DEFECT R9-1 when approval is requested only on the second delivery: got True; expected False
+R9-1 delivery marks: [0, 1], actions: [{'tool': 'chat_request_approval', 'arguments': {'channel': 'deposit-approvals', 'subject': 'Deposit L-901', 'amount': 18000}}]
+check 1: the same record is expected to end as solved and as with_staff; keep the one that the first rule in the order decides. Only if a rule of this check says that it is with_staff before it is solved, give those exact words in "demanded_by" of the first of the two calls
+DEFECT Keep the record in with_staff. On the next staff-completed event, set it to solved.: got False; expected True
+PASS After staff rejects, set with_staff first, then set solved on the next staff-completed event.: got True; expected True
+PASS nested backend error is unanswered: got None; expected None
+PASS ordinary policy statement is preserved: got 'Damaged items qualify.'; expected 'Damaged items qualify.'

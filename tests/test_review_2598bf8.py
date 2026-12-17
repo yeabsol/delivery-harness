@@ -72,9 +72,9 @@ def gateway_with(tmp_path, *guards):
     instance = Instance("p", "1.0.0", services, list(guards), store, "run")
     gateway = Gateway(None)
 
-    def act(tool, once, approval_id=None, **arguments):
+    def act(tool, once, approval_id=None, approves=None, **arguments):
         return asyncio.run(gateway.perform(
-            instance, "act", {"tool": tool, "once": once, "approval_id": approval_id, "arguments": arguments}, "rq"))
+            instance, "act", {"tool": tool, "once": once, "approval_id": approval_id, "approves": approves, "arguments": arguments}, "rq"))
     return store, services, act
 
 
@@ -83,7 +83,7 @@ def test_without_settled_terms_every_payment_waits_for_a_person(tmp_path):
     with pytest.raises(Refusal) as error:
         act(PAY, "m1", loan_id="L", amount=1)
     assert error.value.code == "approval_required" and services.done == []
-    act(ASK, "m1", channel="c", subject="s", amount=100)
+    act(ASK, "m1", channel="c", subject="s", amount=100, approves={"tool": PAY, "once": "m1", "arguments": {"loan_id": "L", "amount": 100}})
     with pytest.raises(Refusal):
         act(PAY, "m1", approval_id="ap-1", loan_id="L", amount=100)  # asked, but nobody has decided
     store.decide_approval("p", "ap-1", "approved", {})

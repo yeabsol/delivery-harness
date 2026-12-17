@@ -92,3 +92,16 @@ def test_git_errors_do_not_show_the_token(tmp_path):
     with pytest.raises(ForgeError) as caught:
         forge.git.run("fetch", f"https://user:{token}@127.0.0.1:9/x.git", cwd=tmp_path)
     assert token not in str(caught.value)
+
+
+def test_a_run_cut_off_after_its_first_push_goes_on_from_that_commit(tmp_path):
+    from harness.forge import DirectoryForge
+    forge = DirectoryForge(tmp_path / "remotes")
+    home, shas = forge.create_repository("product", "x"), []
+    for attempt in ("one", "two"):  # the second process knows nothing of the first push
+        folder = tmp_path / attempt
+        forge.git.init(folder, home.push_url)
+        (folder / "README.md").write_text("the same")
+        shas.append(forge.git.commit(folder, "Add the skeleton", issue="1", run_id="run", empty=True))
+        forge.git.push(folder)
+    assert forge.git.run("rev-list", "HEAD", cwd=tmp_path / "two").split() == shas[::-1]  # nothing was overwritten
