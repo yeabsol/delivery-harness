@@ -13,6 +13,7 @@ from __future__ import annotations
 import asyncio
 import json
 import logging
+import math
 import secrets
 import time
 from collections import defaultdict
@@ -82,7 +83,9 @@ class LiveWorld:
         except WorldOutcomeUnknown as error:  # the key makes the repeat safe
             raise NotNow(str(error)) from None
         except WorldError as error:
-            raise Refusal(refusal_code(str(error)), str(error)) from None
+            refusal = Refusal(refusal_code(str(error)), str(error))
+            refusal.uncertain = error.uncertain
+            raise refusal from None
 
     async def read(self, text, about, call):
         return await self._reader(text, about, call)
@@ -281,8 +284,10 @@ class Gateway:
                     if left is None:
                         raise
                     raise NotNow("The action deadline elapsed; the keyed outcome may still be pending") from error
-            except Refusal:
-                if known["status"] == "new":
+                if result is None:  # kept as started: the same key is sent again, or a person looks
+                    raise NotNow(f"{tool} gave no confirmation")
+            except Refusal as error:
+                if known["status"] == "new" and not getattr(error, "uncertain", False):
                     store.forget_action(instance.product_id, key)
                 raise
             except NotNow:
@@ -297,8 +302,8 @@ class Gateway:
 
     def _approved(self, instance: Instance, tool: str, arguments: dict[str, Any], approval_id: str | None, key: str) -> None:
         for guard in (g for g in instance.guards if g.tool == tool):
-            amount = arguments.get(guard.amount_field)
-            if not isinstance(amount, (int, float)) or isinstance(amount, bool):
+            amount = arguments.get(guard.amount_field) if guard.amount_field else None
+            if guard.amount_field and (not isinstance(amount, (int, float)) or isinstance(amount, bool) or not math.isfinite(amount)):
                 raise Refusal("approval_required", f"{tool} has no readable {guard.amount_field}")
             approval_key = key
             if (group := instance.approval_group) and key in group.amounts:
@@ -306,14 +311,18 @@ class Gateway:
                     raise Refusal("approval_required", "The payment differs from the approved split")
                 amount = sum(group.amounts.values())
                 approval_key = group.key
-            if amount <= guard.limit:
+            if guard.limit is not None and amount is not None and amount <= guard.limit:
                 continue
+            if guard.approval_tool is None:
+                raise Refusal("approval_required", f"{tool} needs an approval that no service can give; a person has to take the case")
             row = instance.store.approval(instance.product_id, str(approval_id)) if approval_id else None
             if not row or row["decision"] != "approved":
-                raise Refusal("approval_required", f"{guard.amount_field} {amount} is above {guard.limit} and has no approval")
-            asked = json.loads(row["request_json"]).get(guard.approval_amount_field)
-            if not isinstance(asked, (int, float)) or amount > asked:
-                raise Refusal("approval_required", f"{amount} is more than the approved {asked}")
+                raise Refusal("approval_required", f"{guard.amount_field} {amount} is above {guard.limit} and has no approval"
+                              if guard.limit is not None else f"every use of {tool} needs an approval, because its terms are not settled")
+            if amount is not None and guard.approval_amount_field:
+                asked = json.loads(row["request_json"]).get(guard.approval_amount_field)
+                if not isinstance(asked, (int, float)) or isinstance(asked, bool) or not amount <= asked:
+                    raise Refusal("approval_required", f"{amount} is more than the approved {asked}")
             if not instance.store.use_approval(instance.product_id, str(approval_id), approval_key):
                 raise Refusal("approval_used", "this approval was already used for another action")
 

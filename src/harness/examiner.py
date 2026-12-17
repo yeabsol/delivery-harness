@@ -23,7 +23,9 @@ Return only JSON: {"checks": [{
  "reading": {"reading name": value},
  "deliveries": [EVENT, more events if the situation needs them],
  "world": [{"tool": "a reading service", "args": {the arguments that matter}, "result": {only the fields that differ from its base record}}],
- "expect": {"calls": [{"tool": "...", "args": {only the arguments that the rules decide}, "text_contains": ["..."]}], "never": ["tools that must not be used"]}
+ "expect": {"calls": [{"tool": "...", "args": {only the arguments that the rules decide}, "text_contains": ["..."]}], "never": ["tools that must not be used"],
+            "status": null, or only if the rules decide it: "handled" (finished), "deferred" (finished later, such as after an approval)
+                      or "rejected" (not for this product): the product's answer to the first event}
 }]}
 
 How it works:
@@ -40,10 +42,11 @@ How it works:
   {"approval_id": "$approval_1", "decision": "approved" or "rejected", "amount": ..., "by": "someone", "event_id": "ev-1"}.
   The approval request itself also belongs in "expect.calls".
 - While an approval is still open, expect only the request, unless a rule demands something else before the decision. Then that call
-  needs "demanded_by": the exact words of that rule. A rule about how messages look does not demand a message. To test what follows
+  needs "demanded_by": the exact words of a rule of this check that say what to do while waiting. A rule about how messages look does not demand a message. To test what follows
   the decision, add the decision.
-- An amount above an approval limit can never be paid without its approval. Expect only the request, or the request, the approval and the payment.
-- A record ends in one state. Where two rules name different final states, the first rule in the order decides.
+- Where a guard has no settled limit, every amount needs an approval. An amount above an approval limit can never be paid without its approval. Expect only the request, or the request, the approval and the payment.
+- A record ends in one state. Where two rules name different final states, the first rule in the order decides. Expect an earlier state
+  only if a rule of this check says that it comes before the next one; then quote those words in "demanded_by" of the earlier call.
 - Use only states that real records, tools or rules have. To test a case that waits, send the event that makes it wait.
 - Two checks of the same situation must expect the same.
 - Count days carefully from "now". Choose times in the middle of the day. Prefer simple numbers.
@@ -67,7 +70,7 @@ class Examiner:
         self.refused: list[dict[str, Any]] = []  # checks that were left out, with the reason
 
     def _background(self) -> str:
-        used = {s["tool"] for s in self.mold["services"]} | {g[k] for g in self.mold["guards"] for k in ("tool", "approval_tool")}
+        used = {s["tool"] for s in self.mold["services"]} | {g.get(k) for g in self.mold["guards"] for k in ("tool", "approval_tool")}
         tools = {n: t for n, t in self.tools.items() if n in used} or self.tools
         reads = [s for n, s in base_records(self.samples).items() if n in tools and not takes_key(self.tools[n])]
         return "\n\n".join([

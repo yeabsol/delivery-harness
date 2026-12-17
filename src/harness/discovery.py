@@ -16,16 +16,18 @@ from dataclasses import dataclass, field
 from typing import Any
 
 from .gateway import refusal_code, takes_key
-from .mold import SHAPE, check_mold, check_order
+from .mold import SHAPE, check_approvals, check_mold, check_order, speaks_of_approval
 from .routing import For, Router
 from .store import Store, digest
-from .world import CONTROL_ONCE, CONTROL_REPEATABLE, WorldClient, WorldError, WorldOutcomeUnknown, WorldUnavailable
+from .world import CONTROL_ONCE, CONTROL_REPEATABLE, OperationLog, WorldClient, WorldError, WorldOutcomeUnknown, WorldUnavailable
 
 log = logging.getLogger(__name__)
 MAX_QUESTIONS = 60  # official limit per order
 MAX_QUESTION = 500  # official limit in characters
 CONTROL = CONTROL_ONCE | CONTROL_REPEATABLE
 NO_ANSWER = ("(no answer", "(refused")  # how a question without an answer is kept
+LOST = "(no answer arrived; the question may have been counted)"
+OPEN = re.compile(r"\bASK\b|NOBODY KNOWS|NOT SETTLED")  # how a topic is marked that nothing settles
 
 INTERVIEW = """You prepare the specification of a small software product for a client. You talk to the client's people
 and look at practice copies of the client's systems. Nobody else will ask anything after you, and the product is built only from
@@ -33,12 +35,12 @@ what you find out. People answer exactly what they are asked; vague questions ge
 right person gets the right question.
 
 Return only JSON:
-{"topics": {"T1": "Q3 | document name | ASK | NOBODY KNOWS", ...one entry for every topic below},
+{"topics": {"T1": "Q3, Q7 | document name | REQUEST | WORLD | SERVICES | PRACTICE COPY | ASK | NOBODY KNOWS", ...one entry for every topic below},
  "ask": [{"person": "id", "question": "one specific question, at most 300 characters", "why": "T5: what it decides"}],
  "look": [{"tool": "service tool", "arguments": {...}, "why": "..."}]}
 
 A topic is settled when an answer or a document settles it completely for this client. Write ASK while anything about it is open,
-and ask about it now. Write NOBODY KNOWS only after two different people were asked about it, or if it cannot apply here.
+and ask about it now. Otherwise name what settles it: the answers, the document or the part of the material. Write NOBODY KNOWS only after two different people were asked about it, or if it cannot apply here.
 
 Rules for questions: one subject per question, in the plain words that this person would use in their job. Ask each person about
 their own field first. If an answer does not fit or says that someone else knows, ask another person or use other words; never send
@@ -76,8 +78,10 @@ below. The people's answers and documents are the truth; do not add rules from y
 - "readings" are the facts that the product must take from a person's free text. Everything else comes from services and code. Give
   each one a closed question. The product never lets a text decide amounts or whether a rule applies. Include readings for
   everything on which a rule depends, such as what the person wants, and one for text that asks for something unsafe or unusual.
-- "guards" list every tool that moves money when an approval limit applies to it, with the limit in the service's unit. An amount
-  above the limit needs approval. Leave the list empty if the client has no such limit.
+- "guards": one for every tool that a rule about approvals concerns, also when that rule is a default, with the ids of all rules about that
+  approval. The limit is in the service's unit and is the number that a confirmed rule states; an amount above it needs approval. If
+  nobody settled the amount, set limit to null: then every use waits for an approval. If no service can ask for the approval, set
+  approval_tool and approval_amount_field to null: then a person takes the case. Leave the list empty only if no rule speaks of an approval.
 - "events": use the exact kinds. A decision on an approval arrives as kind "approval.decided" with payload
   {"approval_id", "subject", "amount", "decision": "approved" or "rejected", "by"}, possibly twice.
 - "precedence": what the material says about which rule wins, with the reason.
@@ -136,8 +140,48 @@ def unanswered(row: dict[str, Any]) -> bool:
     return str(row["answer"]).startswith(NO_ANSWER)
 
 
+def usable(rows: list[dict[str, Any]]) -> set[int]:
+    """The numbers of the questions whose answers can settle something."""
+    return {r["seq"] for r in rows if not unanswered(r)}
+
+
+def reply_text(reply: Any) -> str | None:
+    """What the person said, or None if the reply is empty, an error or without readable text. Such a reply is not an answer."""
+    if isinstance(reply, str) and (not reply.strip() or reply.strip()[0] in "{["):  # data sent as text
+        try:
+            reply = json.loads(reply)
+        except ValueError:
+            return None
+    if isinstance(reply, dict):
+        inner = reply["data"] if isinstance(reply.get("data"), dict) else reply
+        if any(part.get("error") or part.get("ok") is False for part in (reply, inner)):
+            return None
+        reply = next((inner[k] for k in ("answer", "text", "reply", "message") if inner.get(k) is not None), None)
+    if not isinstance(reply, str) or not re.search(r"\w", reply) or reply.strip().lower() in ("null", "none", "undefined"):
+        return None
+    return reply.strip()
+
+
+MATERIAL = re.compile(r"\b(?:REQUEST|WORLD|SERVICES|PRACTICE COPY)\b")
+
+
+def topic_problem(where: Any, rows: list[dict[str, Any]], documents: set[str]) -> str | None:
+    """Why this does not settle a topic. None if it is settled, or openly left unsettled."""
+    text = str(where)
+    if OPEN.search(text):
+        return None
+    cited = {int(n) for n in re.findall(r"\bQ(\d+)\b", text)}
+    if missing := cited - {r["seq"] for r in rows}:
+        return f"there is no {', '.join(f'Q{n}' for n in sorted(missing))}"
+    if silent := cited - usable(rows):
+        return f"{', '.join(f'Q{n}' for n in sorted(silent))} got no answer that can be used"
+    if not cited and not any(d and d in text for d in documents) and not MATERIAL.search(text):
+        return "it names no answer, no document and no part of the material"
+    return None
+
+
 def unsettled(topics: dict[str, str]) -> list[str]:
-    return [t for t, where in topics.items() if t in TOPICS and re.search(r"\bASK\b|NOBODY KNOWS", str(where))]
+    return [t for t, where in topics.items() if t in TOPICS and OPEN.search(str(where))]
 
 
 def short(value: Any, limit: int) -> str:
@@ -181,7 +225,7 @@ class Discovery:
                  findings: Findings, save: Callable[[Findings], None], *, max_rounds: int = 8, reserve: int = 4):
         self.store, self.router, self.client, self.order, self.call = store, router, client, order, call
         self.findings, self._save, self.max_rounds, self.reserve = findings, save, max_rounds, reserve
-        self._open = 0  # questions that are on their way
+        self._recovered = False
 
     # --- looking and asking ---------------------------------------------------------------------
     async def survey(self, *, ask: bool = True) -> None:
@@ -218,26 +262,40 @@ class Discovery:
             raise failed
 
     async def _ask(self, person: str, question: str, why: str) -> None:
-        known = self.store.conversation(self.order["order_id"])
-        question = " ".join(question.split())[:MAX_QUESTION]
-        if len(known) + self._open >= MAX_QUESTIONS - self.reserve or any(
-                r["person"] == person and r["question"].lower() == question.lower() for r in known):
+        """The question is counted on disk before it is sent. One that may have arrived is never sent again."""
+        order_id, question = self.order["order_id"], " ".join(question.split())[:MAX_QUESTION]
+        self._recover()
+        if self.store.reserve_question(order_id, person, question, why, MAX_QUESTIONS - self.reserve) != "new":
             return
-        self._open += 1
         try:
-            answer = await self.client.call("ask_person", {"persona_id": person, "question": question})
+            reply = await self.client.call("ask_person", {"persona_id": person, "question": question})
         except WorldOutcomeUnknown:
-            answer = "(no answer arrived; the question may have been counted)"
-        except WorldUnavailable:
+            answer = LOST
+        except WorldUnavailable:  # for a question this means that it never left the harness
+            self.store.release_question(order_id, person, question)
             raise
         except WorldError as error:
             answer = f"(refused: {error})"
-        finally:
-            self._open -= 1  # nothing waits between here and the record below
-        if isinstance(answer, dict):
-            answer = answer["data"] if isinstance(answer.get("data"), dict) else answer
-            answer = answer.get("answer") or answer.get("text") or json.dumps(answer, ensure_ascii=False)
-        self.store.add_answer(self.order, person, question, str(answer), why)
+        else:
+            answer = self._written(reply)
+        self.store.add_answer(self.order, person, question, answer, why)
+
+    @staticmethod
+    def _written(reply: Any) -> str:
+        if (text := reply_text(reply)) is None:
+            return f"(no answer: the reply was empty or unreadable: {short(reply, 200)})"
+        return f"Answer: {text}" if text.startswith(NO_ANSWER) else text  # a person's own words never look like our mark
+
+    def _recover(self) -> None:
+        """Questions that were on their way when the harness stopped. Nothing is sent again: an answer that was already stored is
+        used, every other one stays counted and is kept as unanswered."""
+        if self._recovered:
+            return
+        self._recovered = True
+        log_ = OperationLog(self.store, self.order["product_id"], self.order["order_id"])
+        for row in self.store.unrecorded_questions(self.order["order_id"]):
+            saved = log_.saved("ask_person", {"persona_id": row["person"], "question": row["question"]})
+            self.store.add_answer(self.order, row["person"], row["question"], self._written(saved["value"]) if saved else LOST, row["why"])
 
     async def _look(self, tool: str, arguments: dict[str, Any]) -> Any:
         """One call to the practice copy. Answers and refusals are both kept, because the product will meet both."""
@@ -249,7 +307,7 @@ class Discovery:
         sample: dict[str, Any] = {"tool": tool, "arguments": arguments}
         try:
             sample["result"] = await self.client.call(tool, arguments, idempotency_key=key)
-        except WorldUnavailable as error:
+        except (WorldUnavailable, WorldOutcomeUnknown) as error:  # neither an answer nor a refusal
             log.warning("practice call %s gave no answer: %s", tool, error)
             return None
         except WorldError as error:
@@ -272,23 +330,29 @@ class Discovery:
         known = {p["id"] for p in people(self.findings.view)}
         topics = "\n".join(f"{name}: {text}" for name, text in TOPICS.items())
 
+        tried = 0
+
         def check(plan: Any) -> Any:
-            unknown = [q["person"] for q in plan["ask"] if q["person"] not in known]
-            if unknown:
+            nonlocal tried
+            tried += 1
+            if unknown := [q["person"] for q in plan["ask"] if q["person"] not in known]:
                 raise ValueError(f"there is nobody called {unknown}; the people are {sorted(known)}")
-            if missing := set(TOPICS) - set(plan["topics"]):
-                raise ValueError(f"topics {sorted(missing)} are missing")
-            silent = {f"Q{r['seq']}" for r in self.store.conversation(self.order["order_id"]) if unanswered(r)}
-            if empty := [t for t in TOPICS if (named := set(re.findall(r"\bQ\d+\b", str(plan["topics"][t])))) and named <= silent]:
-                raise ValueError(f"topics {empty} rest only on questions that got no answer: ask somebody else or in other words")
+            rows, documents = self.store.conversation(self.order["order_id"]), set(map(str, self.findings.documents))
+            wrong = {t: why for t in TOPICS if (why := topic_problem(plan["topics"][t], rows, documents) if t in plan["topics"] else "it is missing")}
+            if wrong and tried < 3:
+                raise ValueError("these topics are not settled: " + "; ".join(f"{t}: {why}" for t, why in wrong.items())
+                                 + ". Name a usable answer, a document or a part of the material, or write ASK and ask somebody")
+            # After the last try the plan is used, but what nothing settles stays open, and the mold has to say so.
+            plan["topics"] |= {t: f"NOT SETTLED: {why}" for t, why in wrong.items()}
             open_topics = [t for t in TOPICS if "ASK" in str(plan["topics"][t])]
             if open_topics and not plan["ask"] and not plan["look"]:
                 raise ValueError(f"topics {open_topics} are open, so ask about them")
             [(q["question"], x) for q in plan["ask"] for x in [q["person"]]], [(x["tool"], x["arguments"]) for x in plan["look"]]
             return plan
 
+        self._recover()
         while not self.findings.finished:
-            left = MAX_QUESTIONS - self.reserve - len(self.store.conversation(self.order["order_id"]))
+            left, tried = MAX_QUESTIONS - self.reserve - self.store.questions_used(self.order["order_id"]), 0
             if self.findings.rounds >= self.max_rounds or left <= 0:
                 break
             plan = await self.router.complete_json(
@@ -310,14 +374,23 @@ class Discovery:
 
     # --- the mold -------------------------------------------------------------------------------------
     async def make_mold(self, version: str, previous: dict[str, Any] | None = None) -> dict[str, Any]:
-        answers = len(self.store.conversation(self.order["order_id"]))
+        self._recover()
+        answers = usable(rows := self.store.conversation(self.order["order_id"]))
         material = self.material()
-        if topics := unsettled(self.findings.topics):
+        # After an interview every topic is accounted for. One that the questions never reached is open too.
+        topics = unsettled({t: "NOT SETTLED" for t in TOPICS if self.findings.finished} | self.findings.topics)
+        told = [self.order["request_text"], *map(str, self.findings.documents.values()), *(r["answer"] for r in rows if r["seq"] in answers)]
+        approvals = any("approv" in n.lower() for n in self.findings.tools) or any(map(speaks_of_approval, told))
+        if topics:
             material += ("\n\nNOT SETTLED WHEN THE QUESTIONS ENDED (decide from the last answers; where they are silent, take the careful option "
                          "and mark it \"default\")\n" + "\n".join(f"- {TOPICS[t]}" for t in topics))
 
         def check(value: Any) -> dict[str, Any]:
-            return check_mold(value, self.findings.tools, answers, set(self.findings.documents))
+            found = check_mold(value, self.findings.tools, answers, set(self.findings.documents))
+            if "T8" in topics and approvals and not found["guards"] and (pay := paying_tools(self.findings.tools)):
+                raise ValueError("the material speaks of approvals, but nobody settled from which amount one is needed. Add a default rule that "
+                                 f"every payment waits for an approval, and a guard with limit null for each of these tools: {pay}")
+            return found
 
         mold = await self.router.complete_json("mold", f"{MOLD}\n\nMATERIAL\n\n{material}", check,
                                                call=self.call, max_tokens=24_000)
@@ -332,6 +405,7 @@ class Discovery:
                 check, call=self.call, max_tokens=24_000)
         return {"format": 1, "version": version, "client": self.order["client_name"], "order_id": self.order["order_id"],
                 "run_id": self.order["run_id"], **mold, "review": review, "unsettled_topics": [TOPICS[t] for t in topics],
+                "open_points": [*(mold.get("open_points") or []), *(f"Not settled in the interviews: {TOPICS[t]}" for t in topics)],
                 "history": [{"version": version, "order_id": self.order["order_id"], "change": "First version"}]}
 
 
@@ -341,6 +415,8 @@ class Discovery:
         known = {p["id"] for p in people(self.findings.view)}
         base = {k: old.get(k) for k in ("purpose", "rules", "precedence", "order", "order_defaults", "readings", "events", "services", "guards")}
         documents = "\n".join(f"[{n}] {short(t, 4000)}" for n, t in self.findings.documents.items()) or "none"
+        still_open = "\n".join(f"- {t}" for t in old.get("unsettled_topics") or []) or "none"
+        self._recover()
 
         def apply(value: Any) -> dict[str, Any]:
             if asked := value.get("ask"):
@@ -363,10 +439,11 @@ class Discovery:
             check_mold({"purpose": base["purpose"], **new, "rules": list(rules.values()) or base["rules"][:1]} if rules else
                        {"purpose": base["purpose"], **new, "rules": [base["rules"][0] | {"source": {
                            "type": "default", "ref": "", "reason": "unchanged"}}]},
-                       tools, len(self.store.conversation(order_id)), set(self.findings.documents), whole=False)
+                       tools, usable(self.store.conversation(order_id)), set(self.findings.documents), whole=False)
             kept = [rules.pop(r["id"], r) for r in base["rules"] if r["id"] not in removed]
             changed = [str(r["id"]) for r in value.get("rules") or []]
-            if wrong := check_order(new | {"rules": kept + list(rules.values())}):
+            complete = new | {"rules": kept + list(rules.values())}
+            if wrong := check_order(complete) or check_approvals(complete, tools):
                 raise ValueError("; ".join(wrong))
             return old | new | {"rules": kept + list(rules.values()), "changed_rules": changed, "removed_rules": sorted(removed),
                                 "change": " ".join(str(value["summary"]).split())[:300]}
@@ -376,7 +453,7 @@ class Discovery:
             found = await self.router.complete_json(
                 "mold", f"{CHANGE}\n\nTHE CHANGE, from {self.order['client_name']}, received at {self.order['virtual_now']}\n"
                 f"{self.order['request_text']}\n\nANSWERS ABOUT THE CHANGE\n{answers}\n\nPEOPLE\n{json.dumps(people(self.findings.view))}"
-                f"\n\nDOCUMENTS\n{documents}\n\nSERVICES\n{describe_tools(tools)}\n\nTHE SPECIFICATION THAT IS LIVE NOW\n{json.dumps(base)}"
+                f"\n\nDOCUMENTS\n{documents}\n\nSERVICES\n{describe_tools(tools)}\n\nNEVER SETTLED BY THE CLIENT (do not treat as confirmed)\n{still_open}\n\nTHE SPECIFICATION THAT IS LIVE NOW\n{json.dumps(base)}"
                 + ("\n\nNo more questions are possible. Choose the careful option for open points and mark it \"default\"." if last else ""),
                 (lambda v: apply({**v, "ask": None})) if last else apply, call=self.call, max_tokens=12_000)
             if "ask" not in found:
@@ -384,6 +461,12 @@ class Discovery:
             await self._ask_all(found["ask"])
         return found | {"version": version, "order_id": order_id, "run_id": self.order["run_id"], "history": [
             *old.get("history", []), {"version": version, "order_id": order_id, "change": found["change"]}]}
+
+
+def paying_tools(tools: dict[str, dict[str, Any]]) -> list[str]:
+    """Services that change something and take an amount, apart from the one that asks for an approval."""
+    return sorted(n for n, t in tools.items() if n not in CONTROL and takes_key(t) and "approv" not in n.lower() and any(
+        re.search(r"amount|cents|price|total", a, re.I) for a in t["input_schema"].get("properties") or {}))
 
 
 def _ids(listed: Any) -> list[Any]:

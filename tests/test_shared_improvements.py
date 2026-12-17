@@ -38,20 +38,19 @@ def look(*checks, about="R4", **options):
     ("R10-1", "R10", "loans_refund_deposit of 18000 is above the limit 12000"),
     ("R8-1", "R8", "end as solved and as with_staff"),
     ("R8-3", "R8", "end as solved and as with_staff"),
-    ("R9-1", "R9", "status 'waiting_on_approval' of desk_get_message is in no real record"),
 ])
-def test_the_four_checks_that_blocked_rehearsal_l_are_refused(name, about, reason):
+def test_the_three_checks_that_blocked_rehearsal_l_are_refused(name, about, reason):
     with pytest.raises(ValueError, match=reason):
         look(saved(name), about=about)
 
 
 def test_the_other_saved_checks_are_still_accepted():
-    bad = {"R10-1", "R8-1", "R8-3", "R9-1"}
+    bad = {"R10-1", "R8-1", "R8-3"}
     accepted = []
     for name in sorted(SAVED.keys() - bad):
         accepted += look(saved(name), about=name.partition("-")[0] if name.partition("-")[0] in SAVED[name]["rules"] else SAVED[name]["rules"][0],
                          others=accepted)
-    assert {c["id"] for c in accepted} == SAVED.keys() - bad and len(accepted) == 21
+    assert {c["id"] for c in accepted} == SAVED.keys() - bad and len(accepted) == 22
 
 
 def test_a_payment_above_the_limit_needs_the_request_and_the_approval():
@@ -77,8 +76,10 @@ def test_two_states_need_the_words_of_a_rule():
     check["expect"]["calls"][1]["demanded_by"] = "because staff look at it first"
     with pytest.raises(ValueError, match="same record is expected to end"):
         look(check, about="R8")
+    # The words name the state, but not that it comes before the other one.
     check["expect"]["calls"][1]["demanded_by"] = "set the message to with_staff and call the member"
-    assert look(check, about="R8")
+    with pytest.raises(ValueError, match="same record is expected to end"):
+        look(check, about="R8")
     other = saved("R8-2")  # two records may end differently
     other["expect"]["calls"].append({"tool": "desk_set_status", "args": {"message_id": "P-2", "status": "solved"}})
     assert look(other, about="R8")
@@ -290,7 +291,6 @@ def test_one_lost_answer_does_not_cut_off_the_others(tmp_path):
     asyncio.run(discovery.survey())
     rows = store.conversation("o")
     assert len(rows) == 6 and sum(unanswered(r) for r in rows) == 3
-    assert discovery._open == 0
 
     class Broken(Talk):
         async def call(self, tool, arguments):
@@ -300,7 +300,7 @@ def test_one_lost_answer_does_not_cut_off_the_others(tmp_path):
     store, discovery = desk(tmp_path / "2", Broken())
     with pytest.raises(RuntimeError):
         asyncio.run(discovery.survey())
-    assert len(store.conversation("o")) == 4 and discovery._open == 0
+    assert len(store.conversation("o")) == 4
 
 
 def test_an_unanswered_question_settles_no_topic_and_open_topics_reach_the_mold(tmp_path):
@@ -311,9 +311,8 @@ def test_an_unanswered_question_settles_no_topic_and_open_topics_reach_the_mold(
             prompts.append(prompt)
             settled = dict.fromkeys(TOPICS, "Q2")
             if "You prepare the specification" in prompt:
-                with pytest.raises(ValueError, match="rest only on questions that got no answer"):
+                with pytest.raises(ValueError, match="T5: Q1 got no answer that can be used"):
                     check({"topics": settled | {"T5": "Q1"}, "ask": [], "look": []})
-                assert check({"topics": settled | {"T5": "Q1, Q2"}, "ask": [], "look": []})
                 return check({"topics": settled | {"T9": "NOBODY KNOWS"}, "ask": [], "look": []})
             return {"rules": []} if stage == "mold" else []
     store, discovery = desk(tmp_path, Talk({"a": WorldError("no")}), Scripted(), team=1)

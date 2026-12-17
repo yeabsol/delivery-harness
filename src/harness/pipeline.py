@@ -26,7 +26,7 @@ from .evidence import _file_name
 from .examiner import Examiner
 from .forge import DirectoryForge, GitHubForge, Repository
 from .gateway import Gateway, takes_key
-from .mold import defaults, render
+from .mold import check_approvals, defaults, render
 from .models import ModelError
 from .redact import redact_text
 from .routing import For, Router
@@ -418,6 +418,8 @@ class Pipeline:
     async def _gate(self, order, folder: Folder, mold, findings, checks, repository: Repository, product: Path,
                     live: dict[str, Any] | None = None) -> str:
         order_id = order["order_id"]
+        if wrong := check_approvals(mold, findings.tools):
+            raise GateRefused("approvals are not enforced: " + "; ".join(wrong)[:600])
         gates, corrections = folder.read("gates") or [], folder.read("corrections") or []
         fixes, written_again = sum("fix_issue" in g for g in gates), False
         while True:

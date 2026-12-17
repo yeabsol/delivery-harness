@@ -10,6 +10,7 @@ from __future__ import annotations
 import hashlib
 import json
 import os
+import re
 import sqlite3
 import stat
 import threading
@@ -75,6 +76,9 @@ CREATE TABLE IF NOT EXISTS conversations (
   order_id TEXT NOT NULL, seq INTEGER NOT NULL, run_id TEXT NOT NULL, product_id TEXT NOT NULL,
   person TEXT NOT NULL, question TEXT NOT NULL, answer TEXT NOT NULL, why TEXT NOT NULL, asked_at TEXT NOT NULL,
   PRIMARY KEY (order_id, seq));
+CREATE TABLE IF NOT EXISTS questions_sent (
+  order_id TEXT NOT NULL, person TEXT NOT NULL, question_key TEXT NOT NULL, question TEXT NOT NULL, why TEXT NOT NULL,
+  sent_at TEXT NOT NULL, PRIMARY KEY (order_id, person, question_key));
 CREATE TABLE IF NOT EXISTS model_calls (
   call_id INTEGER PRIMARY KEY, at REAL NOT NULL, run_id TEXT, product_id TEXT, entry_id TEXT, request_id TEXT,
   stage TEXT NOT NULL, model TEXT NOT NULL, input_tokens INTEGER, output_tokens INTEGER, cost_usd REAL,
@@ -503,6 +507,47 @@ class Store(_Database):
 
     def conversation(self, order_id: str) -> list[dict[str, Any]]:
         return self.all("SELECT * FROM conversations WHERE order_id=? ORDER BY seq", order_id)
+
+    @staticmethod
+    def _question_key(question: str) -> str:
+        """The same question in other capitals, spaces or punctuation is the same question."""
+        return " ".join(re.findall(r"\w+", redact_text(question).casefold()))
+
+    def _questions(self, db, order_id: str) -> set[tuple[str, str]]:
+        """All that were sent or possibly sent, including conversations from before this table existed."""
+        return {(r["person"], r["question_key"]) for r in
+                db.execute("SELECT person, question_key FROM questions_sent WHERE order_id=?", (order_id,))} | {
+                (r["person"], self._question_key(r["question"])) for r in
+                db.execute("SELECT person, question FROM conversations WHERE order_id=?", (order_id,))}
+
+    def reserve_question(self, order_id: str, person: str, question: str, why: str, limit: int) -> str:
+        """Count a question before it is sent, so neither a crash nor a lost answer can hide it. Returns `new`, `known` or `full`."""
+        key = self._question_key(question)
+        with self.tx() as db:
+            kept = self._questions(db, order_id)
+            if (person, key) in kept:
+                return "known"
+            if len(kept) >= limit:
+                return "full"
+            db.execute("INSERT INTO questions_sent VALUES (?,?,?,?,?,?)",
+                       (order_id, person, key, redact_text(question), redact_text(why), utc_now_iso()))
+            return "new"
+
+    def release_question(self, order_id: str, person: str, question: str) -> None:
+        """Only for a question that is known never to have left the harness."""
+        with self.tx() as db:
+            db.execute("DELETE FROM questions_sent WHERE order_id=? AND person=? AND question_key=?",
+                       (order_id, person, self._question_key(question)))
+
+    def questions_used(self, order_id: str) -> int:
+        with self.tx() as db:
+            return len(self._questions(db, order_id))
+
+    def unrecorded_questions(self, order_id: str) -> list[dict[str, Any]]:
+        """Counted, but without an entry in the conversation: the harness stopped before it could write down what came back."""
+        told = {(r["person"], self._question_key(r["question"])) for r in self.conversation(order_id)}
+        return [r for r in self.all("SELECT * FROM questions_sent WHERE order_id=? ORDER BY sent_at, rowid", order_id)
+                if (r["person"], r["question_key"]) not in told]
 
     def add_model_call(self, **values: Any) -> None:
         self._insert("model_calls", values)

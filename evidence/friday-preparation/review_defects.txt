@@ -1,0 +1,18 @@
+== 2598bf8
+1 an approval rule without a guard is refused: DEFECT PRESENT
+2 an empty answer and an inner error are not a success: DEFECT PRESENT
+3 a wrong answer status fails the check, privately: DEFECT PRESENT
+4a two times of one day are two situations: DEFECT PRESENT
+4b a citation without the sequence is not enough: DEFECT PRESENT
+4c a state that no sample shows is not invalid: DEFECT PRESENT
+5 a blank reply is unanswered: DEFECT PRESENT
+6 a question that was on its way at a crash is not sent again: DEFECT PRESENT
+== corrected code
+1 an approval rule without a guard is refused: FIXED
+2 an empty answer and an inner error are not a success: FIXED
+3 a wrong answer status fails the check, privately: FIXED
+4a two times of one day are two situations: FIXED
+4b a citation without the sequence is not enough: FIXED
+4c a state that no sample shows is not invalid: FIXED
+5 a blank reply is unanswered: FIXED
+6 a question that was on its way at a crash is not sent again: FIXED
