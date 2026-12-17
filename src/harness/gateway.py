@@ -28,13 +28,13 @@ from starlette.requests import Request
 from starlette.responses import JSONResponse
 from starlette.routing import Route
 
-from .consent import Denied, allowed_before, case_of, check_record, covers, exempt, make_record, reserve, shown, terms, within_limit
+from .consent import Denied, case_of, covers, exempt, make_record, records_of, reserve, same_records, shown, terms, transaction, unknown_to, within_limit
 from .mold import Guard
 from .models import ModelError
 from .payments import confirm, makes_payment, moves_money, proof
 from .redact import register_secret
-from .routing import For, Router, RunStopped
-from .store import KeyReuseError, Store, digest
+from .routing import For, Router
+from .store import KeyReuseError, RunStopped, Store, digest
 from .timeutil import utc_now_iso
 from .world import CONTROL_ONCE, CONTROL_REPEATABLE, WorldClient, WorldError, WorldOutcomeUnknown, WorldUnavailable
 
@@ -80,6 +80,10 @@ class LiveWorld:
     async def _send(self, tool, arguments, key):
         try:
             return await self.client.call(tool, arguments, idempotency_key=key)
+        except RunStopped as error:
+            later = NotNow(str(error))
+            later.unsent = not getattr(error, "sent", False)
+            raise later from None
         except WorldUnavailable as error:
             raise NotNow(str(error)) from None
         except WorldOutcomeUnknown as error:  # the key makes the repeat safe
@@ -297,7 +301,7 @@ class Gateway:
                 if reason := store.stopped(instance.run_id):
                     raise NotNow(f"the run is stopped: {reason}")
                 await self._approved(instance, tool, arguments, body.get("approval_id"), key, request_id)
-                record = self._record(instance, tool, arguments, body.get("approves"), request_id)
+                record = self._record(instance, tool, arguments, body.get("approves"), request_id, await instance.world.schemas())
                 try:
                     told = shown(arguments, record, tool, await instance.world.schemas()) if record else arguments
                 except Denied as error:
@@ -323,8 +327,8 @@ class Gateway:
                 if known["status"] == "new" and not getattr(error, "uncertain", False):
                     store.forget_action(instance.product_id, key)
                 raise
-            except NotNow:
-                if not sent:
+            except NotNow as error:
+                if not sent or known["status"] == "new" and getattr(error, "unsent", False):
                     store.forget_action(instance.product_id, key)
                 raise
             if self._asks(instance, tool) and (found := approval_id_in(result)):  # first, so a crash cannot lose what the approval is for
@@ -337,11 +341,12 @@ class Gateway:
     def _asks(instance: Instance, tool: str) -> bool:
         return any(g.approval_tool == tool for g in instance.guards)
 
-    def _record(self, instance: Instance, tool: str, arguments: dict[str, Any], approves: Any, request_id: str) -> dict[str, Any] | None:
+    def _record(self, instance: Instance, tool: str, arguments: dict[str, Any], approves: Any, request_id: str,
+                tools: dict[str, Any]) -> dict[str, Any] | None:
         if not instance.proves_payments or not self._asks(instance, tool):
             return None
         try:
-            return make_record(instance, tool, arguments, approves, request_id, lambda name, once: f"{instance.product_id}/{name}/{once}")
+            return make_record(instance, tool, arguments, approves, request_id, lambda name, once: f"{instance.product_id}/{name}/{once}", tools)
         except Denied as error:
             raise Refusal(error.code, error.message) from None
 
@@ -373,16 +378,18 @@ class Gateway:
         if not instance.proves_payments:
             return self._approved_interim(instance, tool, arguments, approval_id, key)
         case = case_of(instance.store, instance.product_id, request_id)
-        if any(g.tool == tool for g in instance.guards) or moves_money(tool, (await instance.world.schemas()).get(tool)):
-            try:
-                check_record(instance, case, tool, arguments)
-            except Denied as error:
-                raise Refusal(error.code, error.message) from None
-        version, guards = terms(instance, case, key)
-        mine = [g for g in guards if g.tool == tool]
-        if not mine and not allowed_before(instance, version, tool) and (
-                any(g.tool == tool for g in instance.guards) or moves_money(tool, (await instance.world.schemas()).get(tool))):
-            raise Refusal("not_in_policy", f"this case was opened under version {version}, whose policy does not allow {tool}; a person has to take it")
+        schema = (await instance.world.schemas()).get(tool)
+        if not moves_money(tool, schema) and not any(g.tool == tool for g in [*instance.guards, *terms(instance, case, key)[1]]):
+            return
+        try:  # first what the payment is for, then whose case that is, and only then which policy counts
+            records = transaction(arguments, schema)
+            same_records(records_of(instance.store, instance.product_id, request_id), records)
+        except Denied as error:
+            raise Refusal(error.code, error.message) from None
+        versions, guards = terms(instance, case, key, records)
+        version, mine = "+".join(versions), [g for g in guards if g.tool == tool]
+        if old := unknown_to(instance, versions, tool):
+            raise Refusal("not_in_policy", f"this case was opened under version {old}, whose policy does not allow {tool}; a person has to take it")
         free = []
         for guard in (g for g in mine if g.unless):
             try:

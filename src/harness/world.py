@@ -146,7 +146,7 @@ class WorldClient:
             raise ValueError(f"unknown order {order_id!r}")
         world = json.loads(order["public_json"])["world"]
         token = credentials.get(order_id, f"world.{role}_token")
-        if role == "factory":  # the gateway asks for the apps
+        if options.get("open_envelope", True):  # not the interim mode, which follows its own stop
             options = {"stopped": lambda: store.stopped(order["run_id"])} | options
         return cls(world.get("mcp_url", ""), token or "", role,
                    operations=OperationLog(store, order["product_id"], order_id), **options)
@@ -166,7 +166,7 @@ class WorldClient:
                     cursor = page.next_cursor
                     if not cursor:
                         return found
-            self._schemas = await self._with_retry("tools/list", read, repeatable=lambda: True)
+            self._schemas = await self._with_retry("tools/list", read, repeatable=lambda: True, held=self.role == "factory")
         return self._schemas
 
     async def call(self, tool: str, arguments: dict[str, Any] | None = None, *,
@@ -195,11 +195,12 @@ class WorldClient:
             raise WorldError(f"{tool} may change something but takes no idempotency key, so it was not sent")
 
         effect: Effect = "service" if takes_key else "control" if tool in CONTROL_STEPS else "read"
-        sent = False
+        sent = earlier = False  # did this attempt, or one before it, leave?
+        held = self.role == "factory" or effect != "read"  # an app may still read while its run is stopped, but it changes nothing
 
         async def send(client: Client):
-            nonlocal sent
-            sent = True
+            nonlocal sent, earlier
+            earlier, sent = sent, True
             # Each call opens a new session, and the SDK would list every tool again to check the answer's schema.
             client.session._tool_output_schemas.setdefault(tool, schemas[tool]["output_schema"])
             result = await client.call_tool(tool, arguments)
@@ -220,8 +221,14 @@ class WorldClient:
             return _opened(data, self.transient, effect) if self.open_envelope else data
 
         # A failure before sending, such as no connection, is known to have changed nothing.
-        def perform():
-            return self._with_retry(tool, send, repeatable=lambda: not once or not sent, changed=lambda: sent and effect != "read")
+        async def perform():
+            nonlocal sent
+            try:
+                return await self._with_retry(tool, send, repeatable=lambda: not once or not sent, changed=lambda: sent and effect != "read", held=held)
+            except RunStopped as halt:
+                sent = earlier if halt.dispatching else sent
+                halt.sent = sent  # an earlier attempt of the same call may have arrived
+                raise
 
         if not once:
             return await perform()
@@ -236,13 +243,30 @@ class WorldClient:
         """The world's own marking decides; our list only fills in where the world says nothing."""
         return tool in self.reads if marked is None else marked
 
-    async def _with_retry(self, label: str, action, *, repeatable: Callable[[], bool], changed: Callable[[], bool] = lambda: False) -> Any:
+    def _may_send(self, label: str, dispatching: bool = False) -> None:
+        if reason := self._stopped():
+            halt = RunStopped(f"{label} was not sent: the run is stopped: {reason}")
+            halt.dispatching = dispatching
+            raise halt
+
+    async def _with_retry(self, label: str, action, *, repeatable: Callable[[], bool], changed: Callable[[], bool] = lambda: False,
+                          held: bool = False) -> Any:
         """`changed`: the call may have changed something by now, so only a clear refusal may be reported as one."""
         last, uncertain = "", False
         for attempt in range(1, self.retry.attempts + 1):
-            if reason := self._stopped():
-                raise RunStopped(f"{label} was not sent: the run is stopped: {reason}")
+            if held:
+                self._may_send(label)
             statuses: list[int] = []
+            halted: list[RunStopped] = []
+
+            async def may_leave(request: httpx2.Request) -> None:
+                """The last moment before the bytes leave. The SDK opens its session beside the call, so a check any earlier can miss a stop."""
+                if held and re.search(rb'"method"\s*:\s*"tools/', request.content if request.method == "POST" else b""):
+                    try:
+                        self._may_send(label, dispatching=True)
+                    except RunStopped as error:
+                        halted.append(error)
+                        raise
 
             async def note_status(response: httpx2.Response) -> None:
                 # The SDK turns every failed answer into the same internal error, so keep the real status here.
@@ -253,10 +277,12 @@ class WorldClient:
                 async with asyncio.timeout(self.retry.call_timeout_s):
                     async with httpx2.AsyncClient(
                             headers={"Authorization": f"Bearer {self._token}"}, transport=self._transport,
-                            timeout=self.retry.call_timeout_s, event_hooks={"response": [note_status]}) as http:
+                            timeout=self.retry.call_timeout_s, event_hooks={"request": [may_leave], "response": [note_status]}) as http:
                         async with Client(streamable_http_client(self.url, http_client=http)) as client:
                             return await action(client)
             except (Exception, BaseExceptionGroup) as error:
+                if halted:  # the SDK reports it as an error of its own
+                    raise halted[0] from None
                 failure = _classify(_leaves(error), statuses[-1] if statuses else None)
                 if not failure.transient:
                     if changed() and not failure.definite:

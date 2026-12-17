@@ -48,3 +48,4 @@ Newest last. A decision that changes section 2 of [PLAN.md](PLAN.md) needs the o
 | D42 | The decision point for readiness is 22:30 EAT. | Coordinator, 17 Dec | - |
 | D43 | Nemotron writes the code in Rehearsal M, and Gemini Flash gets at most 4 calls per model. | Friday's quota has to be preserved (coordinator). In the diagnostic, Nemotron passed all 39 runs at the first try. | Rehearsal M shows that it is too weak |
 | D44 | Only free models are used, also if a budget is set. | Coordinator, 17 Dec: several paid calls at once could pass the budget. Details: [HANDOFF_REVIEW_5878C6F.md](HANDOFF_REVIEW_5878C6F.md) | Each call reserves its highest price first |
+| D45 | A payment follows the policy of the case of its record and that of its event. If they differ, both must be satisfied. | Coordinator, 17 Dec, after the review of `76dc578`. Details: [HANDOFF_REVIEW_76DC578.md](HANDOFF_REVIEW_76DC578.md) | The client says that older cases move to the new policy |

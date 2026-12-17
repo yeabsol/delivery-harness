@@ -10,7 +10,7 @@ from test_review_880612e import HIGHER, LIMIT, Desk, refused
 from test_service_examples import complete, Practice, tool
 
 from harness.approvals import note_units
-from harness.consent import Denied, check_record, note_event, note_terms, snapshot
+from harness.consent import Denied, note_event, note_terms, snapshot, terms, transaction
 from harness.consent import shown as shown_with
 from harness.discovery import Findings, answers_text, never_seen, samples_text, service_error
 from harness.mold import Guard, free
@@ -80,7 +80,7 @@ def test_a_value_cannot_pretend_to_be_our_sentence():
     ({"amount": 18000}, asks(amount={"type": "integer"}), "no text field"),
     ({"subject": "x", "loan_id": "L-B"}, asks(subject=dict(TEXT), loan_id=dict(TEXT)), "names loan_id L-B"),
     ({"subject": "x", "total_amount": 5}, asks(subject=dict(TEXT), total_amount={"type": "integer"}), "says total_amount 5"),
-    ({"subject": "x", "blocks": [{"t": "lie"}]}, asks(subject=dict(TEXT), blocks={"type": "array", "needed": True}), "cannot be written")])
+    ({"subject": "x", "blocks": [{"t": "lie"}]}, asks(subject=dict(TEXT), blocks={"type": "array", "needed": True}), "nothing confirms")])
 def test_a_request_that_could_mislead_is_held(arguments, schema, why):
     with pytest.raises(Denied, match=why):
         shown(arguments, RECORD, schema)
@@ -119,7 +119,7 @@ def test_the_unit_comes_from_discovery_and_an_unknown_one_holds(unit, about, rea
     if reads:
         assert reads in shown_with({"subject": "x"}, record, ASK, tools)["subject"]
     else:
-        with pytest.raises(Denied, match="which unit"):
+        with pytest.raises(Denied, match="unit"):
             shown_with({"subject": "x"}, record, ASK, tools)
 
 
@@ -187,9 +187,10 @@ def test_a_record_of_an_older_case_is_not_reached_through_a_message_that_does_no
     desk, _ = later(tmp_path, LIMIT, CREDIT)
     note_event(desk.store, "p", "rq-old", "message.created", {"message_id": "Z", "loan_id": "L-A", "member_id": "M-1"}, "1")
     desk.event("rq-N", message_id="N")
-    assert "case from version 1" in refused(lambda: credit_from(desk, "rq-N", loan_id="L-A"), "not_in_policy")
+    assert "opened under version 1" in refused(lambda: credit_from(desk, "rq-N", loan_id="L-A"), "not_in_policy")
     credit_from(desk, "rq-N", loan_id="L-new")
-    check_record(desk.instance, [["message_id", "N"]], NEW, {"member_id": "M-1"})  # a new case of the same person
+    assert transaction({"member_id": "M-1"}, None) == {}  # a new case of the same person
+    assert terms(desk.instance, [["message_id", "N"]], "k", {})[0] == ["2"]
     desk.pay("A", 5, "rq-N")  # the old policy knows this payment
     assert desk.paid == [5]
 
@@ -204,7 +205,7 @@ def test_the_old_policy_or_the_client_can_allow_it(tmp_path):
 def test_an_approval_request_cannot_open_the_way_either(tmp_path):
     desk, _ = later(tmp_path, LIMIT, CREDIT)
     refused(lambda: desk.act(ASK, "x", "rq-A", channel="c", subject="s", amount=100, approves={
-        "tool": NEW, "once": "c", "arguments": {"member_id": "m", "amount": 100}}), "approval_unclear")
+        "tool": NEW, "once": "c", "arguments": {"member_id": "m", "amount": 100}}), "not_in_policy")
 
 
 def test_other_work_on_an_open_case_goes_on(tmp_path):

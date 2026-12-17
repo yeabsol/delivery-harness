@@ -120,18 +120,22 @@ CONSENT = [
 # The corrections after the review of 89749a2, the guardrails and the service answers.
 LATEST = [
     ("the person does not see the action", "gateway.py", "arguments, record, tool, await instance.world.schemas()) if record else arguments", "arguments, record, tool, {}) if False else arguments"),
-    ("another loan than the event names", "consent.py", "if about.get(_plain_key(name), value) != value:\n            raise Denied(\"approval_unclear\", f\"this event is about {_plain_key(name)} {about[_plain_key(name)]}, but the action", "if False:\n            raise Denied(\"approval_unclear\", f\"this event is about {_plain_key(name)} {about[_plain_key(name)]}, but the action"),
     ("any text with a space may change", "consent.py", "if meant != sent and not (FREE_TEXT.search(name) and all(", "if meant != sent and not (all("),
-    ("unknown old terms count as the new ones", "consent.py", "return opened, [replace(g, limit=None, unless=()) for g in instance.guards]", "return instance.version, instance.guards"),
-    ("a new payment for an old case", "gateway.py", "if not mine and not allowed_before(instance, version, tool) and (", "if False and ("),
-    ("an event pays for another record", "consent.py", "if about.get(_plain_key(name), value) != value:\n            raise Denied(\"approval_unclear\", f\"this event is about {_plain_key(name)} {about[_plain_key(name)]}, but the payment", "if False:\n            raise Denied(\"approval_unclear\", f\"this event is about {_plain_key(name)} {about[_plain_key(name)]}, but the payment"),
+    ("unknown old terms count as the new ones", "consent.py", "return [replace(g, limit=None, unless=()) for g in instance.guards]", "return instance.guards"),
     ("an unknown unit is shown as it is", "consent.py", "        if unit is None:\n", "        if unit is None:\n            continue\n        if False:\n"),
     ("a call is counted only after it came back", "store.py", '"outcome": "started"}', '"outcome": "recorded"}'),
     ("discovery goes on although the run is stopped", "discovery.py", "        self._may_go_on()\n        return await", "        return await"),
-    ("a retry leaves after the stop", "world.py", "if reason := self._stopped():", "if reason := None:"),
-    ("a failed reset with another status passes", "discovery.py", "if answer not in (None, \"\") and not did_reset(answer):", "if answer == {'ok': False}:"),
+    ("an event pays for another record", "consent.py", "if (about := set(named.get(kind) or ())) and not values <= about:", "if False:"),
+    ("a new payment for an old case", "gateway.py", "if old := unknown_to(instance, versions, tool):", "if old := None:"),
+    ("a record does not bring its case", "consent.py", "*(_seen(store, product, records, opened) if records else [])", "*[]"),
+    ("the looser of two limits counts", "consent.py", "limit=min(one.limit, other.limit)", "limit=max(one.limit, other.limit)"),
+    ("a payment without a record passes", "consent.py", "    if open_ and not better:\n", "    if False:\n"),
+    ("a contradictory reset passes", "discovery.py", "if answer not in (None, \"\") and not did_reset(answer):", "if answer == {'ok': False}:"),
+    ("the stop is not asked for at the dispatch", "world.py", "self._may_send(label, dispatching=True)", "pass"),
+    ("a bare currency code is a unit", "approvals.py", "return unit if stated or not explicit else None", "return unit"),
+    ("unproven fields are passed on", "consent.py", "if checked(name, value) or where(name, value) or", "if checked(name, value) or True or"),
+    ("a contradictory currency passes", "consent.py", "if len(currencies) != 1:", "if False:"),
     ("details are cut off", "consent.py", "isinstance(longest := (fields.get(n) or {}).get(\"maxLength\"), int) and len(text) > longest", "False"),
-    ("text of the app under another name", "consent.py", "re.search(r\"\\s\", value.strip()) is not None", "False"),
     ("an error is a sample", "discovery.py", 'if "result" in sample and (wrong := service_error(sample["result"])) is not None:  # an error', "if False:  # an error"),
     ("discovery is complete after the interview", "pipeline.py", "        if found.complete:\n", "        if found.finished:\n"),
     ("contradicting amounts", "payments.py", "or not _amounts_agree(result, part, kinds, arguments)", ""),
@@ -151,7 +155,7 @@ LATEST = [
 
 def main() -> int:
     chosen = {"consent": (CONSENT, ["tests/test_review_880612e.py", "tests/test_review_5f1d853.py"]),
-              "latest": (LATEST, ["tests/test_review_5878c6f.py", "tests/test_review_89749a2.py", "tests/test_guardrails.py", "tests/test_service_examples.py"])}
+              "latest": (LATEST, ["tests/test_review_76dc578.py", "tests/test_review_5878c6f.py", "tests/test_review_89749a2.py", "tests/test_guardrails.py", "tests/test_service_examples.py"])}
     results, (bugs, tests) = [], chosen.get(" ".join(sys.argv[1:]), ([*BUGS, *CONSENT, *LATEST], []))
     for name, file, old, new in bugs:
         with tempfile.TemporaryDirectory() as folder:

@@ -236,13 +236,36 @@ def service_error(answer: Any) -> str | None:
         found := service_error(part[k]))), None)
 
 
+_RESULT = re.compile(r"(?:^|_)(?:ok|success|succeeded|successful|status|state|code|outcome|result|reset|done|completed?|finished|applied|accepted|restored|cleared|ready)$", re.I)
+_TROUBLE = re.compile(r"error|fail|exception|warning|problem|missing|remaining|pending|skipped|partial|denied|refused|rejected|abort|timed?_?out|retry_after|incomplete|unsuccess|stale", re.I)
+_NOT_DONE = re.compile(r"error|fail|exception|unavailable|time[d_ -]*out|refused|reject|denied|not[_ ]|n't\b|cannot|unable|invalid|pending|queued|in[_ ]progress|running|partial|skipped|cancel|"
+                       r"abort|incomplete|unsuccess|^(?:no|none|null|false|0|never)$|\b[45]\d\d\b", re.I)
+
+
 def did_reset(answer: Any) -> bool:
-    """A reset is no record, so every sign of a failure counts, at any depth and whatever else the answer says."""
+    """Does nothing in this answer speak against the reset? Each field that tells how it went has to agree, at any depth: `"reset": true` next to
+    `"result": false` proves nothing. Wording that says neither is accepted, because the official guide does not describe the answer."""
     if isinstance(answer, dict):
-        return service_error(answer) is None and all(did_reset(v) for v in answer.values() if isinstance(v, (dict, list))) and not any(
-            re.search(r"reset|done|complete", str(k), re.I) and v is False or re.search(r"status|state|code|outcome|result", str(k), re.I) and (
-                re.fullmatch(r"[45]\d\d", str(v)) or isinstance(v, str) and _ERROR_STATE.search(v)) for k, v in answer.items())
-    return all(map(did_reset, answer)) if isinstance(answer, list) else answer is not False and not (isinstance(answer, str) and service_error(answer))
+        for name, value in answer.items():
+            key = re.sub(r"(?<=[a-z])(?=[A-Z])|-", "_", str(name))
+            if _TROUBLE.search(key):
+                if value not in (None, False, 0, "", [], {}) and not (isinstance(value, str) and re.fullmatch(r"(?:none|no|0|false|null)", value.strip(), re.I)):
+                    return False
+            elif _RESULT.search(key) and not isinstance(value, (dict, list)):
+                number = type(value) in (int, float)
+                if value is False or value is None and not re.search(r"result|code", key, re.I) or number and not (
+                        value == 0 and re.search(r"code|status$|result", key, re.I) or value == 1 or 200 <= value < 300):
+                    return False
+                if isinstance(value, str) and not did_reset(value):
+                    return False
+            elif isinstance(value, (dict, list)) and not did_reset(value):
+                return False
+            elif isinstance(value, str) and re.search(r"message|detail|reason|note|text|description", key, re.I) and not did_reset(value):
+                return False
+        return service_error(answer) is None
+    if isinstance(answer, list):
+        return all(map(did_reset, answer))
+    return answer is not False and not (isinstance(answer, str) and (_NOT_DONE.search(re.sub(r"\b(?:no|0|without(?: any)?) (?:errors?|failures?|problems?)\b", "", answer.strip(), flags=re.I))))
 
 
 _PASSING = re.compile(r"unavailable|time[d_ -]*out|too[_ ]many|rate[_ ]limit|try[_ ]again|temporar|overload|internal|\b(?:429|50[0234])\b|retry", re.I)

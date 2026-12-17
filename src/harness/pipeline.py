@@ -92,6 +92,10 @@ class Pipeline:
         if reason := self.store.stopped(order["run_id"]):
             raise RunStopped(f"run {order['run_id']} is stopped: {reason}")
 
+    async def _outside(self, order: dict[str, Any], work: Callable[..., Any], *args) -> Any:
+        self._may_go_on(order)
+        return await asyncio.to_thread(work, *args)
+
     # --- the whole way ------------------------------------------------------------------------------
     async def process(self, order_id: str) -> None:
         order = self.store.order(order_id)
@@ -180,7 +184,7 @@ class Pipeline:
             texts = {r["id"]: r["text"] for r in mold["rules"]}
             body = "\n".join([f"Mold {mold['version']}, order `{order['order_id']}`, run `{order['run_id']}`.", "", mold["change"], "",
                               *(f"- **{r}** {texts[r]}" for r in mold["changed_rules"]), *(f"- **{r}** is removed" for r in mold["removed_rules"])])
-            number = await asyncio.to_thread(self.forge.create_issue, repository, f"Change: {mold['change'][:100]}", body)
+            number = await self._outside(order, self.forge.create_issue, repository, f"Change: {mold['change'][:100]}", body)
             folder.write("plan", [{"number": number, "title": f"Change: {mold['change'][:100]}", "change": True,
                                    "rules": [r["id"] for r in mold["rules"]], "done_when": "the changed rules decide new cases"}])
         if folder.read("scaffold") is None:
@@ -270,7 +274,7 @@ class Pipeline:
         home = folder.read("home")
         if home is None:
             name = f"{_slug(order['client_name'])}-{order['product_id'].removeprefix('prd-')}"
-            made = await asyncio.to_thread(self.forge.create_repository, name,
+            made = await self._outside(order, self.forge.create_repository, name,
                                            f"Built by verified-delivery-harness for {order['client_name']}")
             home = folder.write("home", asdict(made))
         repository = Repository(**home)
@@ -282,7 +286,7 @@ class Pipeline:
             if "number" not in issue:
                 body = "\n".join([f"From mold {mold['version']}, order `{order['order_id']}`, run `{order['run_id']}`.", "",
                                   *(f"- **{r}** {texts[r]}" for r in issue["rules"]), "", f"Done when: {issue['done_when']}"])
-                issue["number"] = await asyncio.to_thread(self.forge.create_issue, repository, issue["title"], body)
+                issue["number"] = await self._outside(order, self.forge.create_issue, repository, issue["title"], body)
                 folder.write("plan", issues)
         if folder.read("scaffold") is None:
             shutil.rmtree(product, ignore_errors=True)
@@ -334,7 +338,7 @@ class Pipeline:
 
     async def _commit(self, order, product: Path, message: str, issue: str, empty: bool = False) -> str:
         sha = await asyncio.to_thread(self.forge.git.commit, product, message, issue=issue, run_id=order["run_id"], empty=empty)
-        await asyncio.to_thread(self.forge.git.push, product)
+        await self._outside(order, self.forge.git.push, product)
         return sha
 
     # --- building -----------------------------------------------------------------------------------------
@@ -462,7 +466,7 @@ class Pipeline:
             fixes += 1
             self._state(order_id, "building", "fix", f"Correcting {len(gate['failed_checks'])} failed checks.")
             report = _report(mold, results, checks, findings.tools)
-            issue = await asyncio.to_thread(self.forge.create_issue, repository,
+            issue = await self._outside(order, self.forge.create_issue, repository,
                                             f"The gate refused version {mold['version']}, round {len(gates)}", report)
             gate["fix_issue"] = issue
             folder.write("gates", gates)

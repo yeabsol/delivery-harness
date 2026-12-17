@@ -125,16 +125,17 @@ def _currency_field(tools: dict[str, Any], tool: Any) -> str | None:
     return next((f for f in _fields(tools, tool) or {} if re.search(r"(?:^|_)currency(?:_code)?$", f, re.I)), None)
 
 
-def service_unit(tool: str, field: str | None, tools: dict[str, Any], told: list[str]) -> Unit | None:
+def service_unit(tool: str, field: str | None, tools: dict[str, Any], told: list[str], explicit: bool = False) -> Unit | None:
     """The unit and the currency in which this service counts money: what its own argument says, then its description, then its neighbours, then
     the client. The closest source that says anything decides the unit, and the closest one that names a currency decides that. If the closest
-    contradicts itself, or a bare code such as USD stands against cents elsewhere, nothing is settled."""
+    contradicts itself, or a bare code such as USD stands against cents elsewhere, nothing is settled. With `explicit`, a bare code alone settles
+    nothing either: USD can be counted in dollars or in cents."""
     schema = (_fields(tools, tool) or {}).get(field or "")
     argument = f"{(field or '').replace('_', ' ')} {(schema.get('description') or '') if isinstance(schema, dict) else ''}"
     neighbours = [str(t.get("description") or "") for n, t in tools.items() if n.split("_")[0] == tool.split("_")[0]]
     general = [c for text in told for c in _CLAUSE.split(text) if not re.search(r"\d", c)
                and re.search(r"\b(?:amounts?|everything|all|prices?|sums?|units?|values?|money)\b", c, re.I)]
-    unit, sure = None, False
+    unit, sure, stated = None, False, False
     for texts in ([argument], [str((tools.get(tool) or {}).get("description") or "")], neighbours, general):
         if not (found := {u for t in texts for u in _units(t)}):
             continue
@@ -147,16 +148,17 @@ def service_unit(tool: str, field: str | None, tools: dict[str, Any], told: list
             return None
         elif unit[1] is None and one and one[1]:
             unit = unit[0], one[1]
+        stated = stated or exact
     if unit and unit[1] is None:  # nobody near it names the currency: only if the client uses a single one everywhere is it that one
         every = {c for text in [*told, *(str(t.get("description") or "") for t in tools.values())] for _, c in _units(text) if c}
         unit = unit[0], next(iter(every)) if len(every) == 1 else None
-    return unit
+    return unit if stated or not explicit else None
 
 
 def note_units(mold: dict[str, Any], tools: dict[str, Any], texts: dict[str, str] | None = None) -> dict[str, Any]:
     """Writes down in which unit each guarded service counts money, while the client's own words are at hand. The approver is told this unit."""
     told = [str(r.get("text")) for r in mold["rules"] if r["source"].get("type") in CONFIRMED] + list((texts or {}).values())
-    return mold | {"guards": [g | {"unit": list(u) if (u := service_unit(str(g.get("tool")), g.get("amount_field"), tools, told)) else "unknown"}
+    return mold | {"guards": [g | {"unit": list(u) if (u := service_unit(str(g.get("tool")), g.get("amount_field"), tools, told, explicit=True)) else "unknown"}
                               if g.get("amount_field") else g for g in mold["guards"]]}
 
 
