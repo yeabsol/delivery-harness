@@ -119,11 +119,16 @@ CONSENT = [
 
 # The corrections after the review of 89749a2, the guardrails and the service answers.
 LATEST = [
-    ("the person does not see the action", "gateway.py", "if record else arguments\n", "if False else arguments\n"),
+    ("the person does not see the action", "gateway.py", "arguments, record, (await instance.world.schemas()).get(tool)) if record else arguments", "arguments, record, {}) if False else arguments"),
     ("another loan than the event names", "consent.py", "if about.get(_plain_key(name), value) != value:", "if False:"),
     ("any text with a space may change", "consent.py", "if meant != sent and not (FREE_TEXT.search(name) and all(", "if meant != sent and not (all("),
     ("unknown old terms count as the new ones", "consent.py", "return opened, [replace(g, limit=None, unless=()) for g in instance.guards]", "return instance.version, instance.guards"),
-    ("a service without old terms is free", "gateway.py", "if not mine and not terms_known(instance, version) and", "if False and"),
+    ("a new payment for an old case", "gateway.py", "if not mine and not allowed_before(instance, version, tool) and (", "if False and ("),
+    ("details are cut off", "consent.py", "isinstance(longest := (fields.get(n) or {}).get(\"maxLength\"), int) and len(text) > longest", "False"),
+    ("text of the app under another name", "consent.py", "re.search(r\"\\s\", value.strip()) is not None", "False"),
+    ("an error is a sample", "discovery.py", 'if "result" in sample and (wrong := service_error(sample["result"])) is not None:  # an error', "if False:  # an error"),
+    ("discovery is complete after the interview", "pipeline.py", "        if found.complete:\n", "        if found.finished:\n"),
+    ("a failed reset counts", "discovery.py", "raise WorldUnavailable(f\"practice_reset: {wrong or answer}\")", "pass"),
     ("contradicting amounts", "payments.py", "or not _amounts_agree(result, part, kinds, arguments)", ""),
     ("the event of the request is not read", "checks.py", "found.append((place, place) if place >= 0 else None)", "found.append((0, 0))"),
     ("a stop during the approval check", "gateway.py", "if reason := store.stopped(instance.run_id):  # again", "if reason := None:  # again"),
@@ -133,7 +138,7 @@ LATEST = [
     ("a stop uses up the tries", "service.py", "            if waits:\n                self.store.uncount", "            if False:\n                self.store.uncount"),
     ("a stop uses up the tries of an event", "service.py", 'if getattr(error, "waits", False):\n                    self', 'if False:\n                    self'),
     ("an unknown price is zero", "routing.py", 'if run_id and used["unknown"]:', "if False:"),
-    ("a paid model without a budget", "routing.py", "if is_free(n) or self.settings.budget_usd]", "]"),
+    ("a paid model is used", "routing.py", 'in known and is_free(n)]', 'in known]'),
     ("a changing service is tried", "discovery.py", 'if takes_key(tools[name]) or tools[name].get("read_only") is False:', "if False:"),
     ("an unknown answer is not named", "discovery.py", "        if name in unknown:\n", "        if False:\n"),
 ]
@@ -141,7 +146,7 @@ LATEST = [
 
 def main() -> int:
     chosen = {"consent": (CONSENT, ["tests/test_review_880612e.py", "tests/test_review_5f1d853.py"]),
-              "latest": (LATEST, ["tests/test_review_89749a2.py", "tests/test_guardrails.py", "tests/test_service_examples.py"])}
+              "latest": (LATEST, ["tests/test_review_5878c6f.py", "tests/test_review_89749a2.py", "tests/test_guardrails.py", "tests/test_service_examples.py"])}
     results, (bugs, tests) = [], chosen.get(" ".join(sys.argv[1:]), ([*BUGS, *CONSENT, *LATEST], []))
     for name, file, old, new in bugs:
         with tempfile.TemporaryDirectory() as folder:

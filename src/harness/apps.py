@@ -18,7 +18,7 @@ from . import jail
 from .consent import note_event, note_terms
 from .contracts import DeliverOutput
 from .gateway import Gateway, Instance, LiveWorld, Refusal
-from .mold import guards, keeps
+from .mold import free, guards, keeps
 from .models import ModelError
 from .payments import moves_money, note_settlement
 from .routing import For, Router
@@ -187,7 +187,7 @@ class AppHost:
                 mold = json.loads((folder / "mold" / "mold.json").read_text(encoding="utf-8"))
                 client = self._client(release)
                 world = LiveWorld(client, reader(self.router, self.store, mold))
-                app = AppProcess(folder, Instance(*key, world, guards(mold), self.store, release["run_id"], keeps=keeps(mold)), self.gateway)
+                app = AppProcess(folder, Instance(*key, world, guards(mold), self.store, release["run_id"], free=free(mold), keeps=keeps(mold)), self.gateway)
                 note_terms(app.instance)
                 await app.start()
                 self._apps[key] = app

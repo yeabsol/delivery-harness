@@ -24,9 +24,10 @@ from pathlib import Path
 from typing import Any
 
 from .apps import AppFailed, AppProcess, note_decision
-from .consent import note_event
+from .consent import FREE_TEXT, note_event
+from .discovery import real_answers
 from .gateway import Gateway, Instance, NotNow, Refusal, approval_id_in, takes_key
-from .mold import guards, keeps
+from .mold import free, guards, keeps
 from .payments import makes_payment, payment_kinds, proof, references
 from .store import Store
 
@@ -79,9 +80,9 @@ def money_tools(tools: dict[str, dict[str, Any]], mold: dict[str, Any]) -> set[s
 def base_records(samples: list[dict[str, Any]]) -> dict[str, dict[str, Any]]:
     """For each service the fullest real answer. A check only states what is different from it."""
     found: dict[str, dict[str, Any]] = {}
-    for sample in samples:
+    for sample in real_answers(samples):
         old = found.get(sample["tool"])
-        if "result" in sample and (old is None or len(json.dumps(sample["result"])) > len(json.dumps(old["result"]))):
+        if (old is None or len(json.dumps(sample["result"])) > len(json.dumps(old["result"]))):
             found[sample["tool"]] = sample
     return found
 
@@ -548,6 +549,9 @@ def check_checks(value: Any, *, rule_ids: set[str], about: str, mold: dict[str, 
             # A sentence can be written in many right ways. Only `text_contains` says which words a rule demands.
             call["args"] = {k: calculate(v) for k, v in (call.get("args") or {}).items() if not (
                 isinstance(v, str) and " " in v.strip() and not v.startswith("=") and "enum" not in fields.get(k, {}))}
+            if tool in approvals:  # the harness writes this text itself, so a check cannot ask for other words
+                call.pop("text_contains", None)
+                call["args"] = {k: v for k, v in call["args"].items() if not FREE_TEXT.search(k)}
             if unknown := set(call["args"]) - known:
                 problems.append(f"{at}: {tool} has no arguments {sorted(unknown)}; it has {sorted(known)}")
         own_texts = [_plain(r["text"]) for r in mold["rules"] if r["id"] in check["rules"]]  # only the rules that decide this check
@@ -654,7 +658,7 @@ class StandIn:
         if item and "error" in item:
             raise Refusal(str(item["error"]), "")
         self._made += 1
-        sample = next((s["result"] for s in self.samples if s["tool"] == tool and "result" in s), {"ok": True})
+        sample = next((s["result"] for s in real_answers(self.samples) if s["tool"] == tool), {"ok": True})
         result = self._fill(sample, arguments, f"made-{self._made}")
         if tool in self.approval_tools:
             made = f"approval-{len(self.approvals) + 1}"
@@ -706,7 +710,7 @@ class Bench:
     def __init__(self, folder: Path, gateway: Gateway, mold: dict[str, Any], tools, samples, version: str):
         self.mold, self.tools, self.samples = mold, tools, samples
         self.money = money_tools(tools, mold)
-        self.instance = Instance("candidate", version, None, guards(mold), None, keeps=keeps(mold))
+        self.instance = Instance("candidate", version, None, guards(mold), None, free=free(mold), keeps=keeps(mold))
         self.app = AppProcess(folder, self.instance, gateway)
 
     async def __aenter__(self) -> Bench:

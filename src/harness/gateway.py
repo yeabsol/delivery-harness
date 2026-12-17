@@ -28,7 +28,7 @@ from starlette.requests import Request
 from starlette.responses import JSONResponse
 from starlette.routing import Route
 
-from .consent import Denied, case_of, covers, exempt, make_record, reserve, shown, terms, terms_known, within_limit
+from .consent import Denied, allowed_before, case_of, covers, exempt, make_record, reserve, shown, terms, within_limit
 from .mold import Guard
 from .models import ModelError
 from .payments import confirm, makes_payment, moves_money, proof
@@ -130,6 +130,7 @@ class Instance:
     effects_until: float | None = None
     approval_group: ApprovalGroup | None = None
     proves_payments: bool = True  # False: the closed interim mode, which follows its approvals and settlements itself
+    free: frozenset[str] | None = None  # tools that move money and that a confirmed rule lets through without an approval
     keeps: frozenset[str] | None = None  # versions whose open cases keep their own approval terms; None: all of them
 
 
@@ -297,7 +298,10 @@ class Gateway:
                     raise NotNow(f"the run is stopped: {reason}")
                 await self._approved(instance, tool, arguments, body.get("approval_id"), key, request_id)
                 record = self._record(instance, tool, arguments, body.get("approves"), request_id)
-                told = shown(arguments, record, (await instance.world.schemas()).get(tool)) if record else arguments
+                try:
+                    told = shown(arguments, record, (await instance.world.schemas()).get(tool)) if record else arguments
+                except Denied as error:
+                    raise Refusal(error.code, error.message) from None
                 if reason := store.stopped(instance.run_id):  # again: checking the approval can ask other services and take time
                     raise NotNow(f"the run is stopped: {reason}")
                 sent = True
@@ -371,8 +375,9 @@ class Gateway:
         case = case_of(instance.store, instance.product_id, request_id)
         version, guards = terms(instance, case, key)
         mine = [g for g in guards if g.tool == tool]
-        if not mine and not terms_known(instance, version) and moves_money(tool, (await instance.world.schemas()).get(tool)):
-            raise Refusal("approval_required", f"nobody knows the terms of version {version}, under which this case was opened; a person has to take it")
+        if not mine and not allowed_before(instance, version, tool) and (
+                any(g.tool == tool for g in instance.guards) or moves_money(tool, (await instance.world.schemas()).get(tool))):
+            raise Refusal("not_in_policy", f"this case was opened under version {version}, whose policy does not allow {tool}; a person has to take it")
         free = []
         for guard in (g for g in mine if g.unless):
             try:

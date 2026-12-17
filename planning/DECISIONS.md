@@ -47,3 +47,4 @@ Newest last. A decision that changes section 2 of [PLAN.md](PLAN.md) needs the o
 | D41 | Diagnostic runs with real models and synthetic services are allowed before the review ends, and are marked as diagnostic. Release evidence, deployment and graded runs still wait for it. | Coordinator, 17 Dec | - |
 | D42 | The decision point for readiness is 22:30 EAT. | Coordinator, 17 Dec | - |
 | D43 | Nemotron writes the code in Rehearsal M, and Gemini Flash gets at most 4 calls per model. | Friday's quota has to be preserved (coordinator). In the diagnostic, Nemotron passed all 39 runs at the first try. | Rehearsal M shows that it is too weak |
+| D44 | Only free models are used, also if a budget is set. | Coordinator, 17 Dec: several paid calls at once could pass the budget. Details: [HANDOFF_REVIEW_5878C6F.md](HANDOFF_REVIEW_5878C6F.md) | Each call reserves its highest price first |

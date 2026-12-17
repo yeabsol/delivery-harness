@@ -14,7 +14,7 @@ from dataclasses import asdict, replace
 from typing import Any
 
 from .mold import Guard
-from .payments import _plain_key
+from .payments import AMOUNT, _plain_key
 
 RECORD = re.compile(r"(?:^|_)(?:id|number|no|key|ref|reference)$", re.I)
 CURRENCY = re.compile(r"(?:^|_)currency(?:_code)?$", re.I)
@@ -88,10 +88,14 @@ def note_terms(instance) -> None:
     """Keeps the terms of this version where no app can write. Done when a version starts, so they are known before its first payment."""
     if instance.store.get_state(instance.product_id, name := f"_terms/{instance.version}") is None:
         instance.store.put_state(instance.product_id, name, [snapshot(g) for g in instance.guards], "harness")
+    if instance.free is not None and instance.store.get_state(instance.product_id, name := f"_free/{instance.version}") is None:
+        instance.store.put_state(instance.product_id, name, sorted(instance.free), "harness")
 
 
-def terms_known(instance, version: str) -> bool:
-    return instance.store.get_state(instance.product_id, f"_terms/{version}") is not None
+def allowed_before(instance, version: str, tool: str) -> bool:
+    """Did the policy of this case let the service through without a guard? If nobody said so, a payment that a later version introduced is for
+    later cases, unless the client moved the older ones to the new policy. Then `terms` names the new version here."""
+    return version == instance.version or tool in (instance.store.get_state(instance.product_id, f"_free/{version}") or ())
 
 
 def terms(instance, case: Case, key: str | None = None) -> tuple[str, list[Guard]]:
@@ -119,8 +123,8 @@ def make_record(instance, tool: str, arguments: dict[str, Any], approves: Any, r
     named = (approves.get("tool"), approves.get("once")) if isinstance(approves, dict) else (None, None)
     version, guards = terms(instance, case, key_of(*named) if all(isinstance(n, str) for n in named) else None)
     record: dict[str, Any] = {"case": case, "policy": {"version": version, "guard": None}, "action": None, "amount": None, "currency": None}
-    if approves is None:  # an approval for something that no guard covers, or a mistake: it will release nothing
-        return record
+    if approves is None:  # its text would be the app's alone, and it could release nothing
+        raise Denied("approval_unclear", "name in `approves` the action that this request is for")
     if not isinstance(approves, dict) or not isinstance(approves.get("tool"), str) or not approves.get("once") or not isinstance(approves.get("arguments"), dict):
         raise Denied("approval_unclear", "approves must name the tool, the `once` name and the arguments of the action that needs the approval")
     guard = next((g for g in guards if g.tool == approves["tool"] and g.approval_tool == tool), None)
@@ -145,23 +149,45 @@ def make_record(instance, tool: str, arguments: dict[str, Any], approves: Any, r
                      "action": {"tool": guard.tool, "key": key_of(guard.tool, approves["once"]), "arguments": action}}
 
 
+def _fact(value: Any) -> str:
+    """A value as it is shown. One that could read like a sentence of ours is put in quotation marks; nothing is shortened."""
+    text = str(value)
+    return text if not isinstance(value, (dict, list)) and re.fullmatch(r"[\w@.:+/#-]+", text) else json.dumps(value, ensure_ascii=False)
+
+
 def shown(arguments: dict[str, Any], record: dict[str, Any] | None, schema: dict[str, Any] | None) -> dict[str, Any]:
-    """The request as the person sees it. The harness writes first what the approval would release, from the record itself. The app's own words
-    follow as a note, so a wrong or misleading text can never be the only thing that the person reads."""
+    """The request as the person sees it. Every word in it comes from the record that is compared again when the money moves. Text of the app is
+    left out, and the request is held if the action cannot be shown completely or if another argument speaks of something else."""
     if not record or not record["action"]:
         return arguments
-    fields = ((schema or {}).get("input_schema") or {}).get("properties") or {}
-    names = [n for n in (*arguments, *fields) if FREE_TEXT.search(n) and "enum" not in (fields.get(n) or {}) and isinstance(arguments.get(n, ""), str)]
-    if not names:
-        return arguments
-    action = record["action"]
-    facts = ", ".join(f"{k}={str(v)[:80]}" for k, v in action["arguments"].items() if not FREE_TEXT.search(k))
-    text = (f"To approve: {action['tool']}({facts})" + (f" in {record['currency']}" if record["currency"] and currency_in(action["arguments"]) is None else "")
-            + (f" for {', '.join(f'{k} {v}' for k, v in record['case'][:3])}" if record["case"] else "") + ".")
-    if note := " ".join(str(arguments.get(names[0]) or "").split()):
-        text += f" Note: {note}"
-    longest = (fields.get(names[0]) or {}).get("maxLength")
-    return arguments | {names[0]: text[:longest] if isinstance(longest, int) else text}
+    action, inputs = record["action"], (schema or {}).get("input_schema") or {}
+    fields, needed = inputs.get("properties") or {}, inputs.get("required") or []
+    facts = [f"{k}={_fact(v)}" for k, v in action["arguments"].items() if not FREE_TEXT.search(k)]
+    facts += [f"currency={record['currency']}"] if record["currency"] and currency_in(action["arguments"]) is None else []
+    text = f"To approve: {action['tool']}({', '.join(facts)})" + (f" for {', '.join(f'{k} {_fact(v)}' for k, v in record["case"])}" if record["case"] else "") + "."
+
+    def prose(name: str, value: Any) -> bool:
+        return "enum" not in (fields.get(name) or {}) and (FREE_TEXT.search(name) is not None or isinstance(value, (dict, list)) or isinstance(value, str) and (
+            re.search(r"\s", value.strip()) is not None and not RECORD.search(name)))
+    sent = {k: v for k, v in arguments.items() if not prose(k, v)}
+    about = {_plain_key(k): {str(v)} for k, v in record["case"]}
+    for name, value in ids(action["arguments"]).items():
+        about.setdefault(_plain_key(name), set()).add(value)
+    for name, value in ids(sent).items():
+        if value not in about.get(_plain_key(name), {value}):
+            raise Denied("approval_unclear", f"the request names {name} {value}, but the action is for {', '.join(sorted(about[_plain_key(name)]))}")
+    for name, value in sent.items():
+        if AMOUNT.search(name) and number(value) and value != record["amount"]:
+            raise Denied("approval_unclear", f"the request says {name} {value}, but the action would pay {record['amount']}")
+    places = [n for n in dict.fromkeys((*fields, *arguments)) if prose(n, arguments.get(n, "")) and (fields.get(n) or {}).get("type", "string") == "string"]
+    if not places:
+        raise Denied("approval_unclear", "the approval request has no text field, so nobody could read what the approval is for")
+    use = [places[0], *(n for n in places[1:] if n in needed)]
+    if missing := [n for n in arguments if n in needed and n not in sent and n not in use]:
+        raise Denied("approval_unclear", f"{missing} cannot be written from the record")
+    if any(isinstance(longest := (fields.get(n) or {}).get("maxLength"), int) and len(text) > longest for n in use):
+        raise Denied("approval_unclear", "the details of the action do not fit into the approval request; a person has to take the case")
+    return sent | dict.fromkeys(use, text)
 
 
 def _told(decision: dict[str, Any]) -> list[Any]:

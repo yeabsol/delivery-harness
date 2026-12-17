@@ -10,7 +10,7 @@ from test_review_880612e import HIGHER, LIMIT, Desk, refused
 from test_shared_improvements import L
 
 from harness.checks import check_checks, when_due
-from harness.consent import note_terms, shown
+from harness.consent import note_terms
 from harness.payments import proof
 
 
@@ -19,22 +19,13 @@ def request(desk, rq, once="ask", subject="Refund, please", amount=18000, pay="p
 
 
 # --- what the person reads -----------------------------------------------------------------------------------------------------
-def test_the_person_first_reads_what_the_approval_releases(tmp_path):
+def test_the_person_reads_what_the_approval_releases(tmp_path):
     desk = Desk(tmp_path)
     desk.event("rq", message_id="A", loan_id="L-A")
     request(desk, "rq", subject="A replacement, no refund", loan_id="L-A")
     sent = next(a for t, a, _ in desk.services.done if t == ASK)["subject"]
-    assert sent == f"To approve: {PAY}(loan_id=L-A, amount=18000) in USD for message_id A, loan_id L-A. Note: A replacement, no refund"
+    assert sent == f"To approve: {PAY}(loan_id=L-A, amount=18000, currency=USD) for message_id A, loan_id L-A."
     assert sent in desk.store.approval("p", "ap-1")["request_json"]  # our record holds what was really shown
-
-
-def test_the_statement_fits_the_services_own_limits():
-    record = {"action": {"tool": "pay", "arguments": {"id": "x", "amount": 5, "note": "private words"}}, "case": [], "currency": None}
-    schema = {"input_schema": {"properties": {"reason": {"type": "string", "enum": ["a", "b"]}, "text": {"type": "string", "maxLength": 20}}}}
-    assert shown({"reason": "a", "text": "hello"}, record, schema) == {"reason": "a", "text": "To approve: pay(id=x"}
-    assert shown({"reason": "a"}, record, schema)["text"].startswith("To approve")  # an app that says nothing cannot hide the action
-    assert shown({"amount": 5}, record, {"input_schema": {"properties": {"amount": {}}}}) == {"amount": 5}
-    assert shown({"text": "hello"}, None, schema) == {"text": "hello"}
 
 
 # --- the case and the records ---------------------------------------------------------------------------------------------------
@@ -104,7 +95,7 @@ def test_with_unknown_old_terms_a_service_without_a_guard_waits_too(tmp_path):
     old.event("rq", message_id="A")
     new = Desk(None, HIGHER, version="2", store=old.store, services=old.services)
     new.instance.guards.clear()
-    assert "nobody knows the terms of version 1" in refused(lambda: new.pay("A", 5, "rq"))
+    assert "opened under version 1" in refused(lambda: new.pay("A", 5, "rq"), "not_in_policy")
 
 
 def test_a_version_writes_its_terms_down_when_it_starts(tmp_path):

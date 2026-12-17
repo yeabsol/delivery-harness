@@ -5,6 +5,7 @@ import json
 import os
 import subprocess
 import sys
+from dataclasses import replace
 from types import SimpleNamespace
 
 import httpx2
@@ -17,7 +18,7 @@ from harness.apps import RunHeld
 from harness.config import Settings
 from harness.gateway import Gateway, Instance, NotNow
 from harness.mold import Guard
-from harness.models import is_free
+from harness.models import ask, is_free, resolve
 from harness.pipeline import Pipeline
 from harness.routing import For, NoModel, Router, RunStopped
 from harness.store import EVERYTHING, Store
@@ -251,43 +252,40 @@ def test_which_models_are_free():
     assert not is_free(PAID) and not is_free("simhours:x:free") and not is_free("unknown:x")
 
 
-@pytest.mark.parametrize("budget", [None, 0.0])
-def test_without_a_budget_no_paid_model_is_asked(tmp_path, budget):
+@pytest.mark.parametrize("budget", [None, 0.0, 5.0])
+def test_no_paid_model_is_ever_asked_also_not_with_a_budget(tmp_path, budget):
     provider = Priced(0.01)
-    with pytest.raises(NoModel):
-        asyncio.run(paid_router(tmp_path, provider, budget).complete("plan", "x", call=For("run")))
-    assert provider.asked == []
-
-
-def test_the_cost_that_the_provider_states_is_recorded_and_ends_the_budget(tmp_path):
-    provider = Priced(0.04)
-    router = paid_router(tmp_path, provider, 0.08)
+    router = paid_router(tmp_path, provider, budget)
 
     async def go():
-        for _ in range(2):
-            await router.complete("plan", "x", call=For("run", "p", "e-1"))
-        with pytest.raises(RunStopped, match="budget"):
-            await router.complete("plan", "x", call=For("run", "p", "e-1"))
-    asyncio.run(go())
-    assert len(provider.asked) == 2 and router.store.stage_usage("e-1")["cost_usd"] == pytest.approx(0.08)
+        return await asyncio.gather(*(router.complete("plan", "x", call=For("run")) for _ in range(5)), return_exceptions=True)
+    assert all(isinstance(e, NoModel) for e in asyncio.run(go()))
+    assert provider.asked == [] and router.candidates("plan") == []
 
 
-@pytest.mark.parametrize("cost", [None, "free", -1, True])
-def test_an_unknown_price_is_not_zero(tmp_path, cost):
-    provider = Priced(cost)
-    router = paid_router(tmp_path, provider, 5.0)
-    asyncio.run(router.complete("plan", "x", call=For("run", "p", "e-1")))
+def test_a_paid_builder_in_the_settings_is_passed_over(tmp_path):
+    router = router_on(store_in(tmp_path))
+    paid = Router(replace(router.settings, builder_model=PAID, openrouter_api_key="k", budget_usd=9.0), router.store)
+    assert PAID not in paid.models() and all(map(is_free, paid.models())) and paid.candidates("implement")
+
+
+def test_an_unknown_price_in_our_records_is_not_zero(tmp_path):
+    """No paid model is used now. Should one ever be, nobody may take its missing price for zero."""
+    router = router_on(store_in(tmp_path), Provider())
+    router.store.add_model_call(at=1.0, run_id="run", product_id="p", entry_id="e-1", request_id=None, stage="plan", model=PAID, input_tokens=1,
+                                output_tokens=1, cost_usd=None, latency_ms=1, outcome="ok", note="")
     assert router.store.stage_usage("e-1")["cost_usd"] is None
     with pytest.raises(RunStopped, match="without a known price"):
-        asyncio.run(router.complete("plan", "x", call=For("run", "p", "e-1")))
-    assert len(provider.asked) == 1 and router.store.stopped("run")
+        asyncio.run(router.complete("plan", "x", call=For("run")))
 
 
-def test_free_calls_cost_nothing_and_a_refused_paid_call_neither(tmp_path):
+@pytest.mark.parametrize("told,kept", [(0.04, 0.04), (None, None), ("free", None), (-1, None), (True, None)])
+def test_only_a_stated_price_is_a_price(told, kept):
+    answer = asyncio.run(ask(resolve(Settings(openrouter_api_key="k"), PAID)[0], "some/paid-model", "x", transport=Priced(told)))
+    assert answer.cost_usd == kept
+
+
+def test_free_calls_cost_nothing(tmp_path):
     store = store_in(tmp_path)
     asyncio.run(router_on(store, Provider()).complete("plan", "x", call=For("run", "p", "e-1")))
     assert store.stage_usage("e-1")["cost_usd"] == 0
-    router = paid_router(tmp_path, Priced(None, status=402), 5.0)
-    with pytest.raises(NoModel):
-        asyncio.run(router.complete("plan", "x", call=For("run-2", "p", "e-2"), patience_s=1))
-    assert router.store.stage_usage("e-2")["cost_usd"] == 0

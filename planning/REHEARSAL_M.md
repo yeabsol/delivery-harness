@@ -1,6 +1,6 @@
 # Rehearsal M: real models, synthetic client
 
-Updated Thursday 17 December 2026. **Not started.** It waits for Codex's verdict. Decision point: 22:30 EAT.
+Updated Thursday 17 December 2026, 21:55 EAT. **Not started.** It waits for Codex's verdict. Decision point: 22:30 EAT.
 
 **Goal:** one complete run. Build, examination, release, shift, live change. The client is the synthetic Juniper Tool Library. No Sim Hours run, no
 deployment, no GitHub.
@@ -31,7 +31,7 @@ The numbers of use come from rehearsal L, except that Nemotron now writes the co
 
 ## Start
 
-On Codex's PASS, from the reviewed commit, with the keys from `.env` in the environment of this shell. `IMAGE` is the runtime image of that commit, for this candidate `trp2-harness:candidate11-runtime`:
+On Codex's PASS, from the reviewed commit, with the keys from `.env` in the environment of this shell. `IMAGE` is the runtime image of that commit, for this candidate `trp2-harness:candidate12-runtime`:
 
 ```
 docker run --name trp2-rehearsal-m -v trp2-rehearsal-m:/data -e GEMINI_API_KEY -e GROQ_API_KEY -e OPENROUTER_API_KEY -e HARNESS_EXAMINER_MODEL -e HARNESS_BUILDER_MODEL=openrouter:nvidia/nemotron-3-ultra-550b-a55b:free --entrypoint python IMAGE scripts/rehearse.py 60

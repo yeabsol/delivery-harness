@@ -1,0 +1,32 @@
+== reproduce.py of the review of 89749a2
+PASS conflicting approval request: got 'held'; expected 'held'
+PASS stable key with a changed loan identifier containing spaces: got 'held'; expected 'held'
+First-seen version: 1 old terms: None
+PASS first payment after a switch still uses the old limit: got 'held'; expected 'held'
+PASS mismatched refund amount outside the nested record: got 'unclear'; expected 'unclear'
+PASS contradictory refund amounts in one response: got 'unclear'; expected 'unclear'
+PASS approval explicitly due on document.received, event field None: got [(1, 1)]; expected [(1, 1)]
+PASS approval explicitly due on document.received, event field 2: got [(1, 1)]; expected [(1, 1)]
+== reproduce.py of the review of 880612e
+PASS EUR threshold on USD service: got True; expected True
+PASS conditional exemption on an ordinary charge: got 'held'; expected 'held'
+PASS second 7,000 leg of a case capped at 12,000: got 'held'; expected 'held'
+PASS case B for 18,000 with case A's 15,000 approval: got 'held'; expected 'held'
+PASS equal approved amount on a different case: got 'held'; expected 'held'
+PASS correct case above the amount actually approved: got 'held'; expected 'held'
+PASS version 1 limit on an open case: got 'held'; expected 'held'
+PASS same open case after version 2 raises the limit: got 'held'; expected 'held'
+Synthetic effects: []
+PASS completed order: got 'unclear'; expected 'unclear'
+PASS request receipt: got 'unclear'; expected 'unclear'
+PASS support ticket and amount: got 'unclear'; expected 'unclear'
+PASS nested refund for another order and currency: got 'unclear'; expected 'unclear'
+PASS early settlement and duplicate responses: got ('settled', 'settled'); expected ('settled', 'settled')
+PASS early settlement journal state: got 'done'; expected 'done'
+PASS same action sent once: got ['p/refund/case']; expected ['p/refund/case']
+PASS R9-1 when approval is requested only on the second delivery: got False; expected False
+R9-1 delivery marks: [0, 1], actions: [{'tool': 'chat_request_approval', 'arguments': {'channel': 'deposit-approvals', 'subject': 'Deposit L-901', 'amount': 18000}, 'event': 1}]
+PASS Keep the record in with_staff. On the next staff-completed event, set it to solved.: got True; expected True
+PASS After staff rejects, set with_staff first, then set solved on the next staff-completed event.: got True; expected True
+PASS nested backend error is unanswered: got None; expected None
+PASS ordinary policy statement is preserved: got 'Damaged items qualify.'; expected 'Damaged items qualify.'

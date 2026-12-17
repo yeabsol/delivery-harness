@@ -233,7 +233,7 @@ class Pipeline:
 
     async def _discover(self, order: dict[str, Any], folder: Folder, client: WorldClient) -> Findings:
         found = Findings(**(folder.read("findings") or {}))
-        if found.finished:
+        if found.complete:
             return found
         async with self._stage(order, "discover", route="interview") as entry:
             client.reads = await self._reads(client, order["product_id"])
@@ -242,6 +242,8 @@ class Pipeline:
             await discovery.interview()
             unknown = await discovery.complete_samples()
             await discovery.reset_practice()
+            found.complete = True  # only now: a restart before this point samples what is missing and resets again
+            folder.write("findings", asdict(found))
             entry["note"] = (f"{len(self.store.conversation(order['order_id']))} questions, "
                              f"{len(found.samples)} practice calls, {len(found.documents)} documents"
                              + (f"; answers never seen: {', '.join(unknown)}" if unknown else ""))

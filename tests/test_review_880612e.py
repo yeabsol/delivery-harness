@@ -122,8 +122,8 @@ def test_a_request_must_say_truly_what_it_is_for(tmp_path):
     action = {"tool": PAY, "once": "A/refund", "arguments": {"loan_id": "L", "amount": 18000}}
     for amount, approves in ((100, action), (18000, {"tool": PAY}), (18000, action | {"tool": "desk_reply"}), (18000, action | {"arguments": {"loan_id": "L"}})):
         refused(lambda: desk.act(ASK, "x", "rq", channel="c", subject="s", amount=amount, approves=approves), "approval_unclear")
-    found = desk.act(ASK, "y", "rq", channel="c", subject="s", amount=18000)["approval_id"]  # names nothing, so it frees nothing
-    assert "does not name the action" in refused(lambda: desk.pay("A", 18000, desk.decide(found, 18000), found))
+    refused(lambda: desk.act(ASK, "y", "rq", channel="c", subject="s", amount=18000), "approval_unclear")  # names nothing
+    assert desk.services.done == []
 
 
 # --- 2. Exemptions ----------------------------------------------------------------------------------------------------------

@@ -139,7 +139,8 @@ class Findings:
     samples: list[dict[str, Any]] = field(default_factory=list)  # {tool, arguments, result | error}
     topics: dict[str, str] = field(default_factory=dict)  # where each topic was settled
     rounds: int = 0
-    finished: bool = False
+    finished: bool = False  # the interview
+    complete: bool = False  # the interview, the service answers and the reset of the practice copy
 
 
 def people(view: Any) -> list[dict[str, Any]]:
@@ -205,6 +206,27 @@ def _is_error(part: dict[str, Any]) -> bool:
         _ERROR_STATE.search(code) or code.strip() and "answer" not in part)
 
 
+_SHORT = {"status", "state", "message", "detail", "details", "reason", "code", "type", "title", "request_id", "retry_after", "timestamp", "data", "result", "response", "path"}
+
+
+def service_error(answer: Any) -> str | None:
+    """The text of an error that came as a normal answer, such as {"error": "timeout"}. None for a real answer. A record may itself have the
+    state "failed"; that is an error only if the answer holds nothing but the message."""
+    if answer is None or isinstance(answer, str) and (not answer.strip() or SERVICE_ERROR.match(answer)):
+        return str(answer or "empty answer")
+    if not isinstance(answer, dict):
+        return None
+    said = [answer.get(k) for k in ("status", "state", "type", "code", "status_code", "http_status")]
+    if any(answer.get(k) for k in ("error", "errors", "exception", "error_code", "error_message")) or any(answer.get(k) is False for k in ("ok", "success")) or any(
+            answer.get(k) is True for k in ("is_error", "isError")) or any(type(n) is int and 400 <= n <= 599 for n in said) and set(map(str.lower, answer)) <= _SHORT or any(
+            isinstance(s, str) and _ERROR_STATE.search(s.strip()) for s in said) and set(map(str.lower, answer)) <= _SHORT:
+        return short(answer, 300)
+    return next((found for k in ("data", "result", "response") if isinstance(answer.get(k), (dict, str)) and (found := service_error(answer[k]))), None)
+
+
+_PASSING = re.compile(r"unavailable|time[d_ -]*out|too[_ ]many|rate[_ ]limit|try[_ ]again|temporar|overload|internal|\b(?:429|50[0234])\b|retry", re.I)
+
+
 MATERIAL = re.compile(r"\b(?:REQUEST|WORLD|SERVICES|PRACTICE COPY)\b")
 
 
@@ -251,6 +273,8 @@ def samples_text(samples: list[dict[str, Any]], *, per_tool: int = 1, limit: int
     kept: dict[tuple[str, bool], int] = {}
     lines = []
     for sample in sorted(samples, key=lambda s: -len(json.dumps(s.get("result")))):
+        if "result" in sample and (wrong := service_error(sample["result"])) is not None:
+            sample = {"tool": sample["tool"], "arguments": sample["arguments"], "error": wrong}
         kind = (sample["tool"], "error" in sample)
         kept[kind] = kept.get(kind, 0) + 1
         if kept[kind] <= per_tool:
@@ -287,9 +311,14 @@ def declared(tool: dict[str, Any]) -> dict[str, Any] | None:
     return schema if isinstance(schema, dict) and any(f'"{k}"' in json.dumps(schema) for k in ("properties", "additionalProperties", "items")) else None
 
 
+def real_answers(samples: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """The samples that show what a service answers, without refusals and errors."""
+    return [s for s in samples if "result" in s and service_error(s["result"]) is None]
+
+
 def never_seen(tools: dict[str, dict[str, Any]], samples: list[dict[str, Any]]) -> list[str]:
     """Services whose answer nobody knows: not described by the service and never received."""
-    known = {s["tool"] for s in samples if "result" in s}
+    known = {s["tool"] for s in real_answers(samples)}
     return [n for n, t in tools.items() if n not in CONTROL and n not in known and not declared(t)]
 
 
@@ -299,7 +328,7 @@ def answers_text(tools: dict[str, dict[str, Any]], samples: list[dict[str, Any]]
     for name, tool in tools.items():
         if name in CONTROL:
             continue
-        seen = [s["result"] for s in samples if s["tool"] == name and "result" in s]
+        seen = [s["result"] for s in real_answers(samples) if s["tool"] == name]
         if schema := declared(tool):
             lines.append(f"- {name} -> declared by the service: {short(schema, 1500)}")
         if seen:
@@ -342,7 +371,7 @@ def known_arguments(tool: dict[str, Any], samples: list[dict[str, Any]], most: i
                 yield from places(inner, around)
 
     found: list[dict[str, Any]] = [] if needed else [{}]
-    for sample in (s for s in samples if "result" in s) if needed else ():
+    for sample in real_answers(samples) if needed else ():
         for place in places(sample["result"], dict(sample["arguments"])):
             chosen = {n: next((v for k, v in sorted(place.items(), key=lambda kv: kv[0] != n)
                                if (k == n or k.endswith(f"_{n}")) and fits(n, v)), None) for n in needed}
@@ -428,8 +457,9 @@ class Discovery:
             saved = log_.saved("ask_person", {"persona_id": row["person"], "question": row["question"]})
             self.store.add_answer(self.order, row["person"], row["question"], self._written(saved["value"]) if saved else LOST, row["why"])
 
-    async def _look(self, tool: str, arguments: dict[str, Any]) -> Any:
-        """One call to the practice copy. Answers and refusals are both kept, because the product will meet both."""
+    async def _look(self, tool: str, arguments: dict[str, Any], strict: bool = False) -> Any:
+        """One call to the practice copy. Answers and refusals are both kept, because the product will meet both. With `strict`, a service that
+        cannot be reached now stops the work, so that it is tried again later."""
         if tool not in self.findings.tools or tool in CONTROL:
             return None
         if any(s["tool"] == tool and s["arguments"] == arguments for s in self.findings.samples):
@@ -440,9 +470,18 @@ class Discovery:
             sample["result"] = await self.client.call(tool, arguments, idempotency_key=key)
         except (WorldUnavailable, WorldOutcomeUnknown) as error:  # neither an answer nor a refusal
             log.warning("practice call %s gave no answer: %s", tool, error)
+            if strict:
+                raise
             return None
         except WorldError as error:
             sample["error"] = refusal_code(str(error)) + ": " + str(error)[:300]
+        if "result" in sample and (wrong := service_error(sample["result"])) is not None:  # an error is no example of what the service answers
+            if _PASSING.search(wrong):
+                log.warning("practice call %s answered with a passing error: %s", tool, wrong)
+                if strict:
+                    raise WorldUnavailable(f"{tool}: {wrong}")
+                return None
+            sample = {"tool": tool, "arguments": arguments, "error": wrong}
         self.findings.samples.append(sample)
         return sample.get("result")
 
@@ -521,7 +560,10 @@ class Discovery:
                         continue
                     calls += 1
                     try:
-                        found = await self._look(name, arguments)
+                        found = await self._look(name, arguments, strict=True)
+                    except (WorldUnavailable, WorldOutcomeUnknown):
+                        self._save(self.findings)  # what was found is kept; discovery is not complete and goes on here
+                        raise
                     except WorldError as error:
                         log.warning("practice call %s was not possible: %s", name, error)
                         break
@@ -534,7 +576,9 @@ class Discovery:
 
     async def reset_practice(self) -> None:
         if "practice_reset" in self.findings.tools:
-            await self.client.call("practice_reset")
+            answer = await self.client.call("practice_reset")
+            if isinstance(answer, (dict, str)) and answer and (wrong := service_error(answer)) or isinstance(answer, dict) and answer.get("reset") is False:
+                raise WorldUnavailable(f"practice_reset: {wrong or answer}")
 
     # --- the mold -------------------------------------------------------------------------------------
     async def make_mold(self, version: str, previous: dict[str, Any] | None = None) -> dict[str, Any]:

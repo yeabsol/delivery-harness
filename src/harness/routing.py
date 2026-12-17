@@ -119,7 +119,8 @@ class Router:
                  "examine": self.settings.examiner_model, "review_check": self.settings.examiner_model}.get(stage)
         names = self.routes.get(stage) or ROUTES[stage][0]
         known = providers(self.settings)
-        found = [n for n in dict.fromkeys([*([first] if first else []), *names]) if n.partition(":")[0] in known]
+        # Free models only, also with a budget: several calls at once could pass a budget before the first one reports its price.
+        found = [n for n in dict.fromkeys([*([first] if first else []), *names]) if n.partition(":")[0] in known and is_free(n)]
         if stage in EXAMINER_STAGES:  # whoever may write the code never judges it
             builders = {model_id(n) for s in ("implement", "fix") for n in self.candidates(s)}
             found = [n for n in found if model_id(n) not in builders]
@@ -164,8 +165,7 @@ class Router:
                        avoid: Sequence[str] = (), whole: bool = False) -> ModelAnswer:
         """Ask the first model that can answer, and move on when one fails, until the time is used up.
         With `whole`, an answer that was cut off counts as a failure."""
-        allowed = [n for n in self.candidates(stage) if is_free(n) or self.settings.budget_usd]  # without a budget nothing may cost money
-        names = [n for n in allowed if n not in avoid] or allowed
+        names = [n for n in self.candidates(stage) if n not in avoid] or self.candidates(stage)
         size = len(system or "") + (len(prompt) if isinstance(prompt, str) else sum(len(str(t["content"])) for t in prompt))
         until, last = self.clock() + patience_s, "no model is configured for this stage"
         kept = self._recorded(stage, system, prompt)

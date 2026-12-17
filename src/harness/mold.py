@@ -145,6 +145,11 @@ def guards(mold: dict[str, Any]) -> list[Guard]:
                   g.get("currency"), g.get("per"), tuple(g.get("unless") or ())) for g in mold["guards"]]
 
 
+def free(mold: dict[str, Any]) -> frozenset[str]:
+    """The tools that move money and that a confirmed rule lets through without an approval."""
+    return frozenset(str(e["tool"]) for e in mold.get("no_approval") or () if isinstance(e, dict) and e.get("tool"))
+
+
 def keeps(mold: dict[str, Any]) -> frozenset[str] | None:
     """The versions whose open cases keep their own approval terms. None: nobody said otherwise, so all of them."""
     return None if mold.get("keeps_terms_of") is None else frozenset(map(str, mold["keeps_terms_of"]))
