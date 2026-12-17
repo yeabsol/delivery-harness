@@ -259,8 +259,96 @@ def samples_text(samples: list[dict[str, Any]], *, per_tool: int = 1, limit: int
     return "\n".join(lines)
 
 
+def outline(values: list[Any]) -> str:
+    """The structure that real answers had in common: names and kinds, no values. `?` marks a field that some of them did not have."""
+    parts: list[str] = []
+    objects, lists = [v for v in values if isinstance(v, dict)], [v for v in values if isinstance(v, list)]
+    if objects:
+        ids = [k for v in objects for k in v]
+        if ids and all(isinstance(x, dict) for v in objects for x in v.values()) and all(re.search(r"\d", k) for k in ids):
+            parts.append(f"{{each id: {outline([x for v in objects for x in v.values()])}}}")  # records under their own ids
+        else:
+            names = dict.fromkeys(ids)
+            parts.append("{" + ", ".join(f"{n}{'' if all(n in v for v in objects) else '?'}: {outline([v[n] for v in objects if n in v])}" for n in names) + "}")
+    if lists:
+        items = [x for v in lists for x in v]
+        parts.append(f"[{outline(items)}, ...]" if items else "[] (entries never seen)")
+    for value in values:
+        kind = ("null" if value is None else "true/false" if isinstance(value, bool) else "whole number" if isinstance(value, int) else
+                "number" if isinstance(value, float) else "text" if isinstance(value, str) else None)
+        if kind and kind not in parts:
+            parts.append(kind)
+    return " or ".join(parts) or "nothing"
+
+
+def declared(tool: dict[str, Any]) -> dict[str, Any] | None:
+    """The service's own description of its answer, if it names any field."""
+    schema = tool.get("output_schema")
+    return schema if isinstance(schema, dict) and any(f'"{k}"' in json.dumps(schema) for k in ("properties", "additionalProperties", "items")) else None
+
+
+def never_seen(tools: dict[str, dict[str, Any]], samples: list[dict[str, Any]]) -> list[str]:
+    """Services whose answer nobody knows: not described by the service and never received."""
+    known = {s["tool"] for s in samples if "result" in s}
+    return [n for n, t in tools.items() if n not in CONTROL and n not in known and not declared(t)]
+
+
+def answers_text(tools: dict[str, dict[str, Any]], samples: list[dict[str, Any]]) -> str:
+    """What each service answers, and how we know it. Where we do not know it, this says so instead of leaving a guess to the reader."""
+    lines, unknown = [], set(never_seen(tools, samples))
+    for name, tool in tools.items():
+        if name in CONTROL:
+            continue
+        seen = [s["result"] for s in samples if s["tool"] == name and "result" in s]
+        if schema := declared(tool):
+            lines.append(f"- {name} -> declared by the service: {short(schema, 1500)}")
+        if seen:
+            lines.append(f"- {name} -> seen in {len(seen)} real answer{'s' if len(seen) > 1 else ''}: {short(outline(seen), 1200)}")
+        if name in unknown:
+            lines.append(f"- {name} -> NOT KNOWN: never received and not described")
+    return "\n".join(lines)
+
+
 def conversation_text(rows: list[dict[str, Any]]) -> str:
     return "\n".join(f"Q{r['seq']} to {r['person']}: {r['question']}\nA{r['seq']}: {r['answer']}" for r in rows)
+
+
+def _entries(value: Any) -> list[Any]:
+    """The plain values in an answer. An answer such as {"loans": []} has none."""
+    if isinstance(value, (dict, list)):
+        return [x for v in (value.values() if isinstance(value, dict) else value) for x in _entries(v)]
+    return [] if value is None else [str(value)]
+
+
+def known_arguments(tool: dict[str, Any], samples: list[dict[str, Any]], most: int = 3) -> list[dict[str, Any]]:
+    """Argument sets for a reading service, made only of values that the client's services have already used under that name.
+    `email` also fits a field `member_email`. All values of one set come from one place, because they belong together."""
+    fields, needed = tool["input_schema"].get("properties") or {}, tool["input_schema"].get("required") or []
+    kinds = {"string": str, "integer": int, "number": (int, float), "boolean": bool}
+
+    def fits(name: str, value: Any) -> bool:
+        wanted = kinds.get(fields.get(name, {}).get("type"))
+        return not isinstance(value, (dict, list)) and value not in (None, "") and (wanted is None or isinstance(value, wanted)) and (
+            not isinstance(value, bool) or wanted is bool) and value in fields.get(name, {}).get("enum", [value])
+
+    def places(value: Any, around: dict[str, Any]):
+        if isinstance(value, dict):
+            here = around | {k: v for k, v in value.items() if not isinstance(v, (dict, list))}
+            yield here
+            for inner in value.values():
+                yield from places(inner, here)
+        elif isinstance(value, list):
+            for inner in value:
+                yield from places(inner, around)
+
+    found: list[dict[str, Any]] = [] if needed else [{}]
+    for sample in (s for s in samples if "result" in s) if needed else ():
+        for place in places(sample["result"], dict(sample["arguments"])):
+            chosen = {n: next((v for k, v in sorted(place.items(), key=lambda kv: kv[0] != n)
+                               if (k == n or k.endswith(f"_{n}")) and fits(n, v)), None) for n in needed}
+            if None not in chosen.values() and chosen not in found:
+                found.append(chosen)
+    return found[:most]
 
 
 class Discovery:
@@ -415,6 +503,34 @@ class Discovery:
             self._save(self.findings)
         self.findings.finished = True
         self._save(self.findings)
+
+    async def complete_samples(self, limit: int = 12) -> list[str]:
+        """Call each reading service of the practice copy that nobody has called with success yet, so that its real answer is known.
+        Needs no model. The arguments are values that earlier real answers already contained; nothing is invented, and a service
+        that changes something is never called. Returns the services whose answer is still unknown."""
+        tools, calls = self.findings.tools, 0
+        for _ in range(2):  # one answer can hold the value that another service needs
+            before = len(never_seen(tools, self.findings.samples))
+            for name in never_seen(tools, self.findings.samples):
+                if takes_key(tools[name]) or tools[name].get("read_only") is False:
+                    continue
+                for arguments in known_arguments(tools[name], self.findings.samples):
+                    if calls >= limit:
+                        break
+                    if any(s["tool"] == name and s["arguments"] == arguments for s in self.findings.samples):
+                        continue
+                    calls += 1
+                    try:
+                        found = await self._look(name, arguments)
+                    except WorldError as error:
+                        log.warning("practice call %s was not possible: %s", name, error)
+                        break
+                    if any(_entries(found)):
+                        break  # a real record. Otherwise try another known value: an empty list shows little
+            if len(never_seen(tools, self.findings.samples)) in (0, before):
+                break
+        self._save(self.findings)
+        return never_seen(tools, self.findings.samples)
 
     async def reset_practice(self) -> None:
         if "practice_reset" in self.findings.tools:

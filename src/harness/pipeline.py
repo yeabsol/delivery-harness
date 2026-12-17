@@ -21,7 +21,7 @@ from typing import Any
 from .apps import AppHost
 from .builder import INSTRUCTIONS, LOGIC, AiderBuilder, BuildFailed, problems_in
 from .checks import Bench, Result, impossible, money_tools
-from .discovery import Discovery, Findings, describe_tools, samples_text
+from .discovery import Discovery, Findings, answers_text, describe_tools, never_seen, samples_text
 from .evidence import _file_name
 from .examiner import Examiner
 from .forge import DirectoryForge, GitHubForge, Repository
@@ -240,9 +240,11 @@ class Pipeline:
             discovery = self._discovery(order, folder, client, found, entry)
             await discovery.survey()
             await discovery.interview()
+            unknown = await discovery.complete_samples()
             await discovery.reset_practice()
             entry["note"] = (f"{len(self.store.conversation(order['order_id']))} questions, "
-                             f"{len(found.samples)} practice calls, {len(found.documents)} documents")
+                             f"{len(found.samples)} practice calls, {len(found.documents)} documents"
+                             + (f"; answers never seen: {', '.join(unknown)}" if unknown else ""))
         return found
 
     async def _reads(self, client: WorldClient, product_id: str) -> frozenset[str]:
@@ -318,7 +320,8 @@ class Pipeline:
         write("conversation.jsonl", "".join(json.dumps(r, ensure_ascii=False) + "\n"
                                             for r in self.store.conversation(order["order_id"])))
         write("services.md", "# The client's services\n\nRead from the world for this order. `?` marks an optional argument. The kit "
-              f"adds the idempotency key.\n\n{describe_tools(findings.tools, text=400)}\n\n## Real answers of the practice copy\n\n"
+              f"adds the idempotency key.\n\n{describe_tools(findings.tools, text=400)}\n\n## What each service answers\n\n"
+              f"{answers_text(findings.tools, findings.samples)}\n\n## Real answers of the practice copy\n\n"
               f"```\n{samples_text(findings.samples, limit=1500)}\n```\n")
 
     async def _commit(self, order, product: Path, message: str, issue: str, empty: bool = False) -> str:
@@ -430,7 +433,8 @@ class Pipeline:
                     results = await self.run_checks(product, mold, findings, checks, live=live)
                 folder.write("corrections", corrections), folder.write("checks", checks)
                 commit = await asyncio.to_thread(self.forge.git.run, "rev-parse", "HEAD", cwd=product)
-                gate = verdict(mold, checks, results) | {"at": utc_now_iso(), "version": mold["version"], "commit": commit}
+                gate = verdict(mold, checks, results) | {"at": utc_now_iso(), "version": mold["version"], "commit": commit,
+                                                               "answers_never_seen": never_seen(findings.tools, findings.samples)}
                 entry["commit"], entry["outcome"] = commit, "ok" if gate["released"] else "failed"
                 entry["note"] = (f"gate {'passed' if gate['released'] else 'refused'}: {gate['failed_runs']} of {gate['runs']} runs "
                                  f"failed, {len(gate['rules_without_check'])} rules without a check")

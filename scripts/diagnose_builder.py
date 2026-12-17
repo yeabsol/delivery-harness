@@ -12,20 +12,34 @@ import asyncio
 import json
 import shutil
 import sys
+import time
 from dataclasses import replace
 from pathlib import Path
 
 from harness.builder import INSTRUCTIONS, LOGIC, AiderBuilder, BuildFailed, problems_in
 from harness.checks import Bench, check_checks, money_tools
 from harness.config import Settings
-from harness.discovery import describe_tools, samples_text
+from harness.discovery import Discovery, Findings, answers_text, describe_tools, samples_text
 from harness.gateway import Gateway
 from harness.mold import check_approvals
 from harness.pipeline import SKELETON
 from harness.routing import For, Router
 from harness.store import Store
 
+sys.path.insert(0, str(Path(__file__).parent))
+from rehearsal_world import RehearsalWorld  # noqa: E402
+
 MODELS = ("openrouter:nvidia/nemotron-3-ultra-550b-a55b:free",)
+
+
+class Practice:
+    """The practice copy of the synthetic client, without a network."""
+
+    def __init__(self):
+        self.copy = RehearsalWorld().practice
+
+    async def call(self, name, arguments=None, idempotency_key=None):
+        return self.copy.call(name, arguments)
 
 
 def accepted(data, mold):
@@ -46,6 +60,10 @@ async def main(fixtures: Path, results: Path) -> int:
     mold = data["mold"] | {"version": "1.0.0", "guards": [data["mold"]["guards"][0] | {"rules": ["R7", "R8", "R9"], "currency": "USD"}]}
     if wrong := check_approvals(mold, data["tools"]):
         sys.exit(f"the specification is not settled: {wrong}")
+    found = Findings(tools=data["tools"], samples=data["samples"])
+    unknown = await Discovery(None, None, Practice(), {"order_id": "diagnostic"}, None, found, lambda f: None).complete_samples()
+    print(f"answers never seen: {unknown}", flush=True)
+    data["samples"] = found.samples
     checks, work = accepted(data, mold), results / "work"
     store = Store(results / "state" / "diagnostic.sqlite3")
     router = Router(replace(Settings.from_env(), builder_model=MODELS[0]), store, routes={"implement": MODELS, "fix": MODELS}, max_calls_per_run=6)
@@ -55,11 +73,12 @@ async def main(fixtures: Path, results: Path) -> int:
     (product / "mold").mkdir()
     (product / "mold" / "mold.json").write_text(json.dumps(mold, indent=1), encoding="utf-8")
     (product / "mold" / "services.md").write_text(
-        f"# The client's services\n\n{describe_tools(data['tools'], text=400)}\n\n## Real answers of the practice copy\n\n{samples_text(data['samples'], limit=1500)}\n", encoding="utf-8")
+        f"# The client's services\n\n{describe_tools(data['tools'], text=400)}\n\n## What each service answers\n\n{answers_text(data['tools'], data['samples'])}\n\n## Real answers of the practice copy\n\n{samples_text(data['samples'], limit=1500)}\n", encoding="utf-8")
     report = {"kind": "DIAGNOSTIC, not release evidence", "checks": len(checks), "rounds": []}
     async with Gateway(router).serving() as gateway:
         task = f"{INSTRUCTIONS}\n\nISSUE 1: the whole product. Every rule of the mold must work now. Send the complete file app/logic.py."
         for stage in ("implement", "fix"):
+            began = time.monotonic()
             try:
                 code = await AiderBuilder(gateway).run(stage, product, work / "shop", task, For("diagnostic", "diagnostic", stage, "diagnostic"))
             except BuildFailed as error:
@@ -75,7 +94,7 @@ async def main(fixtures: Path, results: Path) -> int:
                         for way in ("plain", "repeat", "fault") if any(c["tool"] in money for c in check["expect"]["calls"]) else ("plain", "repeat"):
                             runs.append(await bench.run(check, way))
             failed = [r for r in runs if not r.passed]
-            report["rounds"].append({"stage": stage, "code_problems": wrong, "names_the_action": "approves=" in code, "runs": len(runs), "failed": len(failed),
+            report["rounds"].append({"stage": stage, "seconds": round(time.monotonic() - began), "code_problems": wrong, "names_the_action": "approves=" in code, "runs": len(runs), "failed": len(failed),
                                      "problems": sorted({f"{r.check_id}: {p}"[:260] for r in failed for p in r.problems})})
             print(json.dumps(report["rounds"][-1], indent=1), flush=True)
             if runs and not failed:

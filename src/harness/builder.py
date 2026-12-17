@@ -32,6 +32,9 @@ The code must:
 - follow the rules of the mold exactly. When two rules apply to one case, the one that comes first in the mold's "order" decides, so test
   it first. Name the deciding rule ids in the summary
 - use ctx.look for services that read and ctx.act for services that change something, with the exact argument names
+- read an answer only as "What each service answers" in mold/services.md describes it: the same field names, a list where a list was seen,
+  and every "or null" and "?" handled. An object that holds a list is not a list. Where that part says NOT KNOWN, do not guess a structure: test the type and each field,
+  and pass the case to a person if what you need is not there
 - give every action a `once` name made of the business object and the action, such as f"{ticket_id}/refund/{line_id}"; never of the
   request id, the time, or a counter. The same event can arrive twice, also under a new request id; that must give the same names.
 - never compute with floats: amounts are whole numbers in the services' unit; use percent() and ratio(), and round once, at the end
