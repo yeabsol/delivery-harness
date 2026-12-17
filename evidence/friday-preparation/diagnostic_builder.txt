@@ -1,0 +1,66 @@
+DIAGNOSTIC, NOT RELEASE EVIDENCE. Thursday 17 December 2026, about 20:15 EAT, candidate 89749a2.
+One real builder against the recorded specification and checks of rehearsal L (synthetic client). No Sim Hours, no GitHub, no deployment, no gate.
+
+Question: does a real model name the action when it asks for an approval?   Yes, on the first try, in both versions.
+First version:          29 of 39 check runs passed. It did not pass the approval id on when it paid, and the gateway refused the payment.
+After one correction:   35 of 39. Both approval checks pass. The other 4 runs (R2-1, R2-2) fail because the model misread the answer of loans_find,
+                        for which the recorded material has no sample.
+Checks: 16 of the 25 recorded ones could be used; 9 are refused by the stricter examiner rules or do not test their rule when taken alone.
+Model calls: gemini-3.6-flash 2 (1 failed with 503), nemotron-3-ultra 1. The script was meant to use only Nemotron, but the configured builder model was
+placed first. This is corrected in the script. It cost 2 of the 20 Gemini Flash calls that also count for Friday until 11:00 EAT.
+
+OUTPUT
+left out R4 3: rule R4 must decide the result of at least one check; change a situation until it does
+left out R6 1: rule R6 must decide the result of at least one check; change a situation until it does
+left out R6 2: rule R6 must decide the result of at least one check; change a situation until it does
+left out R7 1: rule R7 must decide the result of at least one check; change a situation until it does
+left out R7 2: rule R7 must decide the result of at least one check; change a situation until it does
+left out R8 1: check 1: the same record is expected to end as solved and as with_staff; keep the one that the first rule in the order decides. Only if a rule of this check say
+left out R8 3: check 1: the same record is expected to end as solved and as with_staff; keep the one that the first rule in the order decides. Only if a rule of this check say
+left out R9 1: check 1: desk_get_message says 'waiting_on_approval', but no approval was requested in this check. Start with the event that leads to the request, expect the re
+left out R10 1: check 1: loans_refund_deposit of 18000 is above the limit 12000, so it needs chat_request_approval in expect.calls and a delivery approval.decided with decision
+implement: gemini answered HTTP 503: [{
+  "error": {
+    "code": 503,
+    "message": "This model is currently experiencing high demand. Spikes in demand are usually temporary. Please try again later.",
+{
+ "stage": "implement",
+ "code_problems": [],
+ "names_the_action": true,
+ "runs": 39,
+ "failed": 10,
+ "problems": [
+  "R2-1: the app did not call desk_reply",
+  "R2-1: the app did not call desk_set_status",
+  "R2-1: the app failed: Refused: not_found: loans_get found nothing (kit.py:48)",
+  "R2-2: the app did not call desk_reply",
+  "R2-2: the app did not call desk_set_status",
+  "R2-2: the app failed: Refused: not_found: loans_get found nothing (kit.py:48)",
+  "R4-1: the app did not call desk_reply",
+  "R4-1: the app did not call desk_set_status",
+  "R4-1: the app did not call loans_refund_deposit",
+  "R4-1: the app failed: Refused: approval_required: loans_refund_deposit has no approval that was given (the limit is 12000) (kit.py:48)",
+  "R4-1: the gateway refused loans_refund_deposit: approval_required: loans_refund_deposit has no approval that was given (the limit is 12000)",
+  "R7-3: the app did not call desk_reply",
+  "R7-3: the app did not call desk_set_status",
+  "R7-3: the app did not call loans_refund_deposit",
+  "R7-3: the app failed: Refused: approval_required: loans_refund_deposit has no approval that was given (the limit is 12000) (kit.py:48)",
+  "R7-3: the gateway refused loans_refund_deposit: approval_required: loans_refund_deposit has no approval that was given (the limit is 12000)"
+ ]
+}
+{
+ "stage": "fix",
+ "code_problems": [],
+ "names_the_action": true,
+ "runs": 39,
+ "failed": 4,
+ "problems": [
+  "R2-1: the app did not call desk_reply",
+  "R2-1: the app did not call desk_set_status",
+  "R2-1: the app failed: KeyError: 0 (logic.py:70)",
+  "R2-2: the app did not call desk_reply",
+  "R2-2: the app did not call desk_set_status",
+  "R2-2: the app failed: KeyError: 0 (logic.py:70)"
+ ]
+}
+[{"model": "gemini:gemini-3.6-flash", "stage": "implement", "outcome": "failed", "input_tokens": null, "output_tokens": null}, {"model": "openrouter:nvidia/nemotron-3-ultra-550b-a55b:free", "stage": "implement", "outcome": "ok", "input_tokens": 5960, "output_tokens": 4724}, {"model": "gemini:gemini-3.6-flash", "stage":

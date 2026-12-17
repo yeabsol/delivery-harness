@@ -1,0 +1,21 @@
+Tests of candidate 89749a2, Thursday 17 December 2026, network closed. Image trp2-harness:candidate9. Its src and tests equal that commit. The commit has one
+more script, scripts/diagnose_builder.py, which no test uses.
+
+Full suite, running alone:   719 passed in 880.50s (0:14:40)
+Payment safety, run 1:       345 passed, 374 deselected in 346.03s (0:05:46)
+Payment safety, run 2:       345 passed, 374 deselected in 331.99s (0:05:31)
+Payment safety, run 3:       345 passed, 374 deselected in 349.75s (0:05:49)
+The laptop was on battery, which probably explains why this took about twice as long as earlier runs. The diagnostic builder ran beside payment runs 1 and 2.
+Selection: python -m pytest -q -p no:cacheprovider -k "approval or payment or amount or limit or once or key or lost or unclear or unconfirmed or refusal or outage or repeated or kill or planted or bug or acknowledg or settled_terms or service_can_ask or release or settlement or unproven or unrecognised or receipt or held or money or source or cancellation or evidence or proof or dispatcher or exempt or condition or currency or case or decision or event or cut_off"
+
+Reproductions of the review: 11 DEFECT on 880612e, 0 on this candidate (20 PASS): review_880612e.txt
+
+Planted bugs (python scripts/plant_bugs.py consent): 16 of 16 caught. In the first round it was 15 of 16: one plant left half of the condition in place, so the
+code still held the payment. That plant was corrected and caught.
+
+Earlier runs during development, also reported:
+- Pipeline and older review tests: 3 failed, 120 passed. Two tests recorded an approval without saying what it was for; they now name the action.
+  The third, test_a_restart_goes_on_where_the_work_stopped, showed an older weakness: a stop between the first push and the note about it blocked the build for
+  good. The harness now goes on from the pushed commit. New test in tests/test_forge.py.
+- First runs of the new tests: 4 failed. One was a defect in the new code (an event that calls the order "order" instead of "order_id" was not compared). Three were
+  mistakes in the tests.

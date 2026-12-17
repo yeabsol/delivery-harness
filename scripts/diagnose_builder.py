@@ -12,6 +12,7 @@ import asyncio
 import json
 import shutil
 import sys
+from dataclasses import replace
 from pathlib import Path
 
 from harness.builder import INSTRUCTIONS, LOGIC, AiderBuilder, BuildFailed, problems_in
@@ -47,7 +48,7 @@ async def main(fixtures: Path, results: Path) -> int:
         sys.exit(f"the specification is not settled: {wrong}")
     checks, work = accepted(data, mold), results / "work"
     store = Store(results / "state" / "diagnostic.sqlite3")
-    router = Router(Settings.from_env(), store, routes={"implement": MODELS, "fix": MODELS}, max_calls_per_run=6)
+    router = Router(replace(Settings.from_env(), builder_model=MODELS[0]), store, routes={"implement": MODELS, "fix": MODELS}, max_calls_per_run=6)
     product = work / "product"
     shutil.rmtree(product, ignore_errors=True)
     shutil.copytree(SKELETON, product, ignore=shutil.ignore_patterns("__pycache__"))
