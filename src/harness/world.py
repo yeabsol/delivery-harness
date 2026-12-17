@@ -24,7 +24,7 @@ import httpx2
 from mcp import Client
 from mcp.client.streamable_http import streamable_http_client
 
-from .store import CredentialStore, Store, digest
+from .store import CredentialStore, RunStopped, Store, digest
 
 log = logging.getLogger(__name__)
 Role = Literal["factory", "app"]
@@ -124,7 +124,8 @@ class WorldClient:
 
     def __init__(self, url: str, token: str, role: Role, *, retry: RetryPolicy = RetryPolicy(),
                  transient: re.Pattern[str] = DEFAULT_TRANSIENT, transport: httpx2.AsyncBaseTransport | None = None,
-                 reads: Set[str] = frozenset(), operations: OperationLog | None = None, open_envelope: bool = True):
+                 reads: Set[str] = frozenset(), operations: OperationLog | None = None, open_envelope: bool = True,
+                 stopped: Callable[[], str | None] = lambda: None):
         """`reads` names services that were checked to change nothing, for a world that does not mark them itself."""
         if not url or not token:
             raise ValueError(f"the {role} client needs the world address and its own token")
@@ -132,6 +133,7 @@ class WorldClient:
         self._token, self._transport = token, transport
         self.reads, self._operations = frozenset(reads), operations
         self.open_envelope = open_envelope  # the interim mode opens it itself and stays as it ran on 16 December
+        self._stopped = stopped  # the kill switch: asked before every attempt, also after a wait
         self._schemas: dict[str, dict[str, Any]] | None = None
 
     def __repr__(self) -> str:
@@ -144,6 +146,8 @@ class WorldClient:
             raise ValueError(f"unknown order {order_id!r}")
         world = json.loads(order["public_json"])["world"]
         token = credentials.get(order_id, f"world.{role}_token")
+        if role == "factory":  # the gateway asks for the apps
+            options = {"stopped": lambda: store.stopped(order["run_id"])} | options
         return cls(world.get("mcp_url", ""), token or "", role,
                    operations=OperationLog(store, order["product_id"], order_id), **options)
 
@@ -236,6 +240,8 @@ class WorldClient:
         """`changed`: the call may have changed something by now, so only a clear refusal may be reported as one."""
         last, uncertain = "", False
         for attempt in range(1, self.retry.attempts + 1):
+            if reason := self._stopped():
+                raise RunStopped(f"{label} was not sent: the run is stopped: {reason}")
             statuses: list[int] = []
 
             async def note_status(response: httpx2.Response) -> None:

@@ -22,7 +22,7 @@ import httpx2
 
 from .config import Settings
 from .models import ModelAnswer, ModelError, ask, is_free, model_id, providers, resolve
-from .store import Store, digest
+from .store import RunStopped, Store, digest
 
 log = logging.getLogger(__name__)
 
@@ -76,13 +76,6 @@ class NoModel(ModelError):
     retry_after_s = 300  # an order waits for the limits to open again
 
 
-class RunStopped(Exception):
-    """The kill switch of this run is on, or its budget is used up. The work waits until somebody lets the run go on."""
-
-    waits = True
-    retry_after_s = 15
-
-
 @dataclass(frozen=True)
 class For:
     """What a call belongs to. Everything in the records is found through these ids."""
@@ -111,7 +104,7 @@ class Router:
     max_calls_per_run: int = 600
     transient_cooldown_cap_s: float | None = None
     _health: dict[str, _Health] = field(default_factory=dict)
-    _waiting: dict[str, int] = field(default_factory=dict)
+    _held: dict[int, tuple[str, int]] = field(default_factory=dict)  # calls on their way: model, tokens that they may use
 
     # --- choosing ------------------------------------------------------------------------------
     def candidates(self, stage: str) -> list[str]:
@@ -143,18 +136,22 @@ class Router:
                 AS t FROM model_calls WHERE model=? AND at>=? AND outcome!='recorded'""", name, since)
             return row["n"], row["t"]
         minute, day = total(self.clock() - 60), total(self._day_start(name))
-        return {"minute": minute[0], "minute_tokens": minute[1], "day": day[0], "day_tokens": day[1]}
+        held = sum(tokens for model, tokens in self._held.values() if model == name)
+        return {"minute": minute[0], "minute_tokens": minute[1] + held, "day": day[0], "day_tokens": day[1] + held}
+
+    @staticmethod
+    def _limits(name: str) -> Limits:
+        return LIMITS.get(name) or (OPENROUTER_FREE if name.startswith("openrouter:") else Limits(60))
 
     def wait_for(self, name: str, tokens: int) -> float | None:
         """Seconds until this model can take a call of this size. None: not today, or never."""
-        limits = LIMITS.get(name) or (OPENROUTER_FREE if name.startswith("openrouter:") else Limits(60))
+        limits = self._limits(name)
         used = self.used(name)
         if (limits.tpm and tokens > limits.tpm or limits.rpd and used["day"] >= limits.rpd
                 or limits.tpd and used["day_tokens"] + tokens > limits.tpd):
             return None
         wait = max(0.0, self._health.setdefault(name, _Health()).closed_until - self.clock())
-        queued = self._waiting.get(name, 0)
-        if used["minute"] + queued >= limits.rpm or limits.tpm and used["minute_tokens"] + tokens > limits.tpm:
+        if used["minute"] >= limits.rpm or limits.tpm and used["minute_tokens"] + tokens > limits.tpm:
             oldest = self.store.one("SELECT MIN(at) AS at FROM model_calls WHERE model=? AND at>?", name, self.clock() - 60)
             wait = max(wait, (oldest["at"] or self.clock()) + 60.5 - self.clock())
         return wait
@@ -174,12 +171,13 @@ class Router:
             return kept
         while True:
             self._may_run(call.run_id)
-            waits = {}
+            waits, sizes = {}, {}
             for name in names:
                 limits = LIMITS.get(name, Limits())
                 if limits.longest and max_tokens > limits.longest:
                     continue
-                wait = self.wait_for(name, int(size / 3.3) + (max_tokens if limits.reserves_output else 0))
+                sizes[name] = int(size / 3.3) + (max_tokens if limits.reserves_output else 0)
+                wait = self.wait_for(name, sizes[name])
                 if wait is not None:
                     waits[name] = wait
             if not waits:
@@ -191,8 +189,16 @@ class Router:
             if waits[name] > 0:
                 await self.sleep(waits[name])
                 continue  # look again: another call may have taken the place
-            self._waiting[name] = self._waiting.get(name, 0) + 1
-            started = self.clock()
+            started, limits = self.clock(), self._limits(name)
+            # The place is taken on disk before the call leaves. From `wait_for` to here nothing waits.
+            reserved = self.store.reserve_model_call(
+                dict(at=started, run_id=call.run_id, product_id=call.product_id, entry_id=call.entry_id, request_id=call.request_id, stage=stage,
+                     model=name, cost_usd=0.0 if is_free(name) else None),
+                day=self._day_start(name), per_day=limits.rpd, per_minute=limits.rpm, per_run=self.max_calls_per_run)
+            if reserved is None:
+                await self.sleep(0.05)
+                continue
+            self._held[reserved] = name, sizes[name]
             try:
                 provider, model = resolve(self.settings, name)
                 answer = await ask(provider, model, prompt, system=system, max_tokens=max_tokens, temperature=0,
@@ -205,13 +211,13 @@ class Router:
             except ModelError as error:
                 last = str(error)
                 self._close(name, error)
-                self._note(stage, name, call, "failed", None, self.clock() - started, last)
+                self._note(stage, name, call, "failed", None, self.clock() - started, last, reserved)
                 log.warning("%s: %s", stage, last[:200])
                 continue
             finally:
-                self._waiting[name] -= 1
+                self._held.pop(reserved, None)
             self._health[name] = _Health()
-            self._note(stage, name, call, "ok", answer, answer.latency_ms / 1000)
+            self._note(stage, name, call, "ok", answer, answer.latency_ms / 1000, reserved=reserved)
             self._record(stage, system, prompt, answer)
             return answer
 
@@ -262,15 +268,16 @@ class Router:
         health.closed_until = self.clock() + pause
 
     def _note(self, stage: str, name: str, call: For, outcome: str, answer: ModelAnswer | None, seconds: float,
-              note: str = "") -> None:
+              note: str = "", reserved: int | None = None) -> None:
         free = is_free(name) or outcome == "recorded"
         # A refused request is not charged. One that broke off may have been, so its price stays unknown.
         refused = outcome != "ok" and re.search(r"answered HTTP \d", note)
-        self.store.add_model_call(
-            at=self.clock(), run_id=call.run_id, product_id=call.product_id, entry_id=call.entry_id,
-            request_id=call.request_id, stage=stage, model=name, input_tokens=answer.input_tokens if answer else None,
-            output_tokens=answer.output_tokens if answer else None, cost_usd=0.0 if free or refused else answer.cost_usd if answer else None,
-            latency_ms=round(seconds * 1000), outcome=outcome, note=note[:500])
+        result = dict(input_tokens=answer.input_tokens if answer else None, output_tokens=answer.output_tokens if answer else None,
+                      cost_usd=0.0 if free or refused else answer.cost_usd if answer else None, latency_ms=round(seconds * 1000), outcome=outcome, note=note[:500])
+        if reserved is not None:
+            return self.store.settle_model_call(reserved, **result)
+        self.store.add_model_call(at=self.clock(), run_id=call.run_id, product_id=call.product_id, entry_id=call.entry_id,
+                                  request_id=call.request_id, stage=stage, model=name, **result)
 
     # --- recorded answers ---------------------------------------------------------------------------
     def _file(self, stage, system, prompt) -> Path | None:

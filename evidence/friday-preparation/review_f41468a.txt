@@ -3,7 +3,7 @@ practice call loans_find answered with a passing error: {"status": "error", "mes
 Traceback (most recent call last):
   File "<stdin>", line 109, in <module>
   File "<stdin>", line 82, in unfamiliar_response
-  File "/app/tests/test_service_examples.py", line 47, in complete
+  File "/app/tests/test_service_examples.py", line 48, in complete
     unknown = asyncio.run(discovery.complete_samples(**options))
               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
   File "/usr/local/lib/python3.12/asyncio/runners.py", line 195, in run
@@ -21,10 +21,10 @@ Case B held: approval_required loans_credit has no approval that was given (the 
   File "/usr/local/lib/python3.12/asyncio/base_events.py", line 691, in run_until_complete
     return future.result()
            ^^^^^^^^^^^^^^^
-  File "/app/src/harness/discovery.py", line 575, in complete_samples
+  File "/app/src/harness/discovery.py", line 594, in complete_samples
     found = await self._look(name, arguments, strict=True)
             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-  File "/app/src/harness/discovery.py", line 494, in _look
+  File "/app/src/harness/discovery.py", line 513, in _look
     raise WorldUnavailable(f"{tool}: {wrong}")
 harness.world.WorldUnavailable: loans_find: {"status": "error", "message": "Backend unavailable"}
 ===== discovery-restart.py on the new candidate
@@ -39,7 +39,7 @@ Traceback (most recent call last):
   File "/usr/local/lib/python3.12/asyncio/base_events.py", line 691, in run_until_complete
     return future.result()
            ^^^^^^^^^^^^^^^
-  File "/app/src/harness/pipeline.py", line 238, in _discover
+  File "/app/src/harness/pipeline.py", line 244, in _discover
     async with self._stage(order, "discover", route="interview") as entry:
                ^^^^^^^^^^^
 AttributeError: 'NoneType' object has no attribute '_stage'
@@ -50,9 +50,6 @@ CREDIT SENT {'loan_id': 'L-B', 'amount': 900} p/loans_credit/new-event/L-B
 OUTCOME new-event L-B {'credit_id': 'credit-L-B', 'credit_status': 'settled', 'amount': 900}
 ===== verify-f41468a.py on the new candidate
 practice call loans_find answered with a passing error: {"status": "error", "message": "Backend unavailable", "trace_id": "synthetic"}
-Traceback (most recent call last):
-  File "<stdin>", line 46, in <module>
-  File "/app/tests/test_service_examples.py", line 47, in complete
 SERVICE UNIT cents (True, 'USD')
 HUMAN APPROVAL cents 'To approve: loans_refund_deposit(loan_id=L-A, amount=18000 [= 180.00 USD], currency=USD) for message_id A, loan_id L-A.'
 SYNTHETIC PAYMENT cents [18000]
@@ -63,6 +60,9 @@ CLASSIFIED {'status': 'error', 'message': 'Backend unavailable'} {"status": "err
 CLASSIFIED {'status': 'error', 'message': 'Backend unavailable', 'trace_id': 'synthetic'} {"status": "error", "message": "Backend unavailable", "trace_id": "synthetic"}
 CLASSIFIED {'http_status': 503, 'message': 'Backend unavailable', 'retryable': True} {"http_status": 503, "message": "Backend unavailable", "retryable": true}
 CLASSIFIED {'refund_id': 'demo', 'status': 'failed'} None
+Traceback (most recent call last):
+  File "<stdin>", line 46, in <module>
+  File "/app/tests/test_service_examples.py", line 48, in complete
     unknown = asyncio.run(discovery.complete_samples(**options))
               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
   File "/usr/local/lib/python3.12/asyncio/runners.py", line 195, in run
@@ -74,10 +74,10 @@ CLASSIFIED {'refund_id': 'demo', 'status': 'failed'} None
   File "/usr/local/lib/python3.12/asyncio/base_events.py", line 691, in run_until_complete
     return future.result()
            ^^^^^^^^^^^^^^^
-  File "/app/src/harness/discovery.py", line 575, in complete_samples
+  File "/app/src/harness/discovery.py", line 594, in complete_samples
     found = await self._look(name, arguments, strict=True)
             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-  File "/app/src/harness/discovery.py", line 494, in _look
+  File "/app/src/harness/discovery.py", line 513, in _look
     raise WorldUnavailable(f"{tool}: {wrong}")
 harness.world.WorldUnavailable: loans_find: {"status": "error", "message": "Backend unavailable", "trace_id": "synthetic"}
 == reproduce.py of the review of 89749a2

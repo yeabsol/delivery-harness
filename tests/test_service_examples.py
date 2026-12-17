@@ -6,6 +6,7 @@ import json
 import re
 import sys
 from pathlib import Path
+from types import SimpleNamespace
 
 import pytest
 
@@ -43,7 +44,7 @@ class Practice:
 
 def complete(tools, samples, practice, **options):
     found, saved = Findings(tools=tools, samples=list(samples)), []
-    discovery = Discovery(None, None, practice, {"order_id": "o-1"}, None, found, lambda f: saved.append(len(f.samples)))
+    discovery = Discovery(SimpleNamespace(stopped=lambda run: None), None, practice, {"order_id": "o-1", "run_id": "r"}, None, found, lambda f: saved.append(len(f.samples)))
     unknown = asyncio.run(discovery.complete_samples(**options))
     assert saved == [len(found.samples)]
     return unknown, found

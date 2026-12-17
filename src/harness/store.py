@@ -119,6 +119,13 @@ ORDER_TRANSITIONS = {
 }
 
 
+class RunStopped(Exception):
+    """The kill switch of this run is on, or its budget is used up. The work waits until somebody lets the run go on."""
+
+    waits = True
+    retry_after_s = 15
+
+
 class StoreError(Exception):
     pass
 
@@ -598,6 +605,25 @@ class Store(_Database):
 
     def add_model_call(self, **values: Any) -> None:
         self._insert("model_calls", values)
+
+    def reserve_model_call(self, values: dict[str, Any], *, day: float, per_day: int | None, per_minute: int, per_run: int) -> int | None:
+        """Counts a call before it is sent, in one step with the look at the limits, so calls at the same time cannot share the last place.
+        Returns its number, or None if there is no place or the run is stopped. A call that is cut off stays counted: it may have arrived."""
+        with self.tx() as db:
+            name, run = values["model"], values["run_id"]
+            used = db.execute("""SELECT COALESCE(SUM(at>=?),0) AS day, COALESCE(SUM(at>=?),0) AS minute FROM model_calls
+                                 WHERE model=? AND outcome!='recorded'""", (day, values["at"] - 60, name)).fetchone()
+            made = db.execute("SELECT COUNT(*) AS n FROM model_calls WHERE run_id=?", (run,)).fetchone()["n"] if run else 0
+            if per_day and used["day"] >= per_day or used["minute"] >= per_minute or run and made >= per_run or db.execute(
+                    "SELECT 1 FROM stopped_runs WHERE run_id IN (?,?)", (run or EVERYTHING, EVERYTHING)).fetchone():
+                return None
+            values = values | {"latency_ms": 0, "outcome": "started"}
+            return db.execute(f"INSERT INTO model_calls ({','.join(values)}) VALUES ({','.join('?' * len(values))})", list(values.values())).lastrowid
+
+    def settle_model_call(self, call_id: int, **values: Any) -> None:
+        with self.tx() as db:
+            db.execute(f"UPDATE model_calls SET {','.join(f'{k}=?' for k in values)} WHERE call_id=?",
+                       [*(redact_text(v) if isinstance(v, str) else v for v in values.values()), call_id])
 
     def add_service_call(self, **values: Any) -> None:
         self._insert("service_calls", values)

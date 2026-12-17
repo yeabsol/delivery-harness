@@ -275,7 +275,11 @@ def discover(tmp_path, client, monkeypatch):
     store = store_in(tmp_path)
     pipeline = Pipeline(tmp_path, store, None, SimpleNamespace(candidates=lambda _: ["none"]), None, SimpleNamespace(releases=tmp_path / "releases"), None, None)
     order = {"order_id": "o", "product_id": "p", "run_id": "r", "request_text": "x", "client_name": "c"}
-    return lambda: asyncio.run(pipeline._discover(order, Folder(tmp_path / "orders", "o"), client))
+
+    def go():
+        return asyncio.run(pipeline._discover(order, Folder(tmp_path / "orders", "o"), client))
+    go.store = store
+    return go
 
 
 @pytest.mark.parametrize("broken", [{"a_get": WorldUnavailable("503")}, {"a_get": {"error": "temporarily unavailable"}}, {"practice_reset": WorldUnavailable("503")},

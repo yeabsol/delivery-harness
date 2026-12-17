@@ -15,6 +15,16 @@ Two of your scripts now end with an exception, and that is the correction: `repr
 discovery open. So the paid-call probe at the end of `reproduce.py` is not reached; `test_no_paid_model_is_ever_asked_also_not_with_a_budget` covers it. `discovery-restart.py` ends because
 the finished interview no longer ends discovery, and the script has no pipeline to go on with.
 
+## Three findings on `33b42bf`
+
+They came from the coordinator. No script for them had reached us, so the cases are ours: `tests/test_guardrails.py`.
+
+| Finding | Status in `33b42bf` | Now | Where |
+|---|---|---|---|
+| Calls at the same time exceeded the quota of four | Open | A call takes its place in the database before it is sent, in one transaction with the look at the limits for the day, the minute and the run. A call that is cut off stays counted. Twelve calls at once: four are sent. | `store.py`: `reserve_model_call`; `routing.py`: `complete` |
+| Discovery went on although the run was stopped | Open | Every call of discovery, every stage, and every attempt of the factory's client asks for the stop first. The run goes on where it was, after the operator resumes it. | `discovery.py`: `_call`; `pipeline.py`: `_may_go_on`; `world.py`: `_with_retry` |
+| A reset with `http_status: 503` completed discovery | Corrected for that answer | Any sign of a failure counts, also inside the answer or next to `"reset": true` | `discovery.py`: `did_reset` |
+
 ## What changed
 
 | # | Now | Where |
@@ -32,6 +42,8 @@ the finished interview no longer ends discovery, and the script has no pipeline 
 
 ## Known limits
 
+- An empty answer to the reset counts as done, because the official guide does not describe the answer.
+- The quota counts our own calls in one database. Calls by another harness on the same keys are not seen; the limit of four for the rehearsal leaves room for them.
 - **Paid models:** the budget is checked before a call. Several calls at once could pass it before the first one reports its price. So paid models stay off until a call reserves
   its highest price first. Gemini and Groq count as free because our accounts have no billing; the harness cannot check that.
 - A new message about an old loan counts as a new case, except for a kind of payment that the old policy does not know. Limits follow the case of the event.
@@ -63,4 +75,4 @@ PASS, PASS WITH NOTES or BLOCK, first for Rehearsal M ([plan](REHEARSAL_M.md)), 
 - **What was built:** approval messages that contain only verified facts, and a policy that stays with its case.
 - **Why it matters:** a person can only agree to what the message says. A new kind of payment is a new decision for the client.
 - **How it works:** message, approval and payment use one record. What is missing or contradictory stops the action instead of being guessed.
-- **Requirements:** discovery (R1), live change (R8), guardrails (R9).
+- **Requirements:** discovery (R1), live change (R8), guardrails and quota (R9).

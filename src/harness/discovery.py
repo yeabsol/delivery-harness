@@ -19,7 +19,7 @@ from .approvals import CONFIRMED, hold, name_proof, note_units, paying
 from .gateway import refusal_code, takes_key
 from .mold import SHAPE, check_approvals, check_mold, check_order, speaks_of_approval
 from .routing import For, Router
-from .store import Store, digest
+from .store import RunStopped, Store, digest
 from .world import CONTROL_ONCE, CONTROL_REPEATABLE, OperationLog, WorldClient, WorldError, WorldOutcomeUnknown, WorldUnavailable
 
 log = logging.getLogger(__name__)
@@ -236,6 +236,15 @@ def service_error(answer: Any) -> str | None:
         found := service_error(part[k]))), None)
 
 
+def did_reset(answer: Any) -> bool:
+    """A reset is no record, so every sign of a failure counts, at any depth and whatever else the answer says."""
+    if isinstance(answer, dict):
+        return service_error(answer) is None and all(did_reset(v) for v in answer.values() if isinstance(v, (dict, list))) and not any(
+            re.search(r"reset|done|complete", str(k), re.I) and v is False or re.search(r"status|state|code|outcome|result", str(k), re.I) and (
+                re.fullmatch(r"[45]\d\d", str(v)) or isinstance(v, str) and _ERROR_STATE.search(v)) for k, v in answer.items())
+    return all(map(did_reset, answer)) if isinstance(answer, list) else answer is not False and not (isinstance(answer, str) and service_error(answer))
+
+
 _PASSING = re.compile(r"unavailable|time[d_ -]*out|too[_ ]many|rate[_ ]limit|try[_ ]again|temporar|overload|internal|\b(?:429|50[0234])\b|retry", re.I)
 
 
@@ -404,7 +413,8 @@ class Discovery:
         """What needs no model: the brief, the tools, every document, and the questions the world suggests."""
         found = self.findings
         if found.view is None:
-            found.view = await self.client.call("view")
+            found.view = await self._call("view")
+            self._may_go_on()
             found.tools = await self.client.tools()
             self._save(found)
         for tool in [n for n, t in found.tools.items() if re.search(r"(^|_)list$", n) and n not in CONTROL and not takes_key(t)
@@ -421,6 +431,15 @@ class Discovery:
         if ask:
             await self._ask_all([(p["id"], str(question), "suggested by the client's world")
                                  for p in people(found.view) for question in p.get("suggested_questions") or []])
+
+    def _may_go_on(self) -> None:
+        if reason := self.store.stopped(self.order["run_id"]):
+            raise RunStopped(f"run {self.order['run_id']} is stopped: {reason}")
+
+    async def _call(self, tool: str, arguments: dict[str, Any] | None = None, **options) -> Any:
+        """Every call of discovery goes through here, so the kill switch also holds when discovery goes on after a stop or a restart."""
+        self._may_go_on()
+        return await self.client.call(tool, arguments, **options) if arguments is not None or options else await self.client.call(tool)
 
     async def _ask_all(self, questions: list[tuple[str, str, str]]) -> None:
         """The people are asked side by side, each of them one question at a time."""
@@ -440,10 +459,10 @@ class Discovery:
         if self.store.reserve_question(order_id, person, question, why, MAX_QUESTIONS - self.reserve) != "new":
             return
         try:
-            reply = await self.client.call("ask_person", {"persona_id": person, "question": question})
+            reply = await self._call("ask_person", {"persona_id": person, "question": question})
         except WorldOutcomeUnknown:
             answer = LOST
-        except WorldUnavailable:  # for a question this means that it never left the harness
+        except (WorldUnavailable, RunStopped):  # for a question this means that it never left the harness
             self.store.release_question(order_id, person, question)
             raise
         except WorldError as error:
@@ -479,7 +498,7 @@ class Discovery:
         key = f"practice-{digest([self.order['order_id'], tool, arguments])[:24]}" if takes_key(self.findings.tools[tool]) else None
         sample: dict[str, Any] = {"tool": tool, "arguments": arguments}
         try:
-            sample["result"] = await self.client.call(tool, arguments, idempotency_key=key)
+            sample["result"] = await self._call(tool, arguments, idempotency_key=key)
         except (WorldUnavailable, WorldOutcomeUnknown) as error:  # neither an answer nor a refusal
             log.warning("practice call %s gave no answer: %s", tool, error)
             if strict:
@@ -573,7 +592,7 @@ class Discovery:
                     calls += 1
                     try:
                         found = await self._look(name, arguments, strict=True)
-                    except (WorldUnavailable, WorldOutcomeUnknown):
+                    except (WorldUnavailable, WorldOutcomeUnknown, RunStopped):
                         self._save(self.findings)  # what was found is kept; discovery is not complete and goes on here
                         raise
                     except WorldError as error:
@@ -588,9 +607,9 @@ class Discovery:
 
     async def reset_practice(self) -> None:
         if "practice_reset" in self.findings.tools:
-            answer = await self.client.call("practice_reset")
-            if isinstance(answer, (dict, str)) and answer and (wrong := service_error(answer)) or isinstance(answer, dict) and answer.get("reset") is False:
-                raise WorldUnavailable(f"practice_reset: {wrong or answer}")
+            answer = await self._call("practice_reset")
+            if answer not in (None, "") and not did_reset(answer):
+                raise WorldUnavailable(f"practice_reset: {short(answer, 300)}")
 
     # --- the mold -------------------------------------------------------------------------------------
     async def make_mold(self, version: str, previous: dict[str, Any] | None = None) -> dict[str, Any]:

@@ -88,12 +88,17 @@ class Pipeline:
         self.world_options, self.local_world = world_options or {}, local_world
         self._one_build = asyncio.Lock()  # the free limits and the laptop do not allow two builds at a time
 
+    def _may_go_on(self, order: dict[str, Any]) -> None:
+        if reason := self.store.stopped(order["run_id"]):
+            raise RunStopped(f"run {order['run_id']} is stopped: {reason}")
+
     # --- the whole way ------------------------------------------------------------------------------
     async def process(self, order_id: str) -> None:
         order = self.store.order(order_id)
         address = json.loads(order["public_json"])["world"].get("mcp_url") or ""
         if order["state"] == "live":
             return
+        self._may_go_on(order)
         if not address.startswith(("https://", "http://127.0.0.1:") if self.local_world else "https://"):  # such as in Check contract
             self.store.set_order_state(order_id, "queued", "no_world", "This order has no reachable world; nothing is built.")
         else:
@@ -204,6 +209,7 @@ class Pipeline:
     async def _stage(self, order: dict[str, Any], stage: str, *, harness: str = DIRECT, issue: str | None = None,
                      route: str | None = None):
         """One ledger entry. Its tokens and cost are the sum of its model calls."""
+        self._may_go_on(order)
         planned = self.router.candidates(route)[0] if route else "none"
         entry_id = self.store.start_stage(product_id=order["product_id"], order_id=order["order_id"], run_id=order["run_id"],
                                           stage=stage, harness=harness, model=planned, issue=issue)
@@ -513,8 +519,7 @@ class Pipeline:
                 raise GateRefused(f"version {version} is not healthy")
             if release["state"] == "built":
                 self.store.mark_release_healthy(product_id, version)
-            if reason := self.store.stopped(order["run_id"]):  # the kill switch also holds back a version that passed the gate
-                raise RunStopped(f"run {order['run_id']} is stopped: {reason}")
+            self._may_go_on(order)  # the kill switch also holds back a version that passed the gate
             if release["state"] != "live":
                 self.store.activate_release(product_id, version)
             if live:

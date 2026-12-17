@@ -5,23 +5,27 @@ import json
 import os
 import subprocess
 import sys
-from dataclasses import replace
+from dataclasses import asdict, replace
 from types import SimpleNamespace
 
 import httpx2
 import pytest
 from support import RecordingApp, make_live, new_delivery, new_order, running
 from test_pipeline import ASK, PAY, Provider, Services, router_on, store_in
+from test_review_5878c6f import Client, discover
+from test_service_examples import tool
 
-from harness import control
+from harness import control, routing
 from harness.apps import RunHeld
 from harness.config import Settings
+from harness.discovery import Findings
 from harness.gateway import Gateway, Instance, NotNow
 from harness.mold import Guard
 from harness.models import ask, is_free, resolve
-from harness.pipeline import Pipeline
+from harness.pipeline import Folder, Pipeline
 from harness.routing import For, NoModel, Router, RunStopped
 from harness.store import EVERYTHING, Store
+from harness.world import RetryPolicy, WorldClient, WorldUnavailable
 
 PAID = "openrouter:some/paid-model"
 
@@ -289,3 +293,142 @@ def test_free_calls_cost_nothing(tmp_path):
     store = store_in(tmp_path)
     asyncio.run(router_on(store, Provider()).complete("plan", "x", call=For("run", "p", "e-1")))
     assert store.stage_usage("e-1")["cost_usd"] == 0
+
+
+# --- the quota, with several calls at the same time -----------------------------------------------------------------------------
+FLASH = "gemini:gemini-3.6-flash"
+
+
+class Slow(Provider):
+    """Answers only after a moment, so that the calls overlap."""
+
+    async def handle_async_request(self, request):
+        answer = await super().handle_async_request(request)
+        await asyncio.sleep(0.05)
+        return answer
+
+
+def flash_router(tmp_path, monkeypatch, provider, calls=4, store=None):
+    monkeypatch.setitem(routing.LIMITS, FLASH, replace(routing.LIMITS[FLASH], rpd=calls, rpm=1000, tpm=None))
+    return Router(Settings(gemini_api_key="k"), store or store_in(tmp_path), transport=provider, routes={"plan": (FLASH,)})
+
+
+def test_calls_at_the_same_time_never_exceed_the_quota(tmp_path, monkeypatch):
+    provider = Slow()
+    router = flash_router(tmp_path, monkeypatch, provider)
+
+    async def go():
+        return await asyncio.gather(*(router.complete("plan", f"question {n}", call=For("run")) for n in range(12)), return_exceptions=True)
+    done = asyncio.run(go())
+    assert len(provider.asked) == 4 and sum(isinstance(d, NoModel) for d in done) == 8
+    assert router.used(FLASH)["day"] == 4 and {r["outcome"] for r in router.store.all("SELECT outcome FROM model_calls")} == {"ok"}
+
+
+def test_two_routers_on_one_store_share_the_quota(tmp_path, monkeypatch):
+    provider = Slow()
+    one = flash_router(tmp_path, monkeypatch, provider)
+    two = flash_router(tmp_path, monkeypatch, provider, store=one.store)
+
+    async def go():
+        await asyncio.gather(*(r.complete("plan", f"{n}", call=For("run")) for n in range(6) for r in (one, two)), return_exceptions=True)
+    asyncio.run(go())
+    assert len(provider.asked) == 4
+
+
+def test_the_call_is_counted_before_it_leaves_and_stays_counted_if_it_is_cut_off(tmp_path, monkeypatch):
+    seen = []
+
+    class Watching(Provider):
+        async def handle_async_request(self, request):
+            seen.append(router.used(FLASH)["day"])
+            await asyncio.sleep(30)
+    router = flash_router(tmp_path, monkeypatch, Watching(), calls=1)
+
+    async def go():
+        work = asyncio.create_task(router.complete("plan", "x", call=For("run")))
+        while not seen:
+            await asyncio.sleep(0.01)
+        work.cancel()
+        await asyncio.gather(work, return_exceptions=True)
+        with pytest.raises(NoModel):
+            await router.complete("plan", "x", call=For("run"))
+    asyncio.run(go())
+    assert seen == [1]
+
+
+def test_the_calls_of_one_run_are_limited_at_the_same_time_too(tmp_path, monkeypatch):
+    provider = Slow()
+    router = flash_router(tmp_path, monkeypatch, provider, calls=100)
+    router.max_calls_per_run = 3
+
+    async def go():
+        return await asyncio.gather(*(router.complete("plan", f"{n}", call=For("run")) for n in range(9)), return_exceptions=True)
+    asyncio.run(go())
+    assert len(provider.asked) == 3 and router.store.stopped("run")
+
+
+# --- the stop, while discovery goes on --------------------------------------------------------------------------------------------
+@pytest.mark.parametrize("at", ["run", EVERYTHING])
+@pytest.mark.parametrize("state", [{}, {"finished": True}])
+def test_a_stopped_run_does_not_go_on_with_discovery(tmp_path, monkeypatch, at, state):
+    client = Client({})
+    go = discover(tmp_path, client, monkeypatch)
+    folder, store = Folder(tmp_path / "orders", "o"), go.store
+    folder.write("findings", asdict(Findings(view={}, tools={"practice_reset": tool(), "m_list": tool(), "a_get": tool("m_id")}, **state)))
+    store.stop_run("r" if at == "run" else at, "by hand")
+    with pytest.raises(RunStopped):
+        go()
+    assert client.calls == [] and store.all("SELECT * FROM ledger") == [] and not folder.read("findings")["complete"]
+    store.resume_run("r" if at == "run" else at)
+    assert go().complete and client.calls[-1] == "practice_reset"
+
+
+@pytest.mark.parametrize("after", ["m_list", "a_get"])
+def test_a_stop_in_the_middle_of_sampling_holds_the_next_call(tmp_path, monkeypatch, after):
+    client = Client({})
+    go = discover(tmp_path, client, monkeypatch)
+    plain = client.call
+
+    async def call(name, *args, **options):
+        answer = await plain(name, *args, **options)
+        if name == after:
+            go.store.stop_run("r", "by hand")
+        return answer
+    client.call = call
+    with pytest.raises(RunStopped):
+        go()
+    assert client.calls[-1] == after and not Folder(tmp_path / "orders", "o").read("findings")["complete"]
+
+
+def test_no_retry_leaves_after_the_stop(tmp_path):
+    asked = []
+
+    class Down(httpx2.AsyncBaseTransport):
+        async def handle_async_request(self, request):
+            asked.append(1)
+            return httpx2.Response(503)
+
+    def stopped():  # asked before each attempt: the stop comes while the second one is waiting
+        asked.append("attempt")
+        return "by hand" if asked.count("attempt") > 2 else None
+    client = WorldClient("http://127.0.0.1:1/mcp", "t", "factory", transport=Down(), retry=RetryPolicy(attempts=4, base_delay_s=0.01), stopped=stopped)
+    with pytest.raises(RunStopped, match="by hand"):
+        asyncio.run(client.tools())
+    assert asked.count("attempt") == 3 and asked[-1] == "attempt" and 1 in asked
+
+
+# --- the reset -------------------------------------------------------------------------------------------------------------------
+@pytest.mark.parametrize("answer", [{"http_status": 503}, {"http_status": 503, "reset": True}, {"code": 503, "reset": True}, {"data": {"http_status": "503"}}, {"reset": {"status": "failed"}},
+                                    {"status": "unavailable", "service": "practice", "id": "x"}, {"done": False}, {"statusCode": 500, "message": "x"}, "HTTP 503", False, [{"status": 503}]])
+def test_a_reset_that_shows_any_failure_does_not_complete_discovery(tmp_path, monkeypatch, answer):
+    client = Client({"practice_reset": answer})
+    with pytest.raises(WorldUnavailable):
+        discover(tmp_path, client, monkeypatch)()
+    assert not Folder(tmp_path / "orders", "o").read("findings")["complete"]
+    client.answers = {}
+    assert discover(tmp_path, client, monkeypatch)().complete
+
+
+@pytest.mark.parametrize("answer", [{"reset": True}, {"ok": True, "http_status": 200}, {"status": "ok", "orders": 12}, "done", {"status": "reset", "code": 0}])
+def test_a_good_reset_completes_discovery(tmp_path, monkeypatch, answer):
+    assert discover(tmp_path, Client({"practice_reset": answer}), monkeypatch)().complete
