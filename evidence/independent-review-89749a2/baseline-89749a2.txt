@@ -1,0 +1,9 @@
+DEFECT misleading approval subject reaches the world: got True; expected False
+DEFECT event for loan A uses its decision to refund loan B: got 'sent'; expected 'held'
+DEFECT stable key with a changed loan identifier containing spaces: got 'sent'; expected 'held'
+First-seen version: 1 old terms: None
+DEFECT first payment after a switch still uses the old limit: got 'sent'; expected 'held'
+DEFECT mismatched refund amount outside the nested record: got 'done'; expected 'unclear'
+DEFECT contradictory refund amounts in one response: got 'done'; expected 'unclear'
+DEFECT approval explicitly due on document.received, event field None: got [(0, 0)]; expected [(1, 1)]
+PASS approval explicitly due on document.received, event field 2: got [(1, 1)]; expected [(1, 1)]

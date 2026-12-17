@@ -10,14 +10,17 @@ from __future__ import annotations
 import json
 import math
 import re
-from dataclasses import asdict
+from dataclasses import asdict, replace
 from typing import Any
 
 from .mold import Guard
+from .payments import _plain_key
 
 RECORD = re.compile(r"(?:^|_)(?:id|number|no|key|ref|reference)$", re.I)
 CURRENCY = re.compile(r"(?:^|_)currency(?:_code)?$", re.I)
 _NOT_A_CASE = re.compile(r"^(?:event|request|webhook|delivery|message_uuid|idempotency|approval|run|product)_?(?:id|key|ref)?$", re.I)
+# Arguments that only explain something to a person. Their wording may differ; everything else has to be the same.
+FREE_TEXT = re.compile(r"(?:^|_)(?:subject|title|text|message|body|reason|note|notes|memo|comment|comments|description|summary|details|explanation|justification|remark)$", re.I)
 _SIGNS = {"$": "USD", "US$": "USD", "€": "EUR", "£": "GBP"}
 
 
@@ -81,14 +84,22 @@ def _first(case: Case) -> str:
     return "_case/" + "/".join(_main(case))
 
 
+def note_terms(instance) -> None:
+    """Keeps the terms of this version where no app can write. Done when a version starts, so they are known before its first payment."""
+    if instance.store.get_state(instance.product_id, name := f"_terms/{instance.version}") is None:
+        instance.store.put_state(instance.product_id, name, [snapshot(g) for g in instance.guards], "harness")
+
+
+def terms_known(instance, version: str) -> bool:
+    return instance.store.get_state(instance.product_id, f"_terms/{version}") is not None
+
+
 def terms(instance, case: Case, key: str | None = None) -> tuple[str, list[Guard]]:
     """The policy for this case: the one under which it was opened, unless the client moved older cases to the new terms. Without a known case
-    the action itself is the case, so a payment that was held once cannot pass because the limit changed later. Every version's terms are
-    kept in the store, where no app can write."""
+    the action itself is the case, so a payment that was held once cannot pass because the limit changed later. If nobody kept the terms of
+    that version, every use needs an approval: the newer terms are not the ones that count."""
     store, product = instance.store, instance.product_id
-    mine = f"_terms/{instance.version}"
-    if store.get_state(product, mine) is None:
-        store.put_state(product, mine, [snapshot(g) for g in instance.guards], "harness")
+    note_terms(instance)
     first = _first(case) if case else f"_case/action/{key}" if key else None
     opened = store.get_state(product, first) if first else None
     if first and opened is None:
@@ -96,7 +107,9 @@ def terms(instance, case: Case, key: str | None = None) -> tuple[str, list[Guard
     if opened in (None, instance.version) or instance.keeps is not None and opened not in instance.keeps:
         return instance.version, instance.guards
     old = store.get_state(product, f"_terms/{opened}")
-    return (instance.version, instance.guards) if old is None else (opened, [Guard(**{**g, "unless": tuple(g["unless"])}) for g in old])
+    if old is None:
+        return opened, [replace(g, limit=None, unless=()) for g in instance.guards]
+    return opened, [Guard(**{**g, "unless": tuple(g["unless"])}) for g in old]
 
 
 # --- the record ---------------------------------------------------------------------------------------------------------
@@ -114,6 +127,10 @@ def make_record(instance, tool: str, arguments: dict[str, Any], approves: Any, r
     if guard is None:
         raise Denied("approval_unclear", f"{tool} does not approve {approves['tool']}")
     action = {k: v for k, v in approves["arguments"].items() if v is not None}
+    about = {_plain_key(name): value for name, value in case}
+    for name, value in ids(action).items():  # the event of one loan never asks for a payment of another one
+        if about.get(_plain_key(name), value) != value:
+            raise Denied("approval_unclear", f"this event is about {_plain_key(name)} {about[_plain_key(name)]}, but the action is for {value}")
     amount = action.get(guard.amount_field) if guard.amount_field else None
     if guard.amount_field and not number(amount):
         raise Denied("approval_unclear", f"approves has no readable {guard.amount_field}")
@@ -126,6 +143,25 @@ def make_record(instance, tool: str, arguments: dict[str, Any], approves: Any, r
         raise Denied("approval_unclear", f"the request speaks of {said}, but the action would pay {meant}")
     return record | {"policy": {"version": version, "guard": snapshot(guard)}, "amount": amount, "currency": meant or said,
                      "action": {"tool": guard.tool, "key": key_of(guard.tool, approves["once"]), "arguments": action}}
+
+
+def shown(arguments: dict[str, Any], record: dict[str, Any] | None, schema: dict[str, Any] | None) -> dict[str, Any]:
+    """The request as the person sees it. The harness writes first what the approval would release, from the record itself. The app's own words
+    follow as a note, so a wrong or misleading text can never be the only thing that the person reads."""
+    if not record or not record["action"]:
+        return arguments
+    fields = ((schema or {}).get("input_schema") or {}).get("properties") or {}
+    names = [n for n in (*arguments, *fields) if FREE_TEXT.search(n) and "enum" not in (fields.get(n) or {}) and isinstance(arguments.get(n, ""), str)]
+    if not names:
+        return arguments
+    action = record["action"]
+    facts = ", ".join(f"{k}={str(v)[:80]}" for k, v in action["arguments"].items() if not FREE_TEXT.search(k))
+    text = (f"To approve: {action['tool']}({facts})" + (f" in {record['currency']}" if record["currency"] and currency_in(action["arguments"]) is None else "")
+            + (f" for {', '.join(f'{k} {v}' for k, v in record['case'][:3])}" if record["case"] else "") + ".")
+    if note := " ".join(str(arguments.get(names[0]) or "").split()):
+        text += f" Note: {note}"
+    longest = (fields.get(names[0]) or {}).get("maxLength")
+    return arguments | {names[0]: text[:longest] if isinstance(longest, int) else text}
 
 
 def _told(decision: dict[str, Any]) -> list[Any]:
@@ -153,7 +189,7 @@ def covers(instance, guard: Guard, version: str, case: Case, approval_id: str | 
         raise Denied("approval_required", f"this approval was given for {action['key']}, not for {key}")
     for name in sorted({*action["arguments"], *arguments} - {guard.amount_field}):  # everything but the amount and free text
         meant, sent = action["arguments"].get(name), arguments.get(name)
-        if meant != sent and not all(isinstance(v, str) and " " in v.strip() for v in (meant, sent)):
+        if meant != sent and not (FREE_TEXT.search(name) and all(isinstance(v, str) and " " in v.strip() for v in (meant, sent))):
             raise Denied("approval_required", f"this approval was given for another {name}")
     if record["policy"]["guard"] != snapshot(guard):
         raise Denied("approval_required", f"this approval was given under policy {record['policy']['version']}; {version} has other terms for this case")

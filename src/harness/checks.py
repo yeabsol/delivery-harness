@@ -270,6 +270,18 @@ def _demands_by_event(quote: str, state: str, later: str, check: dict[str, Any])
     return place is not None and _event_of_state(state, [quote], check) in (None, *range(place))
 
 
+def _event_of_request(sentences: list[str], check: dict[str, Any]) -> int | None:
+    """The delivery at which a rule wants an approval to be requested: the event that the rule names for it. -1 if the words leave it open."""
+    places = set()
+    for sentence in sentences:
+        named = {place for place, d in enumerate(check["deliveries"]) if d["kind"] != "approval.decided" and _names_event(sentence, d["kind"])}
+        if len(named) > 1 and 0 in named:  # "a message.created without evidence waits for document.received": the later one is the condition
+            named.discard(0)
+        if named:
+            places.add(-1 if len(named) > 1 or re.search(r"\b(?:before|until|unless|not|never|no longer|while|during)\b", sentence) else named.pop())
+    return None if not places else places.pop() if len(places) == 1 else -1
+
+
 def when_due(check: dict[str, Any], mold: dict[str, Any]) -> list[tuple[int, int] | None]:
     """For each expected call the first and the last delivery at which it may happen, counted from 0. None: the check does not say it, and it
     cannot be derived."""
@@ -284,6 +296,9 @@ def when_due(check: dict[str, Any], mold: dict[str, Any]) -> list[tuple[int, int
         sentence = _quoted(_plain(call.get("demanded_by")), texts) or ""
         if type(call.get("event")) is int and 1 <= call["event"] <= last + 1:
             found.append((call["event"] - 1,) * 2)
+        elif call["tool"] in asks and (place := _event_of_request([sentence] if sentence else [
+                s for text in texts for s in re.split(r"[.;!?]\s+", text) if "approv" in s], check)) is not None:
+            found.append((place, place) if place >= 0 else None)
         elif call["tool"] in asks:  # the first event that needs an approval asks for it; waiting starts there
             found.append((0, 0) if sum(c["tool"] in asks for c in calls) == 1 else (0, last))
         elif state and (place := _event_of_state(state, texts, check)) is not None:

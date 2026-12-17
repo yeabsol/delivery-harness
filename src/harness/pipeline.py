@@ -29,7 +29,7 @@ from .gateway import Gateway, takes_key
 from .mold import check_approvals, defaults, render
 from .models import ModelError
 from .redact import redact_text
-from .routing import For, Router
+from .routing import For, RunStopped, Router
 from .store import CredentialStore, Store
 from .timeutil import utc_now_iso
 from .world import WorldClient
@@ -511,6 +511,8 @@ class Pipeline:
                 raise GateRefused(f"version {version} is not healthy")
             if release["state"] == "built":
                 self.store.mark_release_healthy(product_id, version)
+            if reason := self.store.stopped(order["run_id"]):  # the kill switch also holds back a version that passed the gate
+                raise RunStopped(f"run {order['run_id']} is stopped: {reason}")
             if release["state"] != "live":
                 self.store.activate_release(product_id, version)
             if live:

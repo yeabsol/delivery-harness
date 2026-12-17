@@ -226,6 +226,8 @@ class FrontDoorService:
             elif attempt >= MAX_ATTEMPTS and not getattr(error, "waits", False):  # an unproven payment is never given up
                 self.store.fail_delivery(*key, repr(error), answer)
             else:
+                if getattr(error, "waits", False):
+                    self.store.uncount_attempt("delivery", *key)
                 self.store.answer_delivery(*key, answer)
 
     async def _do_order(self, order_id: str, attempts: int) -> None:
@@ -237,10 +239,15 @@ class FrontDoorService:
         except Exception as error:
             log.exception("order %s failed on attempt %d", order_id, attempts)
             uncertain = isinstance(error, WorldOutcomeUnknown)  # running it again could act twice
-            final = uncertain or attempts >= MAX_ATTEMPTS or getattr(error, "final", False)
+            waits = getattr(error, "waits", False)  # stopped by a person or by the budget: the order goes on when the run does
+            final = uncertain or attempts >= MAX_ATTEMPTS and not waits or getattr(error, "final", False)
             delay = getattr(error, "retry_after_s", min(2 ** attempts, 60))
+            if waits:
+                self.store.uncount_attempt("order", order_id)
             self.store.settle_work("order", order_id, "failed" if final else "waiting", delay_s=delay,
                                    error=f"outcome unknown: {error}" if uncertain else repr(error))
+            if waits and (order := self.store.order(order_id))["state"] not in ("live", "failed"):  # visible in order_status
+                self.store.set_order_state(order_id, order["state"], order["stage"], "Paused: the run was stopped. It goes on when the run is resumed.")
             if final and self.store.order(order_id)["state"] != "live":
                 self.store.set_order_state(order_id, "failed", note="Stopped: the outcome of one operation has to be checked."
                                            if uncertain else str(error) if getattr(error, "final", False)

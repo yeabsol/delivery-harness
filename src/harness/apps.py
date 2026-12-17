@@ -15,7 +15,7 @@ from typing import Any
 import httpx2
 
 from . import jail
-from .consent import note_event
+from .consent import note_event, note_terms
 from .contracts import DeliverOutput
 from .gateway import Gateway, Instance, LiveWorld, Refusal
 from .mold import guards, keeps
@@ -36,6 +36,12 @@ class AppFailed(Exception):
 
 class PaymentOpen(AppFailed):
     """A payment of this event was sent and nothing proves its result yet. The event is tried again until something does."""
+
+    waits = True
+
+
+class RunHeld(AppFailed):
+    """The kill switch is on. The event is kept, however often it was tried, and goes on when the run does."""
 
     waits = True
 
@@ -182,6 +188,7 @@ class AppHost:
                 client = self._client(release)
                 world = LiveWorld(client, reader(self.router, self.store, mold))
                 app = AppProcess(folder, Instance(*key, world, guards(mold), self.store, release["run_id"], keeps=keeps(mold)), self.gateway)
+                note_terms(app.instance)
                 await app.start()
                 self._apps[key] = app
                 log.info("version %s of %s is running", release["version"], release["product_id"])
@@ -222,6 +229,8 @@ class AppHost:
                 if any(a["state"] == "started" and moves_money(a["action"], tools.get(a["action"]))
                        for a in self.store.sent_actions(request.product_id, request.request_id)):
                     raise PaymentOpen(str(error)) from None
+                if reason := self.store.stopped(app.instance.run_id):
+                    raise RunHeld(f"the run is stopped: {reason}") from None
                 raise
         finally:
             self._busy[key] -= 1

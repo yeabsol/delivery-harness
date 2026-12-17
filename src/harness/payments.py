@@ -115,7 +115,7 @@ def proof(result: Any, arguments: dict[str, Any], tool: str, description: str = 
     for name, value in part.items():  # it speaks of another amount, currency, order or line than the call did
         if name in arguments and (AMOUNT.search(name) or _ID.search(name) or name == "currency") and value != arguments[name] and str(value) != str(arguments[name]):
             return "unclear"
-    if not same_amount(part, arguments) or not same_payment(result, {}, arguments, amounts=False):  # the whole answer, not only the part about the refund
+    if not same_amount(part, arguments) or not _amounts_agree(result, part, kinds, arguments) or not same_payment(result, {}, arguments, amounts=False):  # the whole answer, not only the part about the refund
         return "unclear"
     named = {_word(v) for k, v in part.items() if isinstance(v, str) and re.fullmatch(rf"(?:{'|'.join(kinds)})_(?:status|state)", str(k), re.I)}
     plain = {_word(v) for k, v in part.items() if isinstance(v, str) and str(k).lower() in ("status", "state", "outcome")}
@@ -134,6 +134,41 @@ def proof(result: Any, arguments: dict[str, Any], tool: str, description: str = 
     if states or flags or waiting or any(AMOUNT.search(str(k)) for k in part):
         return "pending"
     return "unclear"
+
+
+def _number(value: Any) -> float | None:
+    if type(value) is str and re.fullmatch(r"\s*-?\d+(?:\.\d+)?\s*", value):
+        return float(value)
+    return float(value) if type(value) in (int, float) else None
+
+
+def _amounts_agree(result: Any, part: dict[str, Any], kinds: set[str], arguments: dict[str, Any]) -> bool:
+    """Every amount that the answer gives for this payment must be the one that was sent: `refund_amount` anywhere, and a plain `amount` in the part about
+    the payment or around it. Totals of an order, taxes and the like speak of something else. The same amount may also be given in the other unit."""
+    sent = {n for k, v in arguments.items() if AMOUNT.search(str(k)) and (n := _number(v)) is not None}
+    kind, unit = "|".join(sorted(kinds)), r"(?:_(?:cents|minor|minor_units))?"
+    own, plain = re.compile(rf"(?:(?:{kind})_(?:amount|total|value)|amount_(?:{kind})(?:ed)?){unit}", re.I), re.compile(rf"(?:amount|cents){unit}", re.I)
+    told: list[tuple[str, float]] = []
+
+    def collect(value: Any, around: bool) -> None:
+        for key, inner in value.items():
+            if isinstance(inner, dict):
+                collect(inner, around and str(key).lower() in ("data", "response", "result") or inner is part)
+            elif isinstance(inner, list):
+                for one in inner:
+                    if isinstance(one, dict):
+                        collect(one, False)
+            elif (own.fullmatch(str(key)) or (around or value is part) and plain.fullmatch(str(key))) and (n := _number(inner)) is not None:
+                told.append((str(key), n))
+    collect(result, True)
+
+    def agrees(name: str, value: float) -> bool:
+        if value in sent:
+            return True
+        small = bool(re.search(r"cents|minor", name, re.I))  # the other unit counts only next to an amount that agrees exactly
+        return any(n in sent and bool(re.search(r"cents|minor", k, re.I)) is not small for k, n in told) and any(
+            abs(value - (s * 100 if small else s / 100)) < 1e-6 for s in sent)
+    return not sent or all(agrees(*one) for one in told)
 
 
 def _word(text: str) -> str:

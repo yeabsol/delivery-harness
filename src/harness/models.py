@@ -37,6 +37,7 @@ class ModelAnswer:
     latency_ms: int
     quota: dict[str, str]
     finish: str | None = None  # "length" means that the answer was cut off
+    cost_usd: float | None = None  # what the provider says that this call cost
 
     def record(self) -> dict[str, Any]:
         return asdict(self)
@@ -68,6 +69,11 @@ def resolve(settings: Settings, name: str) -> tuple[Provider, str]:
     if not model or provider not in known:
         raise ModelError(f"model {name!r} needs a configured provider; configured: {sorted(known) or 'none'}")
     return known[provider], model
+
+
+def is_free(name: str) -> bool:
+    """Our Gemini and Groq accounts have no billing, and OpenRouter marks its free models. Everything else may cost money."""
+    return name.partition(":")[0] in ("gemini", "groq") or name.startswith("openrouter:") and name.endswith(":free")
 
 
 def model_id(name: str) -> str:
@@ -133,7 +139,9 @@ async def ask(provider: Provider, model: str, prompt: str | list[dict[str, Any]]
         given, made, total = (usage.get(k) for k in ("prompt_tokens", "completion_tokens", "total_tokens"))
         # Gemini counts its hidden thinking only in the total. It is output that was used, so it belongs in the records.
         tokens = given, max(made or 0, total - given) if given is not None and total is not None else made
-    return ModelAnswer(text, provider.name, model, data.get("model"), *tokens, latency, quota, finish)
+    cost = usage.get("cost") if provider.name == "openrouter" else None  # documented there, in US dollars; others are not known to say it
+    return ModelAnswer(text, provider.name, model, data.get("model"), *tokens, latency, quota, finish,
+                       float(cost) if isinstance(cost, (int, float)) and not isinstance(cost, bool) and cost >= 0 else None)
 
 
 async def list_models(provider: Provider, *, transport: httpx2.AsyncBaseTransport | None = None) -> list[str]:

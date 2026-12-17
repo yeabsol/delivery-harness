@@ -21,7 +21,7 @@ from zoneinfo import ZoneInfo
 import httpx2
 
 from .config import Settings
-from .models import ModelAnswer, ModelError, ask, model_id, providers, resolve
+from .models import ModelAnswer, ModelError, ask, is_free, model_id, providers, resolve
 from .store import Store, digest
 
 log = logging.getLogger(__name__)
@@ -77,9 +77,10 @@ class NoModel(ModelError):
 
 
 class RunStopped(Exception):
-    """The kill switch of this run is on, or its budget is used up."""
+    """The kill switch of this run is on, or its budget is used up. The work waits until somebody lets the run go on."""
 
-    final = True
+    waits = True
+    retry_after_s = 15
 
 
 @dataclass(frozen=True)
@@ -163,7 +164,8 @@ class Router:
                        avoid: Sequence[str] = (), whole: bool = False) -> ModelAnswer:
         """Ask the first model that can answer, and move on when one fails, until the time is used up.
         With `whole`, an answer that was cut off counts as a failure."""
-        names = [n for n in self.candidates(stage) if n not in avoid] or self.candidates(stage)
+        allowed = [n for n in self.candidates(stage) if is_free(n) or self.settings.budget_usd]  # without a budget nothing may cost money
+        names = [n for n in allowed if n not in avoid] or allowed
         size = len(system or "") + (len(prompt) if isinstance(prompt, str) else sum(len(str(t["content"])) for t in prompt))
         until, last = self.clock() + patience_s, "no model is configured for this stage"
         kept = self._recorded(stage, system, prompt)
@@ -235,9 +237,13 @@ class Router:
     def _may_run(self, run_id: str | None) -> None:
         if reason := self.store.stopped(run_id):
             raise RunStopped(f"run {run_id} is stopped: {reason}")
-        used = self.store.one("SELECT COUNT(*) AS n, COALESCE(SUM(cost_usd),0) AS usd FROM model_calls WHERE run_id=?", run_id)
+        used = self.store.one("""SELECT COUNT(*) AS n, COALESCE(SUM(cost_usd),0) AS usd, COALESCE(SUM(cost_usd IS NULL),0) AS unknown
+            FROM model_calls WHERE run_id=?""", run_id)
         budget = self.settings.budget_usd
-        if run_id and (used["n"] >= self.max_calls_per_run or budget is not None and used["usd"] > budget):
+        if run_id and used["unknown"]:  # an unknown price is not zero, so nobody can say that the budget holds
+            self.store.stop_run(run_id, "a paid model call did not say what it cost")
+            raise RunStopped(f"run {run_id} made a paid call without a known price")
+        if run_id and (used["n"] >= self.max_calls_per_run or budget and used["usd"] >= budget):
             self.store.stop_run(run_id, "the model budget of this run is used up")
             raise RunStopped(f"run {run_id} has used its model budget")
 
@@ -257,11 +263,13 @@ class Router:
 
     def _note(self, stage: str, name: str, call: For, outcome: str, answer: ModelAnswer | None, seconds: float,
               note: str = "") -> None:
-        free = name.partition(":")[0] in ("gemini", "groq") or name.endswith(":free") or outcome != "ok"
+        free = is_free(name) or outcome == "recorded"
+        # A refused request is not charged. One that broke off may have been, so its price stays unknown.
+        refused = outcome != "ok" and re.search(r"answered HTTP \d", note)
         self.store.add_model_call(
             at=self.clock(), run_id=call.run_id, product_id=call.product_id, entry_id=call.entry_id,
             request_id=call.request_id, stage=stage, model=name, input_tokens=answer.input_tokens if answer else None,
-            output_tokens=answer.output_tokens if answer else None, cost_usd=0.0 if free else None,
+            output_tokens=answer.output_tokens if answer else None, cost_usd=0.0 if free or refused else answer.cost_usd if answer else None,
             latency_ms=round(seconds * 1000), outcome=outcome, note=note[:500])
 
     # --- recorded answers ---------------------------------------------------------------------------

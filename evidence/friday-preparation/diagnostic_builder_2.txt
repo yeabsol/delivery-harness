@@ -1,0 +1,30 @@
+DIAGNOSTIC, NOT RELEASE EVIDENCE. Thursday 17 December 2026, 20:37 EAT, commit 0612751 (service answers).
+One real builder against the recorded specification and checks of rehearsal L (synthetic client). No Sim Hours, no GitHub, no deployment, no gate.
+
+Question: does the builder read an unfamiliar service answer correctly when the harness describes it?
+First try: 39 of 39 check runs passed, in 81 seconds. Before, with the same checks: 29 of 39 at the first try and 35 of 39 after one correction.
+Model calls: Nemotron on OpenRouter 1. Gemini 0: its key was not given to the container.
+Limits: one try only. The first version came from the same model both times, but one good answer can also be luck.
+9 of the 25 recorded checks cannot be used, as before.
+
+OUTPUT
+answers never seen: ['desk_reply', 'desk_set_status', 'loans_refund_deposit', 'chat_request_approval']
+left out R4 3: rule R4 must decide the result of at least one check; change a situation until it does
+left out R6 1: rule R6 must decide the result of at least one check; change a situation until it does
+left out R6 2: rule R6 must decide the result of at least one check; change a situation until it does
+left out R7 1: rule R7 must decide the result of at least one check; change a situation until it does
+left out R7 2: rule R7 must decide the result of at least one check; change a situation until it does
+left out R8 1: check 1: the same record is expected to end as solved and as with_staff; keep the one that the first rule in the order decides. Only if a rule of this check say
+left out R8 3: check 1: the same record is expected to end as solved and as with_staff; keep the one that the first rule in the order decides. Only if a rule of this check say
+left out R9 1: check 1: desk_get_message says 'waiting_on_approval', but no approval was requested in this check. Start with the event that leads to the request, expect the re
+left out R10 1: check 1: loans_refund_deposit of 18000 is above the limit 12000, so it needs chat_request_approval in expect.calls and a delivery approval.decided with decision
+{
+ "stage": "implement",
+ "seconds": 81,
+ "code_problems": [],
+ "names_the_action": true,
+ "runs": 39,
+ "failed": 0,
+ "problems": []
+}
+[{"model": "openrouter:nvidia/nemotron-3-ultra-550b-a55b:free", "stage": "implement", "outcome": "ok", "input_tokens": 6430, "output_tokens": 4870}]

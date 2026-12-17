@@ -105,6 +105,8 @@ CREATE TABLE IF NOT EXISTS app_state (
 CREATE TABLE IF NOT EXISTS stopped_runs (run_id TEXT PRIMARY KEY, reason TEXT NOT NULL, at TEXT NOT NULL);
 """
 
+EVERYTHING = "*"  # as a run id in stopped_runs: every run, also one that has not started
+
 # Order states come from Factory contract v1.
 ORDER_TRANSITIONS = {
     "queued": {"discovering", "failed"},
@@ -537,7 +539,7 @@ class Store(_Database):
     def stage_usage(self, entry_id: str) -> dict[str, Any]:
         """What the calls of one stage add up to. The ledger's figures come from here and nowhere else."""
         return self.one("""SELECT SUM(input_tokens) AS input_tokens, SUM(output_tokens) AS output_tokens,
-            COALESCE(SUM(cost_usd), 0) AS cost_usd, COUNT(*) AS calls,
+            CASE WHEN SUM(cost_usd IS NULL) > 0 THEN NULL ELSE COALESCE(SUM(cost_usd), 0) END AS cost_usd, COUNT(*) AS calls,
             (SELECT GROUP_CONCAT(model, ', ') FROM (SELECT DISTINCT model FROM model_calls
              WHERE entry_id=?1 AND outcome='ok' ORDER BY call_id)) AS models FROM model_calls WHERE entry_id=?1""", entry_id)
 
@@ -615,7 +617,8 @@ class Store(_Database):
             db.execute("DELETE FROM stopped_runs WHERE run_id=?", (run_id,))
 
     def stopped(self, run_id: str | None) -> str | None:
-        row = self.one("SELECT reason FROM stopped_runs WHERE run_id=?", run_id or "")
+        """Why nothing may happen for this run. A stop of EVERYTHING also holds for calls that belong to no run."""
+        row = self.one("SELECT reason FROM stopped_runs WHERE run_id IN (?,?) ORDER BY run_id!=?", run_id or EVERYTHING, EVERYTHING, EVERYTHING)
         return row["reason"] if row else None
 
     # --- approvals and app state ------------------------------------------------------------------------------
@@ -700,6 +703,14 @@ class Store(_Database):
             db.execute("""UPDATE pending_work SET state='waiting', not_before=?, updated_at=?
                           WHERE kind='delivery' AND ref=? AND state IN ('waiting','running')""",
                        (time.time() + delay_s, utc_now_iso(), canonical([product_id, request_id])))
+
+    def uncount_attempt(self, kind: str, *ref: str) -> None:
+        """A try that only met a stopped run or an open payment is no failure, so it takes nothing from the tries that are left."""
+        with self.tx() as db:
+            if kind == "order":
+                db.execute("UPDATE pending_work SET attempts=MAX(attempts-1,0) WHERE kind='order' AND ref=?", ref)
+            else:
+                db.execute("UPDATE deliveries SET attempts=MAX(attempts-1,0) WHERE product_id=? AND request_id=?", ref)
 
     def settle_work(self, kind: str, ref: str, state: str, *, delay_s: float = 0, error: str | None = None) -> None:
         """Finish, fail or postpone a claimed item. An item already closed elsewhere stays closed."""

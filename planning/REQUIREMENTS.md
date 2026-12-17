@@ -16,7 +16,7 @@ Status: **Foundation** means M1 built and tested a part of it. **Not started** m
 | R6 | Deployment, health check, known live version | B | M2 | Foundation | Release states and one-live-version rule. `tests/test_store.py` |
 | R7 | Traffic channel: deadline, same answer to a repeat, version recorded | B | M1, M3 | Foundation | Tested with a stand-in app. `tests/test_front_door.py`, `tests/test_restart.py`. Version during a switch: `tests/test_corrections.py` |
 | R8 | Change while live, with no dropped delivery | B | M3 | Not started | - |
-| R9 | Test mode, budget, kill switch, approval limit, customer text as data | B | M2, M3 | Not started | Only the budget setting is read. |
+| R9 | Test mode, budget, kill switch, approval limit, customer text as data | B | M2, M3 | Built, waits for review | Test mode: each candidate runs against stand-in services. Budget: `routing.py`. Kill switch: `control.py`. Approval limit: `consent.py`. Customer text: `apps.py`, `reader`. |
 | R10 | Watching (optional) | B | M3 | Not started | - |
 
 ## Contract details

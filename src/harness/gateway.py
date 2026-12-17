@@ -28,10 +28,10 @@ from starlette.requests import Request
 from starlette.responses import JSONResponse
 from starlette.routing import Route
 
-from .consent import Denied, case_of, covers, exempt, make_record, reserve, terms, within_limit
+from .consent import Denied, case_of, covers, exempt, make_record, reserve, shown, terms, terms_known, within_limit
 from .mold import Guard
 from .models import ModelError
-from .payments import confirm, makes_payment, proof
+from .payments import confirm, makes_payment, moves_money, proof
 from .redact import register_secret
 from .routing import For, Router, RunStopped
 from .store import KeyReuseError, Store, digest
@@ -297,10 +297,13 @@ class Gateway:
                     raise NotNow(f"the run is stopped: {reason}")
                 await self._approved(instance, tool, arguments, body.get("approval_id"), key, request_id)
                 record = self._record(instance, tool, arguments, body.get("approves"), request_id)
+                told = shown(arguments, record, (await instance.world.schemas()).get(tool)) if record else arguments
+                if reason := store.stopped(instance.run_id):  # again: checking the approval can ask other services and take time
+                    raise NotNow(f"the run is stopped: {reason}")
                 sent = True
                 try:
                     async with asyncio.timeout(left):
-                        result = await instance.world.act(tool, arguments, key)
+                        result = await instance.world.act(tool, told, key)
                 except TimeoutError as error:
                     if left is None:
                         raise
@@ -321,7 +324,7 @@ class Gateway:
                     store.forget_action(instance.product_id, key)
                 raise
             if self._asks(instance, tool) and (found := approval_id_in(result)):  # first, so a crash cannot lose what the approval is for
-                store.add_approval(instance.product_id, found, instance.run_id, arguments, record)
+                store.add_approval(instance.product_id, found, instance.run_id, told, record)
             stored = {"value": result} | ({"settlement": event} if event else {})
             store.finish_action(instance.product_id, key, stored)
             return _answer(stored), "repeated" if accepted else "ok"
@@ -368,6 +371,8 @@ class Gateway:
         case = case_of(instance.store, instance.product_id, request_id)
         version, guards = terms(instance, case, key)
         mine = [g for g in guards if g.tool == tool]
+        if not mine and not terms_known(instance, version) and moves_money(tool, (await instance.world.schemas()).get(tool)):
+            raise Refusal("approval_required", f"nobody knows the terms of version {version}, under which this case was opened; a person has to take it")
         free = []
         for guard in (g for g in mine if g.unless):
             try:
