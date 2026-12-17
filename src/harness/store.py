@@ -461,6 +461,24 @@ class Store(_Database):
                           (canonical(result), utc_now_iso(), product_id, key)).rowcount != 1:
                 raise StoreError("no started action for this key")
 
+    def note_answer(self, product_id: str, key: str, answer: Any) -> None:
+        """What a service answered to an action that it has not completed yet. The action stays open."""
+        with self.tx() as db:
+            db.execute("UPDATE business_actions SET result_json=? WHERE product_id=? AND idempotency_key=? AND state='started'",
+                       (canonical(answer), product_id, key))
+
+    def open_actions(self, product_id: str) -> list[dict[str, Any]]:
+        """Actions that a service accepted and has not completed yet, with the arguments that were sent."""
+        return self.all("""SELECT idempotency_key, action, result_json, (SELECT arguments_json FROM service_calls s
+                           WHERE s.product_id=a.product_id AND s.idempotency_key=a.idempotency_key ORDER BY call_id LIMIT 1) AS arguments_json
+                           FROM business_actions a WHERE product_id=? AND state='started' AND result_json IS NOT NULL""", product_id)
+
+    def sent_actions(self, product_id: str, request_id: str) -> list[dict[str, Any]]:
+        """Actions that earlier attempts of this request began, finished or not."""
+        return self.all("""SELECT DISTINCT a.idempotency_key, a.action, a.state FROM business_actions a JOIN service_calls s
+                           ON s.product_id=a.product_id AND s.idempotency_key=a.idempotency_key
+                           WHERE a.product_id=? AND s.request_id=?""", product_id, request_id)
+
     def forget_action(self, product_id: str, key: str) -> None:
         """Only for an action that is known never to have left the harness."""
         with self.tx() as db:

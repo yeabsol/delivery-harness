@@ -15,6 +15,7 @@ from collections.abc import Awaitable, Callable
 from dataclasses import dataclass, field
 from typing import Any
 
+from .approvals import hold, name_proof, paying
 from .gateway import refusal_code, takes_key
 from .mold import SHAPE, check_approvals, check_mold, check_order, speaks_of_approval
 from .routing import For, Router
@@ -25,6 +26,7 @@ log = logging.getLogger(__name__)
 MAX_QUESTIONS = 60  # official limit per order
 MAX_QUESTION = 500  # official limit in characters
 CONTROL = CONTROL_ONCE | CONTROL_REPEATABLE
+LAST_TRY = 3  # a model may correct its approval terms twice; what is open then is held for a person
 NO_ANSWER = ("(no answer", "(refused")  # how a question without an answer is kept
 LOST = "(no answer arrived; the question may have been counted)"
 OPEN = re.compile(r"\bASK\b|NOBODY KNOWS|NOT SETTLED")  # how a topic is marked that nothing settles
@@ -81,7 +83,11 @@ below. The people's answers and documents are the truth; do not add rules from y
 - "guards": one for every tool that a rule about approvals concerns, also when that rule is a default, with the ids of all rules about that
   approval. The limit is in the service's unit and is the number that a confirmed rule states; an amount above it needs approval. If
   nobody settled the amount, set limit to null: then every use waits for an approval. If no service can ask for the approval, set
-  approval_tool and approval_amount_field to null: then a person takes the case. Leave the list empty only if no rule speaks of an approval.
+  approval_tool and approval_amount_field to null: then a person takes the case.
+- Every tool that moves money needs a decision about approvals: a guard, or an entry in "no_approval" that names the confirmed rule which
+  says that no approval is needed. If nobody said either, add a default rule that it waits for approval, and a guard with limit null. A rule with
+  an approval limit states the action, the amount and its unit, such as "Refunds above 12000 cents need approval", and its source.ref names
+  the answer or document that states this limit. If the tools do not say in which unit they count money, one confirmed rule must say it.
 - "events": use the exact kinds. A decision on an approval arrives as kind "approval.decided" with payload
   {"approval_id", "subject", "amount", "decision": "approved" or "rejected", "by"}, possibly twice.
 - "precedence": what the material says about which rule wins, with the reason.
@@ -99,7 +105,7 @@ Otherwise return only what is different from the specification that is live now:
 {"summary": "the change in one sentence",
  "rules": [complete new versions of changed rules under their old ids, and new rules under new ids],
  "removed": ["ids of rules that no longer exist"],
- "precedence": null or the complete new list, "guards": null or the complete new list,
+ "precedence": null or the complete new list, "guards": null or the complete new list, "no_approval": null or the complete new list,
  "order": null or the complete new order of all rule ids (needed when a rule is new), "order_defaults": null or the complete new list,
  "readings": [new or changed readings], "services": [...], "events": [new or changed events]}
 Every rule has "id", "kind" (decision, money, safety, communication or operation), "text" and "source"
@@ -153,13 +159,43 @@ def reply_text(reply: Any) -> str | None:
         except ValueError:
             return None
     if isinstance(reply, dict):
-        inner = reply["data"] if isinstance(reply.get("data"), dict) else reply
-        if any(part.get("error") or part.get("ok") is False for part in (reply, inner)):
+        inner, parts = reply, [reply]
+        while isinstance(deeper := next((inner[k] for k in ("data", "response", "result") if isinstance(inner.get(k), dict)), None), dict) and len(parts) < 5:
+            inner = deeper
+            parts.append(inner)
+        if any(map(_is_error, parts)):
             return None
         reply = next((inner[k] for k in ("answer", "text", "reply", "message") if inner.get(k) is not None), None)
+        if isinstance(reply, str) and reply.strip()[:1] in ("{", "["):
+            return None  # data instead of a person's words
     if not isinstance(reply, str) or not re.search(r"\w", reply) or reply.strip().lower() in ("null", "none", "undefined"):
         return None
-    return reply.strip()
+    return None if SERVICE_ERROR.match(reply) else reply.strip()
+
+
+# A service speaks here, not a person: "503 Service Unavailable", "Error: timed out", "persona_not_found".
+SERVICE_ERROR = re.compile(
+    r"""\W*(?:(?:internal\s+|server\s+|fatal\s+|unexpected\s+|unknown\s+|service\s+|tool\s+|api\s+)*(?:error|exception|failure)\s*(?:[:(\[#\d-]|\W*$)
+    |error\s+(?:code|executing|calling|while|occurred|processing)\b|an?\s+(?:internal\s+|unexpected\s+|unknown\s+)?error\s+(?:has\s+)?occurred\b
+    |traceback\b|(?:http(?:/\d\S*)?\s*(?:status\s*)?(?:code\s*)?:?\s*)[1-5]\d\d\b
+    |[45]\d\d\s*[:,-]?\s*(?:internal|bad|service|server|gateway|too\s+many|not\s+found|forbidden|unauthori[sz]ed|unavailable|timeout|error)|(?:429|50[234])\W*$
+    |(?:the\s+)?(?:service|server|gateway|request|connection|upstream|tool|persona|api)\s+(?:is\s+|was\s+|has\s+)?(?:temporarily\s+|currently\s+)?
+      (?:unavailable|timed?\s?out|timeout|failed|refused|reset|not\s+found|rejected)\b
+    |(?:temporarily\s+)?unavailable\W*$|timed?\s?out\W*$|rate\s+limit(?:ed)?\b|too\s+many\s+requests\b|access\s+denied\W*$|bad\s+gateway\b|(?:[a-z]+_)*(?:not_found|not_allowed|error|timeout|timed_out|unavailable|denied|closed|invalid|failed|limited|forbidden|refused|exceeded)(?:_[a-z]+)*\W*$)""",
+    re.I | re.X)
+_ERROR_STATE = re.compile(r"error|fail|unavailable|time[d_ -]*out|refused|rejected|denied|not[_ ]found|invalid|^[45]\d\d$", re.I)
+
+
+def _is_error(part: dict[str, Any]) -> bool:
+    """Does the service say that something went wrong, in any of the ways in which services say it?"""
+    if any(part.get(k) for k in ("error", "errors", "exception", "error_code", "error_message")) or any(
+            part.get(k) is False for k in ("ok", "success")) or part.get("is_error") is True or part.get("isError") is True:
+        return True
+    states = [part.get(k) for k in ("status", "state", "type", "outcome")]
+    code = part.get("code", part.get("status_code"))
+    return any(isinstance(s, str) and _ERROR_STATE.search(s.strip()) for s in states) or any(
+        type(n) is int and n >= 400 for n in (*states, code)) or isinstance(code, str) and bool(
+        _ERROR_STATE.search(code) or code.strip() and "answer" not in part)
 
 
 MATERIAL = re.compile(r"\b(?:REQUEST|WORLD|SERVICES|PRACTICE COPY)\b")
@@ -315,6 +351,11 @@ class Discovery:
         self.findings.samples.append(sample)
         return sample.get("result")
 
+    def _texts(self, rows: list[dict[str, Any]]) -> dict[str, str]:
+        """The client's own words, by the names that rules use for them."""
+        return {"request": self.order["request_text"], **{n: short(t, 100_000) for n, t in self.findings.documents.items()},
+                **{f"Q{r['seq']}": r["answer"] for r in rows if not unanswered(r)}}
+
     def material(self, *, samples: int = 1) -> str:
         view = dict(self.findings.view) if isinstance(self.findings.view, dict) else {"view": self.findings.view}
         return "\n\n".join([
@@ -385,9 +426,17 @@ class Discovery:
             material += ("\n\nNOT SETTLED WHEN THE QUESTIONS ENDED (decide from the last answers; where they are silent, take the careful option "
                          "and mark it \"default\")\n" + "\n".join(f"- {TOPICS[t]}" for t in topics))
 
+        texts, tried = self._texts(rows), 0
+
         def check(value: Any) -> dict[str, Any]:
-            found = check_mold(value, self.findings.tools, answers, set(self.findings.documents))
-            if "T8" in topics and approvals and not found["guards"] and (pay := paying_tools(self.findings.tools)):
+            nonlocal tried
+            tried += 1
+            if _readable(value):
+                value = name_proof(value, self.findings.tools, texts)
+                if tried >= LAST_TRY:  # what the model could not settle is held, not guessed
+                    value = hold(value, self.findings.tools, texts)
+            found = check_mold(value, self.findings.tools, answers, set(self.findings.documents), texts=texts)
+            if "T8" in topics and approvals and not found["guards"] and (pay := paying(self.findings.tools)):
                 raise ValueError("the material speaks of approvals, but nobody settled from which amount one is needed. Add a default rule that "
                                  f"every payment waits for an approval, and a guard with limit null for each of these tools: {pay}")
             return found
@@ -399,6 +448,7 @@ class Discovery:
             lambda value: [str(p) for p in value["problems"]], call=self.call, max_tokens=4000)
         if review:
             log.info("the review of the mold found %d points", len(review))
+            tried = 0
             mold = await self.router.complete_json(
                 "mold", f"{MOLD}\n\nMATERIAL\n\n{material}\n\nYOUR FIRST VERSION\n\n{json.dumps(mold)}\n\nA REVIEWER SAYS\n- "
                 + "\n- ".join(review) + "\n\nCheck each point against the material, correct what is right about it, and send the complete mold.",
@@ -413,10 +463,12 @@ class Discovery:
         """The mold of a live product with one change applied. The model states only what is different."""
         order_id, tools = self.order["order_id"], self.findings.tools
         known = {p["id"] for p in people(self.findings.view)}
-        base = {k: old.get(k) for k in ("purpose", "rules", "precedence", "order", "order_defaults", "readings", "events", "services", "guards")}
+        base = {k: old.get(k) for k in ("purpose", "rules", "precedence", "order", "order_defaults", "readings", "events", "services", "guards",
+                                           "no_approval", "open_points")}
         documents = "\n".join(f"[{n}] {short(t, 4000)}" for n, t in self.findings.documents.items()) or "none"
         still_open = "\n".join(f"- {t}" for t in old.get("unsettled_topics") or []) or "none"
         self._recover()
+        tried = 0
 
         def apply(value: Any) -> dict[str, Any]:
             if asked := value.get("ask"):
@@ -429,7 +481,7 @@ class Discovery:
                 raise ValueError("a change must change, add or remove at least one rule")
             if unknown := removed - {r["id"] for r in base["rules"]}:
                 raise ValueError(f"removed names rules that do not exist: {sorted(unknown)}")
-            new = {k: value[k] if value.get(k) is not None else base[k] for k in ("precedence", "guards", "order", "order_defaults")}
+            new = {k: value[k] if value.get(k) is not None else base[k] for k in ("precedence", "guards", "no_approval", "order", "order_defaults")}
             if value.get("order") is None:
                 new["order"] = [r for r in base["order"] or [] if r not in removed]
                 new["order_defaults"] = [d for d in new["order_defaults"] or [] if not {d["first"], d["then"]} & removed]
@@ -443,12 +495,20 @@ class Discovery:
             kept = [rules.pop(r["id"], r) for r in base["rules"] if r["id"] not in removed]
             changed = [str(r["id"]) for r in value.get("rules") or []]
             complete = new | {"rules": kept + list(rules.values())}
-            if wrong := check_order(complete) or check_approvals(complete, tools):
+            nonlocal tried
+            tried += 1
+            proof = self._texts(self.store.conversation(order_id)), set(changed)  # the other rules were proven by the first conversation
+            complete = name_proof(complete, tools, *proof)
+            if tried >= LAST_TRY:
+                complete = hold(complete | {"open_points": base["open_points"]}, tools, *proof)
+                new |= {k: complete[k] for k in ("guards", "no_approval", "open_points") if k in complete}
+            if wrong := check_order(complete) or check_approvals(complete, tools, *proof):
                 raise ValueError("; ".join(wrong))
-            return old | new | {"rules": kept + list(rules.values()), "changed_rules": changed, "removed_rules": sorted(removed),
+            return old | new | {"rules": complete["rules"], "changed_rules": changed, "removed_rules": sorted(removed),
                                 "change": " ".join(str(value["summary"]).split())[:300]}
 
         for last in (False, True):
+            tried = 0
             answers = conversation_text(self.store.conversation(order_id)) or "none"
             found = await self.router.complete_json(
                 "mold", f"{CHANGE}\n\nTHE CHANGE, from {self.order['client_name']}, received at {self.order['virtual_now']}\n"
@@ -463,10 +523,10 @@ class Discovery:
             *old.get("history", []), {"version": version, "order_id": order_id, "change": found["change"]}]}
 
 
-def paying_tools(tools: dict[str, dict[str, Any]]) -> list[str]:
-    """Services that change something and take an amount, apart from the one that asks for an approval."""
-    return sorted(n for n, t in tools.items() if n not in CONTROL and takes_key(t) and "approv" not in n.lower() and any(
-        re.search(r"amount|cents|price|total", a, re.I) for a in t["input_schema"].get("properties") or {}))
+def _readable(mold: Any) -> bool:
+    """Can its rules and guards be looked at? If not, check_mold says why."""
+    return isinstance(mold, dict) and all(isinstance(mold.get(k), list) and all(isinstance(x, dict) for x in mold[k]) for k in ("rules", "guards")) and all(
+        isinstance(r.get("source"), dict) for r in mold["rules"])
 
 
 def _ids(listed: Any) -> list[Any]:

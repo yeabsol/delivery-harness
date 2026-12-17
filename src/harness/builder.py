@@ -43,6 +43,8 @@ The code must:
   approval_id=... in the ctx.act call that moves the money, and return handled(...). An unknown approval id gives rejected(...).
 - the mold's "guards" say what the gateway enforces. Above the limit, or always when the limit is null, ask for the approval first. If the
   guard has no approval_tool, never make the call: pass the case to a person.
+- a payment that ctx.act returns with "payment_confirmed": false was accepted by the service and settles later. Say that it has been
+  started, never that it was paid or has arrived. Without this field the payment is confirmed.
 - let Unavailable pass. Catch Refused only where a rule says what to do then, such as out_of_stock. If ctx.read raises Refused,
   pass the case to a person.
 - when a case goes to a person, name in the summary the rule and the one fact or service answer that led to it, without personal data

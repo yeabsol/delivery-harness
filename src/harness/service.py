@@ -223,7 +223,7 @@ class FrontDoorService:
                     self.store.answer_delivery(*key, answer)
                     self.store.postpone_delivery(*key, min(2 ** min(attempt, 4), 10))
                     self._wake.set()
-            elif attempt >= MAX_ATTEMPTS:
+            elif attempt >= MAX_ATTEMPTS and not getattr(error, "waits", False):  # an unproven payment is never given up
                 self.store.fail_delivery(*key, repr(error), answer)
             else:
                 self.store.answer_delivery(*key, answer)

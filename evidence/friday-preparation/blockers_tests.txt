@@ -1,0 +1,14 @@
+Tests of the corrected candidate, Thursday 17 December 2026, network closed. Image trp2-harness:candidate8; its source equals this commit.
+
+Full suite, running alone:            652 passed in 446.48s (0:07:26)
+Payment safety, run 1:                264 passed, 388 deselected in 106.37s (0:01:46)
+Payment safety, run 2:                264 passed, 388 deselected in 122.93s (0:02:02)
+Payment safety, run 3:                264 passed, 388 deselected in 109.37s (0:01:49)
+Selection: python -m pytest -q -p no:cacheprovider -k "approval or payment or amount or limit or once or key or lost or unclear or unconfirmed or refusal or outage or repeated or kill or planted or bug or acknowledg or settled_terms or service_can_ask or release or settlement or unproven or unrecognised or receipt or held or money or source or cancellation or evidence or proof or dispatcher"
+
+Earlier runs, also reported:
+- Full suite beside the payment runs: 1 failed, 651 passed in 473.93s (0:07:53)
+  Failed: test_relay.py::test_health_is_answered_within_a_second_when_new_connections_are_slow (2.7 s instead of under 1 s).
+  It passed five times alone and in the full run above. relay.py and its test are unchanged since 5f1d853. Probable cause: two test runs at once.
+- The image before (candidate7): 1 failed, 651 passed, and 1 failed, 263 passed in each payment run. One assertion in test_pipeline.py still
+  compared with the old answer of the stand-in service. Only that line changed afterwards.

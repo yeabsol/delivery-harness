@@ -26,11 +26,13 @@ from typing import Any
 from .apps import AppFailed, AppProcess, note_decision
 from .gateway import Gateway, Instance, NotNow, Refusal, approval_id_in, takes_key
 from .mold import guards
+from .payments import makes_payment, payment_kinds, proof
 from .store import Store
 
 AMOUNT = re.compile(r"amount|cents|price|total|credit", re.I)
 STATE = re.compile(r"status|state|stage", re.I)
 WAYS = ("plain", "repeat", "fault")
+DID = ("ok", "pending")  # the service took the action; a payment may settle later
 
 
 def calculate(value: Any) -> Any:
@@ -178,22 +180,35 @@ def _instant(text: Any) -> str:
 
 
 _WAITING = r"\b(?:while|until|before|during|meanwhile|first|as long as|in the meantime)\b"
+_RECORD = re.compile(r"(?:^|_)(?:id|number|no|key|ref|reference)$", re.I)
 _NEGATION = re.compile(r"\b(?:not|never|no|don't|doesn't|without)\b", re.I)
 
 
-def _states(calls: list[dict[str, Any]], like: str = "") -> dict[str, list[tuple[str, str]]]:
-    """For each record the states that calls set, in their order, with the words of the rule that is quoted for each."""
-    found: dict[str, list[tuple[str, str]]] = {}
-    wanted = json.loads(like) if like else None
-    for call in calls:
+@dataclass
+class States:
+    """The states that calls give one record, in their order."""
+
+    tool: str
+    name: str
+    record: dict[str, Any]
+    steps: list[tuple[str, str, int]] = field(default_factory=list)  # state, the words of the rule quoted for it, place of the call
+
+    def names(self) -> list[str]:
+        return [state for state, _, _ in self.steps]
+
+
+def _states(calls: list[dict[str, Any]]) -> list[States]:
+    """A record is known by its ids. Other arguments, such as a note, do not make it another one: the last call still wins."""
+    found: dict[str, States] = {}
+    for place, call in enumerate(calls):
         args = call["args"] if "args" in call else call["arguments"]
         for name, value in args.items():
             if STATE.search(name) and isinstance(value, str):
                 rest = {k: v for k, v in args.items() if k != name}
-                if wanted and wanted[:2] == [call["tool"], name]:
-                    rest = {k: v for k, v in rest.items() if k in wanted[2]}  # an action also has texts that no check compares
-                found.setdefault(json.dumps([call["tool"], name, rest], sort_keys=True), []).append((value, _plain(call.get("demanded_by"))))
-    return found
+                record = {k: v for k, v in rest.items() if _RECORD.search(k)} or {k: v for k, v in rest.items() if not (isinstance(v, str) and " " in v)}
+                one = found.setdefault(json.dumps([call["tool"], name, record], sort_keys=True), States(call["tool"], name, record))
+                one.steps.append((value, _plain(call.get("demanded_by")), place))
+    return list(found.values())
 
 
 def _at(state: str, quote: str) -> re.Match[str] | None:
@@ -219,16 +234,70 @@ def _demands_first(quote: str, state: str, later: str) -> bool:
     return bool(re.search(r"\b(?:after|once|first)\b[^.,;]*$", lead)) and not re.search(r"\b(?:or|if|otherwise|unless)\b", between) and first is here
 
 
-def _quoted(words: str, rule_texts: list[str]) -> bool:
-    return len(words) >= 12 and any(words in text for text in rule_texts)
+def _quoted(words: str, rule_texts: list[str]) -> str | None:
+    """The complete sentences of the rule around these words. A part of a sentence can hide its "never", its "if" or its event."""
+    for text in rule_texts if len(words) >= 12 else []:
+        if (at := text.find(words)) >= 0:
+            start = max((m.end() for m in re.finditer(r"[.;!?]\s+", text[:at])), default=0)
+            end = re.search(r"[.;!?](?:\s|$)", text[at + max(0, len(words) - 1):])
+            return text[start:at + max(0, len(words) - 1) + end.start() if end else len(text)]
+    return None
 
 
-def two_final_states(check: dict[str, Any], rule_texts: list[str]) -> list[str]:
-    """One record ends in one state. An earlier state counts only if a rule of this check demands it before the next one."""
+_SAYS_NO = re.compile(r"\b(?:reject\w*|declin\w*|refus\w*|denie[sd]|deny|says? no|disapprov\w*|turn(?:s|ed) (?:it )?down|not approved|is(?:n't| not) approved)\b", re.I)
+_SAYS_YES = re.compile(r"\b(?:(?:is|was|been|once|when|after|if|as soon as)\s+(?:\w+\s+){0,3}approved|approves|says? yes|after (?:the |an )?approval|with (?:the |an )?approval"
+                       r"|once (?:the |an )?approval (?:is|has|comes|arrives)\w*)\b", re.I)
+_WHILE_OPEN = re.compile(r"\b(?:while|until|as long as|during|before|meanwhile|in the meantime)\b[^.;]*\b(?:approv\w*|decision|decides?|decided|answer|yes|reply|request)\b"
+                         r"|\bwait\w*\b[^.;]*\b(?:approv\w*|decision)\b|\b(?:approv\w*|decision)\b[^.;]*\b(?:is|are|still)\b[^.;]*\b(?:open|pending|waiting)\b", re.I)
+
+
+def misplaced(sentence: str, check: dict[str, Any], mold: dict[str, Any]) -> str | None:
+    """Why this sentence of a rule cannot apply in this check: it speaks of an event that does not happen here."""
+    approvals = {g.approval_tool for g in guards(mold)} - {None}
+    asked = any(c.get("tool") in approvals for c in check["expect"].get("calls") or [])
+    decisions = {str(d["payload"].get("decision")) for d in check["deliveries"] if d["kind"] == "approval.decided"}
+    if _SAYS_NO.search(sentence) and not _SAYS_YES.search(_SAYS_NO.sub(" ", sentence)) and (approvals and "approv" in sentence or decisions) and "rejected" not in decisions:
+        return "it is about a rejected approval, and none is rejected here"
+    if _SAYS_YES.search(_SAYS_NO.sub(" ", sentence)) and not _SAYS_NO.search(sentence) and "approved" not in decisions:
+        return "it is about an approval that was given, and none is given here"
+    if approvals and _WHILE_OPEN.search(sentence) and not asked:
+        return "it is about the time while an approval is open, and none is requested here"
+    here = {d["kind"] for d in check["deliveries"]}
+    for kind in {str(e.get("kind")) for e in mold["events"]} - here:
+        parts = [p for p in re.split(r"[._\s-]+", kind.lower()) if len(p) > 2 and not any(p in re.split(r"[._\s-]+", k.lower()) for k in here)]
+        if kind.lower() in sentence or len(parts) > 1 and all(re.search(rf"\b{re.escape(p)}", sentence) for p in parts):
+            return f"it is about the event {kind}, which does not happen here"
+    return None
+
+
+def pretended_approval(check: dict[str, Any], mold: dict[str, Any]) -> list[str]:
+    """A record that says it waits for an approval, in a check where nobody asked for one. An open approval is a request that the product made, with
+    an id that it remembers, so a check can only get there through the event that makes the product ask."""
+    approvals = {g.approval_tool for g in guards(mold)} - {None}
+    if not approvals or any(c["tool"] in approvals for c in check["expect"]["calls"]):
+        return []
+
+    def states(value: Any, name: str = ""):
+        if isinstance(value, dict):
+            yield from (s for k, v in value.items() for s in states(v, str(k)))
+        elif isinstance(value, list):
+            yield from (s for v in value for s in states(v, name))
+        elif isinstance(value, str) and STATE.search(name) and re.search(r"approv", value, re.I) and re.search(r"wait|pend|await|request|need|open|for_", value, re.I):
+            yield value
+    return [f"{item['tool']} says {value!r}, but no approval was requested in this check. Start with the event that leads to the request, expect the request, "
+            "and then test what happens while it is open" for item in check.get("world") or [] for value in states(item.get("result"))]
+
+
+def two_final_states(check: dict[str, Any], rule_texts: list[str], mold: dict[str, Any]) -> list[str]:
+    """One record ends in one state. An earlier state counts only if a rule of this check demands it before the next one, for an event that
+    happens in this check."""
     found = []
-    for states in _states(check["expect"]["calls"]).values():
-        for (state, quote), (later, _) in zip(states, states[1:]):
-            if state != later and not (_quoted(quote, rule_texts) and _demands_first(quote, state, later)):
+    for record in _states(check["expect"]["calls"]):
+        for (state, quote, _), (later, _, _) in zip(record.steps, record.steps[1:]):
+            sentence = _quoted(quote, rule_texts) if state != later else None
+            if sentence and (why := misplaced(sentence, check, mold)):
+                found.append(f"the rule quoted for the state {state} does not apply: {why}")
+            elif state != later and not (sentence and _demands_first(sentence, state, later)):
                 found.append(f"the same record is expected to end as {' and as '.join(sorted((state, later)))}; keep the one that the first rule "
                              f"in the order decides. Only if a rule of this check says that it is {state} before it is {later}, give those exact "
                              'words in "demanded_by" of the first of the two calls')
@@ -410,8 +479,11 @@ def check_checks(value: Any, *, rule_ids: set[str], about: str, mold: dict[str, 
                 words = _plain(call.get("demanded_by"))
                 state = next((v for k, v in (call.get("args") or {}).items() if STATE.search(k) and isinstance(v, str)), None)
                 # A state needs words that name it for the time of waiting; any other call needs words that do not forbid something.
-                fits = re.search(_WAITING, words) and _at(state, words) if state else not _NEGATION.search(words)
-                if call.get("tool") not in approvals and not (_quoted(words, own_texts) and fits):
+                sentence = _quoted(words, own_texts) or ""
+                fits = re.search(_WAITING, sentence) and _at(state, sentence) if state else not _NEGATION.search(sentence)
+                if sentence and fits and not problems[before:] and isinstance(check.get("deliveries"), list):
+                    fits = not misplaced(sentence, check | {"expect": expect}, mold)
+                if call.get("tool") not in approvals and not (sentence and fits):
                     problems.append(f"{at}: the approval is still open, so {call.get('tool')} is expected only if a rule demands it before "
                                     'the decision; give the exact words of a rule of this check that say so, '
                                     'in "demanded_by", add the decision, or leave the call out')
@@ -423,7 +495,8 @@ def check_checks(value: Any, *, rule_ids: set[str], about: str, mold: dict[str, 
             problems.append(f"{at}: expect needs calls or never")
         check["expect"] = {"calls": expect.get("calls") or [], "never": expect.get("never") or [], "status": expect.get("status")}
         if len(problems) == before:
-            problems += [f"{at}: {p}" for p in [*impossible(check, mold), *two_final_states(check, own_texts), *invented_states(check, vocabulary, tools)]]
+            problems += [f"{at}: {p}" for p in [*impossible(check, mold), *two_final_states(check, own_texts, mold), *invented_states(check, vocabulary, tools),
+                                                  *pretended_approval(check, mold)]]
         if len(problems) == before:
             add_event_records(check, tools, bases)
             accepted = [*others, *(c for n, c in enumerate(checks[:number - 1], 1) if n not in bad)]
@@ -469,6 +542,7 @@ class StandIn:
         self.missing: list[str] = []
         self._failed: set[str] = set()
         self._made = 0
+        self._done: dict[str, Any] = {}
 
     async def schemas(self):
         return self.tools
@@ -489,6 +563,8 @@ class StandIn:
         if self.faults and key not in self._failed:
             self._failed.add(key)
             raise NotNow("503 temporarily unavailable")
+        if key in self._done:  # a real service answers the same key in the same way
+            return self._done[key]
         item = self._given(tool, arguments)
         if item and "error" in item:
             raise Refusal(str(item["error"]), "")
@@ -502,6 +578,11 @@ class StandIn:
             if not isinstance(result, dict) or approval_id_in(result) != made:
                 result = {**(result if isinstance(result, dict) else {}), "approval_id": made}
             self.approvals.append(made)
+        elif makes_payment(tool, self.tools.get(tool)) and proof(result, arguments, tool, about := str(self.tools[tool].get("description") or "")) not in (
+                "done", "pending"):
+            # The sample does not show a completed payment. How the harness treats such an answer is tested there, not with each product.
+            result = {f"{min(payment_kinds(tool, about))}_id": f"made-{self._made}", "status": "settled"}
+        self._done[key] = result
         return result
 
     @staticmethod
@@ -528,6 +609,7 @@ class Result:
     actions: list[dict[str, Any]] = field(default_factory=list)
     answers: list[Any] = field(default_factory=list)
     missing: list[str] = field(default_factory=list)
+    marks: list[int] = field(default_factory=list)  # how many actions there were after each event
 
 
 class Bench:
@@ -607,10 +689,11 @@ class Bench:
                         raise
             if not repeated:
                 result.answers.append(answer)
+                result.marks.append(len(_actions(store)))
 
     def _judge(self, check, store: Store, world: StandIn, result: Result) -> None:
         rows = store.all("SELECT tool, arguments_json, outcome, detail FROM service_calls WHERE idempotency_key IS NOT NULL ORDER BY call_id")
-        result.actions = [{"tool": r["tool"], "arguments": json.loads(r["arguments_json"])} for r in rows if r["outcome"] == "ok"]
+        result.actions = [{"tool": r["tool"], "arguments": json.loads(r["arguments_json"])} for r in rows if r["outcome"] in DID]
         result.missing = world.missing
         for row in rows:
             if row["outcome"] == "conflict":
@@ -641,19 +724,36 @@ class Bench:
         if wanted and first != wanted:  # the builder learns that the status is wrong, not which one is right
             result.problems.append("the status that the app answered is not what these rules require")
             result.private.append(f"the first answer was {first}, expected {wanted}")
-        # A record that goes through several states must do so in the expected order.
-        for record, states in _states(check["expect"]["calls"]).items():
-            order = [state for state, _ in states]
-            seen = [state for state, _ in _states(result.actions, like=record).get(record, [])]
-            rest = iter(seen)
-            if len(order) > 1 and not (seen and seen[-1] == order[-1] and all(state in rest for state in order)):
-                result.problems.append("the app set the states of one record in an order that these rules do not allow")
+        self._judge_states(check, result)
+
+    def _judge_states(self, check, result: Result) -> None:
+        """What counts is the state in which a record is left. A right state that a later action overwrites is wrong, and a record that goes
+        through several states does so in the expected order, the one for the time of waiting before the decision arrives."""
+        texts = [_plain(r["text"]) for r in self.mold["rules"] if r["id"] in check["rules"]]
+        decided = next((i for i, d in enumerate(check["deliveries"]) if d["kind"] == "approval.decided"), None)
+        before = result.marks[decided - 1] if decided and len(result.marks) >= decided else None
+        for wanted in _states(check["expect"]["calls"]):
+            order = wanted.names()
+            for found in (f for f in _states(result.actions) if (f.tool, f.name) == (wanted.tool, wanted.name) and _matches(wanted.record, f.record)):
+                seen, rest = found.names(), iter(found.names())
+                if not {s.lower() for s in seen} & {s.lower() for s in order}:
+                    continue  # another record; that the expected call is missing was said above
+                if not _matches(order[-1], seen[-1]):
+                    result.problems.append("a later action of the app overwrote the state in which these rules leave a record")
+                elif not all(any(_matches(state, s) for s in rest) for state in order):
+                    result.problems.append("the app set the states of one record in an order that these rules do not allow")
+                elif before is not None and any(
+                        (sentence := _quoted(quote, texts)) and _WHILE_OPEN.search(sentence) and not any(
+                            _matches(state, s) and place < before for s, _, place in found.steps) for state, quote, _ in wanted.steps[:-1]):
+                    result.problems.append("the app set the state for the time of waiting only after the decision had arrived")
+                else:
+                    continue
                 result.private.append(f"expected the states {order}, found {seen}")
 
 
 def _actions(store: Store) -> list[dict[str, Any]]:
     return [{"tool": r["tool"], "arguments": json.loads(r["arguments_json"])} for r in store.all(
-        "SELECT tool, arguments_json FROM service_calls WHERE idempotency_key IS NOT NULL AND outcome='ok' ORDER BY call_id")]
+        "SELECT tool, arguments_json FROM service_calls WHERE idempotency_key IS NOT NULL AND outcome IN ('ok','pending') ORDER BY call_id")]
 
 
 def _core(actions: list[dict[str, Any]]) -> list[str]:

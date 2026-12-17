@@ -1,0 +1,57 @@
+Image of commit 5f1d853 (trp2-harness:review-5f1d853)
+1a a limit a hundred times too high (cents taken for dollars) is refused: DEFECT PRESENT
+1b a limit without a unit is refused: DEFECT PRESENT
+1c a number of days is no approval limit: DEFECT PRESENT
+1d a rule about credits does not protect refunds: DEFECT PRESENT
+1e a policy without the usual words still needs a decision: DEFECT PRESENT
+2a a pending payment stays open and keeps its key: DEFECT PRESENT
+2b an unrecognised answer stays open and keeps its key: DEFECT PRESENT
+2c a completed order does not prove the payment: DEFECT PRESENT
+2d 'Request received' does not prove the payment: DEFECT PRESENT
+2e a ticket id with the amount does not prove the payment: DEFECT PRESENT
+3 R9-1 as it was saved is refused: DEFECT PRESENT
+4a a rule about a rejection proves nothing after an approval: DEFECT PRESENT
+4b a right state that a later action overwrites fails: DEFECT PRESENT
+5 an explicit service error is no answer: DEFECT PRESENT
+
+First uncommitted candidate, in which Codex found 2c to 2e
+1a a limit a hundred times too high (cents taken for dollars) is refused: FIXED
+1b a limit without a unit is refused: FIXED
+1c a number of days is no approval limit: FIXED
+1d a rule about credits does not protect refunds: FIXED
+1e a policy without the usual words still needs a decision: FIXED
+2a a pending payment stays open and keeps its key: FIXED
+2b an unrecognised answer stays open and keeps its key: FIXED
+2c a completed order does not prove the payment: DEFECT PRESENT
+2d 'Request received' does not prove the payment: DEFECT PRESENT
+2e a ticket id with the amount does not prove the payment: DEFECT PRESENT
+3 R9-1 as it was saved is refused: FIXED
+4a a rule about a rejection proves nothing after an approval: FIXED
+4b a right state that a later action overwrites fails: FIXED
+5 an explicit service error is no answer: FIXED
+
+This candidate
+1a a limit a hundred times too high (cents taken for dollars) is refused: FIXED
+1b a limit without a unit is refused: FIXED
+1c a number of days is no approval limit: FIXED
+1d a rule about credits does not protect refunds: FIXED
+1e a policy without the usual words still needs a decision: FIXED
+2a a pending payment stays open and keeps its key: FIXED
+2b an unrecognised answer stays open and keeps its key: FIXED
+2c a completed order does not prove the payment: FIXED
+2d 'Request received' does not prove the payment: FIXED
+2e a ticket id with the amount does not prove the payment: FIXED
+3 R9-1 as it was saved is refused: FIXED
+4a a rule about a rejection proves nothing after an approval: FIXED
+4b a right state that a later action overwrites fails: FIXED
+5 an explicit service error is no answer: FIXED
+
+This candidate, the six defects of the review before
+1 an approval rule without a guard is refused: FIXED
+2 an empty answer and an inner error are not a success: FIXED
+3 a wrong answer status fails the check, privately: FIXED
+4a two times of one day are two situations: FIXED
+4b a citation without the sequence is not enough: FIXED
+4c a state that no sample shows is not invalid: FIXED
+5 a blank reply is unanswered: FIXED
+6 a question that was on its way at a crash is not sent again: FIXED

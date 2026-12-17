@@ -19,6 +19,7 @@ from .contracts import DeliverOutput
 from .gateway import Gateway, Instance, LiveWorld, Refusal
 from .mold import guards
 from .models import ModelError
+from .payments import moves_money, note_settlement
 from .routing import For, Router
 from .service import Delivery
 from .store import CredentialStore, Store, digest
@@ -30,6 +31,12 @@ EVENT_TIMEOUT_S = 280  # below the longest deadline in the contract; the front d
 
 class AppFailed(Exception):
     """The app did not finish the event. The front door tries again later, under the same action names."""
+
+
+class PaymentOpen(AppFailed):
+    """A payment of this event was sent and nothing proves its result yet. The event is tried again until something does."""
+
+    waits = True
 
 
 def free_port() -> int:
@@ -196,8 +203,20 @@ class AppHost:
         try:
             app = await self.ensure(delivery.release)
             note_decision(self.store, request.product_id, request.kind, request.payload)
-            answer = await app.send({"request_id": request.request_id, "kind": request.kind, "virtual_now": request.virtual_now,
-                                     "payload": request.payload, "duplicate_event": delivery.duplicate_event})
+            if request.kind != "approval.decided":
+                about = {n: str(t.get("description") or "") for n, t in (await app.instance.world.schemas()).items()} if self.store.open_actions(
+                    request.product_id) else {}
+                for paid in note_settlement(self.store, request.product_id, request.payload, about):
+                    log.info("the world confirmed the payment %s", paid)
+            try:
+                answer = await app.send({"request_id": request.request_id, "kind": request.kind, "virtual_now": request.virtual_now,
+                                         "payload": request.payload, "duplicate_event": delivery.duplicate_event})
+            except AppFailed as error:
+                tools = await app.instance.world.schemas()
+                if any(a["state"] == "started" and moves_money(a["action"], tools.get(a["action"]))
+                       for a in self.store.sent_actions(request.product_id, request.request_id)):
+                    raise PaymentOpen(str(error)) from None
+                raise
         finally:
             self._busy[key] -= 1
         return DeliverOutput(request_id=request.request_id, status=answer["status"],

@@ -20,8 +20,9 @@ Numbers Q1 to Q12 match section 3 of [PLAN.md](PLAN.md). Nothing here may be tre
 | Q23 | Which submission pages accept attached files? The interim and Friday pages say there is nothing to upload. | Files are prepared for every submission. | Before the interim |
 | Q21 | Partly answered 15 Dec: `deliver` does not name its run, and an endpoint has at most one open run. Still open: may one product appear in two runs? | Uses the run whose release was live on arrival. | First practice run |
 | Q22 | Partly answered 15 Dec: every changing service call takes an `idempotency_key`, and `practice_reset` is a control operation. Still open: are reads marked, and how may an uncertain `practice_reset` be retried? | Calls without a key field require read-only evidence. `practice_reset` is treated as repeatable. | Before the first practice reset |
-| Q9 | Sandbox: opening time, attempts, limits, models, and whether several Linux users are allowed | Image runs as one unprivileged user. | Thursday 12:00 |
-| Q10 | Sandbox records: several repositories, issues on a plain Git remote, and getting logs back | Keeps issues as files on a separate `issues` branch. | Thursday 12:00 |
+| Q9 | **Closed 17 Dec: no sandbox will be provided (D39).** Was: opening time, attempts, limits, models, and whether several Linux users are allowed | Image runs as one unprivileged user. | Thursday 12:00 |
+| Q10 | **Closed 17 Dec (D39).** Was: sandbox records: several repositories, issues on a plain Git remote, and getting logs back | Keeps issues as files on a separate `issues` branch. | Thursday 12:00 |
+| Q27 | What are the revised final submission instructions, now that there is no sandbox? "Similar to the interim" does not say what must be handed in. | Keeps all existing requirements. | Friday |
 
 ## For the owner
 

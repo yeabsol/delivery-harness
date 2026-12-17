@@ -1,0 +1,88 @@
+{
+ "about": "Corrections of saved checks of rehearsal L. The original file stays as it was recorded.",
+ "reasons": {
+  "R9-1": "The saved check starts with a record that says waiting_on_approval and expects nothing. No approval was ever requested in it, so it cannot test the time of waiting. The correct product asks for the approval of 18000 cents (R7), which the saved check forbids. Corrected: the message arrives, the approval is requested, and the same message arrives again while it is open. Exactly one request, no payment, no answer, no new status (R9)."
+ },
+ "checks": {
+  "R9-1": {
+   "title": "R9: the approval is requested, then the same message arrives again while it is open",
+   "rules": [
+    "R4",
+    "R7",
+    "R9"
+   ],
+   "reading": {
+    "injury_mentioned": false,
+    "loan_id": "L-901"
+   },
+   "deliveries": [
+    {
+     "kind": "message.created",
+     "now": "2027-03-10T12:00:00Z",
+     "payload": {
+      "message_id": "P-1"
+     }
+    },
+    {
+     "kind": "message.created",
+     "now": "2027-03-10T13:00:00Z",
+     "payload": {
+      "message_id": "P-1"
+     }
+    }
+   ],
+   "world": [
+    {
+     "tool": "desk_get_message",
+     "args": {
+      "message_id": "P-1"
+     },
+     "result": {
+      "status": "new",
+      "message_id": "P-1",
+      "message": {
+       "from": "ana@example.test",
+       "text": ""
+      },
+      "text": "Hello, I brought the tile cutter back (loan L-901). May I have my deposit?",
+      "replies": []
+     }
+    },
+    {
+     "tool": "loans_get",
+     "args": {
+      "loan_id": "L-901"
+     },
+     "result": {
+      "deposit": 18000,
+      "due_on": "2027-03-01",
+      "returned_on": "2027-03-01",
+      "damaged": false,
+      "refunded": 0,
+      "loan_id": "L-901",
+      "member_email": "bo@example.test",
+      "tool": "tile cutter"
+     }
+    }
+   ],
+   "expect": {
+    "calls": [
+     {
+      "tool": "chat_request_approval",
+      "args": {
+       "channel": "deposit-approvals",
+       "amount": 18000
+      }
+     }
+    ],
+    "never": [
+     "desk_reply",
+     "desk_set_status",
+     "loans_refund_deposit"
+    ],
+    "status": "deferred"
+   },
+   "id": "R9-1"
+  }
+ }
+}

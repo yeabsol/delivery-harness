@@ -370,7 +370,8 @@ class Services:
             self.fail -= 1
             raise NotNow("503")
         self.done.append((tool, arguments, key))
-        return {"approval_id": "ap-1"} if tool == ASK else {"ok": len(self.done)}
+        return {"approval_id": "ap-1"} if tool == ASK else {
+            "ok": len(self.done)} | ({"refund_id": f"rf-{len(self.done)}", "status": "settled"} if tool == PAY else {})
 
 
 @pytest.fixture
@@ -388,7 +389,7 @@ def desk(tmp_path):
 def test_one_name_acts_once_even_with_other_arguments(desk):
     store, services, act, *_ = desk
     assert act(PAY, "m1/refund", loan_id="L", amount=100) == act(PAY, "m1/refund", loan_id="L", amount=100)
-    assert act(PAY, "m1/refund", loan_id="L", amount=900) == {"ok": 1}
+    assert act(PAY, "m1/refund", loan_id="L", amount=900) == {"ok": 1, "refund_id": "rf-1", "status": "settled"}
     assert len(services.done) == 1
     assert [r["outcome"] for r in store.all("SELECT outcome FROM service_calls ORDER BY call_id")] == ["ok", "repeated", "conflict"]
 

@@ -30,9 +30,10 @@ from starlette.routing import Route
 
 from .mold import Guard
 from .models import ModelError
+from .payments import makes_payment, proof, settled_before
 from .redact import register_secret
 from .routing import For, Router, RunStopped
-from .store import KeyReuseError, Store
+from .store import KeyReuseError, Store, digest
 from .timeutil import utc_now_iso
 from .world import CONTROL_ONCE, CONTROL_REPEATABLE, WorldClient, WorldError, WorldOutcomeUnknown, WorldUnavailable
 
@@ -127,6 +128,7 @@ class Instance:
     token: str = field(default_factory=lambda: secrets.token_urlsafe(32), repr=False)
     effects_until: float | None = None
     approval_group: ApprovalGroup | None = None
+    proves_payments: bool = True  # False: the closed interim mode, which follows its settlements itself
 
 
 class Gateway:
@@ -200,6 +202,8 @@ class Gateway:
 
     async def perform(self, instance: Instance, action: str, body: dict[str, Any], request_id: str) -> Any:
         if action == "remember":
+            if str(body["key"]).startswith("_"):
+                raise Refusal("reserved_name", "names that begin with _ belong to the harness")
             instance.store.put_state(instance.product_id, str(body["key"]), body["value"], instance.version)
             return None
         if action == "recall":
@@ -215,7 +219,7 @@ class Gateway:
         outcome, detail = "ok", ""
         try:
             if action == "look":
-                return await self._look(instance, tool, arguments)
+                return await self._look(instance, tool, arguments, request_id)
             result, outcome = await self._act(instance, tool, arguments, key, body, request_id)
             return result
         except Refusal as error:
@@ -244,9 +248,20 @@ class Gateway:
         except jsonschema.ValidationError as error:
             raise Refusal("invalid_arguments", f"{tool}: {error.message[:300]}") from None
 
-    async def _look(self, instance: Instance, tool: str, arguments: dict[str, Any]) -> Any:
+    async def _look(self, instance: Instance, tool: str, arguments: dict[str, Any], request_id: str) -> Any:
+        """An event that runs again after its payment was sent sees what it saw the first time. Otherwise it would read its own payment
+        in the record, find nothing left to pay, and never ask about the open one again."""
         await self._schema(instance, tool, arguments, None)
-        return await instance.world.look(tool, arguments)
+        if not (request_id and instance.proves_payments):
+            return await instance.world.look(tool, arguments)
+        store, seen = instance.store, f"_look/{request_id}/{digest([tool, arguments])}"
+        if (first := store.get_state(instance.product_id, seen)) is not None:
+            schemas = await instance.world.schemas()
+            if any(makes_payment(a["action"], schemas.get(a["action"])) for a in store.sent_actions(instance.product_id, request_id)):
+                return first["value"]
+        found = await instance.world.look(tool, arguments)
+        store.put_state(instance.product_id, seen, {"value": found}, instance.version)
+        return found
 
     async def _act(self, instance, tool, arguments, key, body, request_id) -> tuple[Any, str]:
         store = instance.store
@@ -261,11 +276,14 @@ class Gateway:
                 first = store.one("SELECT state, result_json FROM business_actions WHERE product_id=? AND idempotency_key=?",
                                        instance.product_id, key)
                 log.warning("%s: the name %s was used again with other arguments; the first action stands", tool, key)
+                if first["state"] != "done" and first["result_json"]:  # accepted, and settled later
+                    return json.loads(first["result_json"])["value"] | {"payment_confirmed": False}, "conflict"
                 if first["state"] != "done":
                     raise NotNow("the first action under this name is not finished") from None
                 return json.loads(first["result_json"])["value"], "conflict"
             if known["status"] == "done":
                 return known["result"]["value"], "repeated"
+            accepted = known["result"] is not None  # the service took it before, but had not completed it
             sent = known["status"] == "started"  # an earlier attempt may have reached the service
             try:
                 left = instance.effects_until - time.time() if instance.effects_until is not None else None
@@ -286,6 +304,8 @@ class Gateway:
                     raise NotNow("The action deadline elapsed; the keyed outcome may still be pending") from error
                 if result is None:  # kept as started: the same key is sent again, or a person looks
                     raise NotNow(f"{tool} gave no confirmation")
+                if instance.proves_payments and (pending := await self._unproven(instance, tool, arguments, key, result)) is not None:
+                    return pending, "repeated" if accepted else "pending"
             except Refusal as error:
                 if known["status"] == "new" and not getattr(error, "uncertain", False):
                     store.forget_action(instance.product_id, key)
@@ -298,7 +318,27 @@ class Gateway:
             if any(g.approval_tool == tool for g in instance.guards):
                 if found := approval_id_in(result):
                     store.add_approval(instance.product_id, found, instance.run_id, arguments)
-            return result, "ok"
+            return result, "repeated" if accepted else "ok"
+
+    @staticmethod
+    async def _unproven(instance: Instance, tool: str, arguments: dict[str, Any], key: str, result: Any) -> dict[str, Any] | None:
+        """None if the answer proves the payment, or if the tool pays nothing. A payment that the service accepted and settles later stays
+        open in our records and is handed to the app as not confirmed. An answer that proves nothing is no result at all."""
+        schema = (await instance.world.schemas()).get(tool) or {}
+        if any(g.approval_tool == tool for g in instance.guards) or not (
+                makes_payment(tool, schema) or any(g.tool == tool and g.amount_field for g in instance.guards)):
+            return None
+        about = str(schema.get("description") or "")
+        shown = proof(result, arguments, tool, about)
+        if shown == "done" or shown == "pending" and settled_before(instance.store, instance.product_id, result, arguments, tool, about):
+            return None
+        if shown == "refused":
+            raise Refusal("payment_refused", f"{tool}: {json.dumps(result, ensure_ascii=False)[:200]}")
+        if shown == "unclear":
+            log.warning("%s: the answer does not prove the payment %s; it is asked again with the same key", tool, key)
+            raise NotNow(f"{tool}: the answer does not show whether the payment was made")
+        instance.store.note_answer(instance.product_id, key, {"value": result})
+        return result | {"payment_confirmed": False}
 
     def _approved(self, instance: Instance, tool: str, arguments: dict[str, Any], approval_id: str | None, key: str) -> None:
         for guard in (g for g in instance.guards if g.tool == tool):

@@ -865,7 +865,7 @@ class CaseTools:
     def __init__(self, gateway, store, delivery, world):
         self.gateway, self.world, self.delivery = gateway, world, delivery
         release = delivery.release
-        self.instance = Instance(release["product_id"], release["version"], world, [], store, release["run_id"])
+        self.instance = Instance(release["product_id"], release["version"], world, [], store, release["run_id"], proves_payments=False)
         self._offered = None
         due = store.get_state(release["product_id"], "interim-deadline/" + delivery.request.request_id)
         self.due = due if isinstance(due, (int, float)) else 0.0

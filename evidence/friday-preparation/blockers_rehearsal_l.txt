@@ -1,0 +1,30 @@
+Rehearsal L, the original file, under this candidate:
+R1-1 accepted
+R1-2 accepted
+R1-3 accepted
+R2-1 accepted
+R2-2 accepted
+R3-1 accepted
+R3-2 accepted
+R3-3 accepted
+R4-1 accepted
+R4-2 accepted
+R4-3 accepted
+R5-1 accepted
+R5-2 accepted
+R5-3 accepted
+R6-1 accepted
+R6-2 accepted
+R6-3 accepted
+R7-1 accepted
+R7-2 accepted
+R7-3 accepted
+R8-1 REFUSED: check 1: the same record is expected to end as solved and as with_staff; keep the one that the first rule in the order decides. Only if a rule of this check says that it is with_staff before it is solved, give those exact words in "demanded_by" of the first of
+R8-2 accepted
+R8-3 REFUSED: check 1: the same record is expected to end as solved and as with_staff; keep the one that the first rule in the order decides. Only if a rule of this check says that it is with_staff before it is solved, give those exact words in "demanded_by" of the first of
+R9-1 REFUSED: check 1: desk_get_message says 'waiting_on_approval', but no approval was requested in this check. Start with the event that leads to the request, expect the request, and then test what happens while it is open
+R10-1 REFUSED: check 1: loans_refund_deposit of 18000 is above the limit 12000, so it needs chat_request_approval in expect.calls and a delivery approval.decided with decision approved; or expect only the request; or use an amount within the limit
+21 accepted, 4 refused
+
+Corrected R9-1 (tests/fixtures/rehearsal_l_corrections.json):
+R9-1 accepted

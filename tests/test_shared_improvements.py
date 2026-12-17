@@ -45,12 +45,12 @@ def test_the_three_checks_that_blocked_rehearsal_l_are_refused(name, about, reas
 
 
 def test_the_other_saved_checks_are_still_accepted():
-    bad = {"R10-1", "R8-1", "R8-3"}
+    bad = {"R10-1", "R8-1", "R8-3", "R9-1"}  # R9-1: see rehearsal_l_corrections.json
     accepted = []
     for name in sorted(SAVED.keys() - bad):
         accepted += look(saved(name), about=name.partition("-")[0] if name.partition("-")[0] in SAVED[name]["rules"] else SAVED[name]["rules"][0],
                          others=accepted)
-    assert {c["id"] for c in accepted} == SAVED.keys() - bad and len(accepted) == 22
+    assert {c["id"] for c in accepted} == SAVED.keys() - bad and len(accepted) == 21
 
 
 def test_a_payment_above_the_limit_needs_the_request_and_the_approval():

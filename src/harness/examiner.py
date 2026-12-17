@@ -47,7 +47,9 @@ How it works:
 - Where a guard has no settled limit, every amount needs an approval. An amount above an approval limit can never be paid without its approval. Expect only the request, or the request, the approval and the payment.
 - A record ends in one state. Where two rules name different final states, the first rule in the order decides. Expect an earlier state
   only if a rule of this check says that it comes before the next one; then quote those words in "demanded_by" of the earlier call.
-- Use only states that real records, tools or rules have. To test a case that waits, send the event that makes it wait.
+  The quoted rule must fit the events of this check: a rule about a rejection proves nothing after an approval.
+- Use only states that real records, tools or rules have. To test a case that waits, send the event that makes it wait, and expect the request:
+  a record that only says it waits has no open request behind it. Then send the next event, if the rule is about what happens meanwhile.
 - Two checks of the same situation must expect the same.
 - Count days carefully from "now". Choose times in the middle of the day. Prefer simple numbers.
 - Wording is not compared. "text_contains": only words that the rules demand literally, such as a signature. If

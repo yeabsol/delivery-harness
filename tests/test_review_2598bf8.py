@@ -129,7 +129,7 @@ def test_acknowledgements_of_control_steps_are_a_success():
 def test_an_unconfirmed_payment_stays_open_and_is_repeated_with_its_key(tmp_path):
     """From the generated app's call to the service and back, over real MCP."""
     unclear = envelope(None)
-    world = EnvelopeWorld(unclear, unclear, envelope({"refund": "rf-1"}))
+    world = EnvelopeWorld(unclear, unclear, envelope({"refund_id": "rf-1", "status": "settled"}))
     store = store_in(tmp_path)
 
     async def work(live):
@@ -138,8 +138,8 @@ def test_an_unconfirmed_payment_stays_open_and_is_repeated_with_its_key(tmp_path
         with pytest.raises(NotNow):
             await gateway.perform(instance, "act", body, "rq")
         assert store.one("SELECT state FROM business_actions")["state"] == "started"
-        assert await gateway.perform(instance, "act", body, "rq") == {"refund": "rf-1"}
-        assert await gateway.perform(instance, "act", body, "rq") == {"refund": "rf-1"}
+        for _ in range(2):
+            assert await gateway.perform(instance, "act", body, "rq") == {"refund_id": "rf-1", "status": "settled"}
     through(world, work)
     assert world.keys == ["p/refund/case"] * 3
     assert store.one("SELECT state FROM business_actions")["state"] == "done"
