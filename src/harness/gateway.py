@@ -28,7 +28,7 @@ from starlette.requests import Request
 from starlette.responses import JSONResponse
 from starlette.routing import Route
 
-from .consent import Denied, allowed_before, case_of, covers, exempt, make_record, reserve, shown, terms, within_limit
+from .consent import Denied, allowed_before, case_of, check_record, covers, exempt, make_record, reserve, shown, terms, within_limit
 from .mold import Guard
 from .models import ModelError
 from .payments import confirm, makes_payment, moves_money, proof
@@ -299,7 +299,7 @@ class Gateway:
                 await self._approved(instance, tool, arguments, body.get("approval_id"), key, request_id)
                 record = self._record(instance, tool, arguments, body.get("approves"), request_id)
                 try:
-                    told = shown(arguments, record, (await instance.world.schemas()).get(tool)) if record else arguments
+                    told = shown(arguments, record, tool, await instance.world.schemas()) if record else arguments
                 except Denied as error:
                     raise Refusal(error.code, error.message) from None
                 if reason := store.stopped(instance.run_id):  # again: checking the approval can ask other services and take time
@@ -373,6 +373,11 @@ class Gateway:
         if not instance.proves_payments:
             return self._approved_interim(instance, tool, arguments, approval_id, key)
         case = case_of(instance.store, instance.product_id, request_id)
+        if any(g.tool == tool for g in instance.guards) or moves_money(tool, (await instance.world.schemas()).get(tool)):
+            try:
+                check_record(instance, case, tool, arguments)
+            except Denied as error:
+                raise Refusal(error.code, error.message) from None
         version, guards = terms(instance, case, key)
         mine = [g for g in guards if g.tool == tool]
         if not mine and not allowed_before(instance, version, tool) and (

@@ -34,6 +34,7 @@ class Guard:
     currency: str | None = None  # of the limit; needed where a payment names its own currency
     per: str | None = None  # the record whose payments are added up before they are compared with the limit: an argument, an event field, or "case"
     unless: tuple[dict[str, Any], ...] = ()  # facts that the harness checks itself; only if all hold, no approval is needed
+    unit: Any = None  # (small unit such as cents?, currency) of its amounts; "unknown": discovery could not settle it; None: from before this field
 
 
 SHAPE = """{
@@ -142,7 +143,7 @@ def check_mold(mold: Any, tools: dict[str, dict[str, Any]], answers: int | Set[i
 
 def guards(mold: dict[str, Any]) -> list[Guard]:
     return [Guard(g["tool"], g.get("amount_field"), g.get("limit"), g.get("approval_tool"), g.get("approval_amount_field"),
-                  g.get("currency"), g.get("per"), tuple(g.get("unless") or ())) for g in mold["guards"]]
+                  g.get("currency"), g.get("per"), tuple(g.get("unless") or ()), g.get("unit")) for g in mold["guards"]]
 
 
 def free(mold: dict[str, Any]) -> frozenset[str]:

@@ -2,8 +2,18 @@
 
 Thursday 17 December 2026. Branch `service-examples`. Compare with `git diff 5878c6f HEAD -- src tests scripts`. Not deployed, not pushed.
 
-**Your new scripts have not reached us.** There is no folder for `5878c6f` in either checkout and no new script on this computer that we could find. The cases were rebuilt from
-the coordinator's description. Please run your originals on this candidate, and save them under `evidence/independent-review-5878c6f/`.
+Your scripts arrived while `f41468a` was being tested. They are in `evidence/independent-review-5878c6f/`, unchanged. Your probes of `f41468a` showed three more gaps,
+which this candidate closes:
+
+| Your probe | Now | Where |
+|---|---|---|
+| `verify-f41468a.py`: 18000 cents and 18000 dollars read the same | The text also says the money, such as `amount=18000 [= 180.00 USD]`. Discovery writes the unit into the guard. If nobody knows the unit, or the service contradicts it, the request is held. | `consent.py`: `money_facts`; `approvals.py`: `note_units` |
+| `verify-f41468a.py`: an error with `trace_id` or `http_status` was a sample | Fields that only trace a call do not count. An answer is a record if it names itself, such as with a `refund_id`. | `discovery.py`: `service_error` |
+| `f41468a-case-attribution.py`: the event of loan B paid for loan A | The payment must be for the record that the event names. If the event names none and an older case already had this record, a payment that its policy does not know waits for a person. | `consent.py`: `check_record` |
+
+Two of your scripts now end with an exception, and that is the correction: `reproduce.py` and `verify-f41468a.py` stop at `WorldUnavailable`, because an unreachable service leaves
+discovery open. So the paid-call probe at the end of `reproduce.py` is not reached; `test_no_paid_model_is_ever_asked_also_not_with_a_budget` covers it. `discovery-restart.py` ends because
+the finished interview no longer ends discovery, and the script has no pipeline to go on with.
 
 ## What changed
 
@@ -24,7 +34,8 @@ the coordinator's description. Please run your originals on this candidate, and 
 
 - **Paid models:** the budget is checked before a call. Several calls at once could pass it before the first one reports its price. So paid models stay off until a call reserves
   its highest price first. Gemini and Groq count as free because our accounts have no billing; the harness cannot check that.
-- The text names the fields of the service as they are, such as `amount=18000`. The unit is shown only as a currency.
+- A new message about an old loan counts as a new case, except for a kind of payment that the old policy does not know. Limits follow the case of the event.
+- A person, such as a `member_id`, does not tie a new case to an old one.
 - A single word under a name that we do not know as text, such as `channel`, is passed on unchanged.
 - Explanations inside the payment itself, such as a `note` to the customer, are not shown to the approver, because nothing confirms them.
 - If the terms of an older version are unknown, a guarded payment waits for a person's approval, and any other payment is refused.
@@ -39,8 +50,9 @@ check that.
 
 ## Evidence in `evidence/friday-preparation/`
 
-- `review_5878c6f.txt`: your two older scripts on this candidate.
-- `review_5878c6f_tests.txt` (added in the commit after the candidate): full suite, payment runs, planted bugs.
+- `review_f41468a.txt`: all your scripts on this candidate.
+- `review_5878c6f_tests.txt`: the tests of `f41468a`.
+- `review_f41468a_tests.txt` (added in the commit after the candidate): full suite, payment runs, planted bugs.
 
 ## Verdicts requested
 

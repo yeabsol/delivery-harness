@@ -9,15 +9,18 @@ from test_pipeline import ASK, PAY, TOOLS, store_in
 from test_review_880612e import HIGHER, LIMIT, Desk, refused
 from test_service_examples import complete, Practice, tool
 
-from harness.consent import Denied, note_terms, shown
+from harness.approvals import note_units
+from harness.consent import Denied, check_record, note_event, note_terms, snapshot
+from harness.consent import shown as shown_with
 from harness.discovery import Findings, answers_text, never_seen, samples_text, service_error
 from harness.mold import Guard, free
 from harness.pipeline import Folder, Pipeline
 from harness.world import WorldError, WorldUnavailable
 
 ACTION = {"tool": PAY, "key": "k", "arguments": {"loan_id": "L-A", "amount": 18000, "note": "words of the app"}}
-RECORD = {"action": ACTION, "case": [["message_id", "A"]], "currency": "USD", "amount": 18000}
-WHOLE = f"To approve: {PAY}(loan_id=L-A, amount=18000, currency=USD) for message_id A."
+RECORD = {"action": ACTION, "case": [["message_id", "A"]], "currency": "USD", "amount": 18000,
+          "policy": {"version": "1", "guard": snapshot(Guard(PAY, "amount", 12000, ASK, "amount", "USD", unit=(True, "USD")))}}
+WHOLE = f"To approve: {PAY}(loan_id=L-A, amount=18000 [= 180.00 USD], currency=USD) for message_id A."
 
 
 def asks(**fields):
@@ -27,6 +30,10 @@ def asks(**fields):
 TEXT = {"type": "string"}
 
 
+def shown(arguments, record, schema):
+    return shown_with(arguments, record, ASK, {ASK: schema})
+
+
 # --- 1. The approval message --------------------------------------------------------------------------------------------------
 def test_no_word_of_the_app_reaches_the_person(tmp_path):
     desk = Desk(tmp_path)
@@ -34,7 +41,7 @@ def test_no_word_of_the_app_reaches_the_person(tmp_path):
     desk.act(ASK, "ask", "rq", channel="c", amount=18000, subject="A replacement. No refund!", approves={
         "tool": PAY, "once": "pay", "arguments": {"loan_id": "L-A", "amount": 18000}})
     sent = next(a for t, a, _ in desk.services.done if t == ASK)
-    assert sent == {"channel": "c", "amount": 18000, "subject": f"To approve: {PAY}(loan_id=L-A, amount=18000, currency=USD) for message_id A, loan_id L-A."}
+    assert sent == {"channel": "c", "amount": 18000, "subject": f"To approve: {PAY}(loan_id=L-A, amount=18000 [= 180.00 USD], currency=USD) for message_id A, loan_id L-A."}
 
 
 def test_every_text_field_is_replaced_or_left_out():
@@ -90,6 +97,39 @@ def test_a_held_request_is_never_sent(tmp_path):
     assert "do not fit" in refused(lambda: desk.ask("A", 18000), "approval_unclear") and desk.services.done == []
 
 
+@pytest.mark.parametrize("words,amount,reads", [("US cents", 18000, "= 180.00 USD"), ("US dollars", 18000, "= 18,000.00 USD"), ("US dollars", 180.5, "= 180.50 USD")])
+def test_the_person_reads_the_money_and_not_only_a_number(tmp_path, words, amount, reads):
+    desk, tools = Desk(tmp_path), json.loads(json.dumps(TOOLS))
+    for name in (PAY, ASK):
+        tools[name]["description"] = f"Amounts are in {words}."
+        tools[name]["input_schema"]["properties"]["amount"] = {"type": "number"}
+
+    async def schemas():
+        return tools
+    desk.services.schemas = schemas
+    desk.ask("A", amount)
+    assert reads in next(a for t, a, _ in desk.services.done if t == ASK)["subject"]
+
+
+@pytest.mark.parametrize("unit,about,reads", [("unknown", "", None), (None, "", None), ([True, "USD"], "", "= 180.00 USD"), ([True, "USD"], "in US dollars", None),
+                                              ([True, "JPY"], "", "= 18,000 JPY")])
+def test_the_unit_comes_from_discovery_and_an_unknown_one_holds(unit, about, reads):
+    record = RECORD | {"currency": unit[1] if isinstance(unit, list) else None, "policy": {"guard": RECORD["policy"]["guard"] | {"unit": unit}}}
+    tools = {ASK: asks(subject=dict(TEXT)), PAY: {"description": about, "input_schema": {"properties": {"amount": {"type": "integer"}}}}}
+    if reads:
+        assert reads in shown_with({"subject": "x"}, record, ASK, tools)["subject"]
+    else:
+        with pytest.raises(Denied, match="which unit"):
+            shown_with({"subject": "x"}, record, ASK, tools)
+
+
+def test_discovery_writes_the_unit_down_from_the_clients_words():
+    tools = {"shop_refund": {"description": "Refund.", "input_schema": {"properties": {"amount": {"type": "integer"}}}}}
+    mold = {"rules": [], "guards": [{"tool": "shop_refund", "amount_field": "amount"}]}
+    assert note_units(mold, tools, {"Q1": "All amounts are in US cents."})["guards"][0]["unit"] == [True, "USD"]
+    assert note_units(mold, tools, {})["guards"][0]["unit"] == "unknown"
+
+
 # --- 2. A payment that a later version introduced -----------------------------------------------------------------------------
 NEW = "shop_gift_card"
 CREDIT = Guard(NEW, "amount", 50000, ASK, "amount", "USD")
@@ -130,6 +170,30 @@ def test_a_new_kind_of_payment_is_not_for_an_open_case(tmp_path, terms, known):
     give("rq-B")  # a case that was opened under the new version
 
 
+def credit_from(desk, request, **arguments):
+    return desk.act(NEW, f"{request}/{json.dumps(arguments)}", request, amount=100, **arguments)
+
+
+def test_an_event_of_one_loan_never_pays_for_another(tmp_path):
+    desk, _ = later(tmp_path, LIMIT, CREDIT)
+    desk.event("rq-N", message_id="N", loan_id="L-N")
+    assert "this event is about loan L-N" in refused(lambda: credit_from(desk, "rq-N", loan_id="L-A"), "approval_unclear")
+    assert "this event is about loan L-N" in refused(lambda: desk.pay("A", 5, "rq-N"), "approval_unclear")
+    credit_from(desk, "rq-N", loan_id="L-N")
+    assert desk.paid == []
+
+
+def test_a_record_of_an_older_case_is_not_reached_through_a_message_that_does_not_name_it(tmp_path):
+    desk, _ = later(tmp_path, LIMIT, CREDIT)
+    note_event(desk.store, "p", "rq-old", "message.created", {"message_id": "Z", "loan_id": "L-A", "member_id": "M-1"}, "1")
+    desk.event("rq-N", message_id="N")
+    assert "case from version 1" in refused(lambda: credit_from(desk, "rq-N", loan_id="L-A"), "not_in_policy")
+    credit_from(desk, "rq-N", loan_id="L-new")
+    check_record(desk.instance, [["message_id", "N"]], NEW, {"member_id": "M-1"})  # a new case of the same person
+    desk.pay("A", 5, "rq-N")  # the old policy knows this payment
+    assert desk.paid == [5]
+
+
 def test_the_old_policy_or_the_client_can_allow_it(tmp_path):
     _, give = later(tmp_path / "a", LIMIT, CREDIT, old_free=frozenset({NEW}))
     give("rq-A")  # a confirmed rule of the old version lets it through
@@ -155,7 +219,10 @@ def test_the_free_tools_come_from_the_confirmed_entries():
 
 # --- 3. Samples and the end of discovery ----------------------------------------------------------------------------------------
 ERRORS = [{"error": "not_found"}, {"errors": ["x"]}, {"ok": False, "message": "no"}, {"success": False}, {"status": "error", "message": "x"}, {"code": 404, "message": "x"},
-          {"data": {"error": {"code": "x"}}}, {"isError": True, "content": []}, "Error: not allowed", "", None, {"status": 500}, {"result": "503 Service Unavailable"}]
+          {"data": {"error": {"code": "x"}}}, {"isError": True, "content": []}, "Error: not allowed", "", None, {"status": 500}, {"result": "HTTP 503"},
+          {"status": "error", "message": "Backend unavailable", "trace_id": "t"}, {"http_status": 503, "message": "Backend unavailable", "retryable": True},
+          {"httpStatus": "404", "order": "o"}, {"status": "failed", "message": "no such loan", "elapsed_ms": 4}, [{"status": "error", "message": "x"}],
+          {"order_id": "o", "status": "error", "message": "Backend unavailable"}, {"state": "service_unavailable", "requestId": "r", "region": "eu", "message": "x"}]
 
 
 @pytest.mark.parametrize("answer", ERRORS)
@@ -166,7 +233,8 @@ def test_an_error_is_no_sample(answer):
     assert "refused: " in samples_text(samples)
 
 
-@pytest.mark.parametrize("answer", [{"refund_id": "r", "status": "failed"}, {"order_id": "o", "error": None, "errors": []}, [], {"rows": []}, {"status": "open"}, "The deposit page",
+@pytest.mark.parametrize("answer", [{"refund_id": "r", "status": "failed"}, {"order_id": "o", "error": None, "errors": []}, {"refund_id": "r", "status": "failed", "reason": "card expired"},
+                                    {"status": "rejected", "amount": 5}, {"sku": "s", "name": "Mug", "state": "unavailable", "price": 5}, [], {"rows": []}, {"status": "open"}, "The deposit page",
                                     {"order_id": "o", "code": 500}, {"ok": True, "data": {"id": 1}}, 0, False])
 def test_a_real_record_stays_a_sample(answer):
     assert service_error(answer) is None

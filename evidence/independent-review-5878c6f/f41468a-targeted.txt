@@ -1,0 +1,11 @@
+SERVICE UNIT cents (True, 'USD')
+HUMAN APPROVAL cents 'To approve: loans_refund_deposit(loan_id=L-A, amount=18000, currency=USD) for message_id A, loan_id L-A.'
+SYNTHETIC PAYMENT cents [18000]
+SERVICE UNIT dollars (False, 'USD')
+HUMAN APPROVAL dollars 'To approve: loans_refund_deposit(loan_id=L-A, amount=18000, currency=USD) for message_id A, loan_id L-A.'
+SYNTHETIC PAYMENT dollars [18000]
+CLASSIFIED {'status': 'error', 'message': 'Backend unavailable'} {"status": "error", "message": "Backend unavailable"}
+CLASSIFIED {'status': 'error', 'message': 'Backend unavailable', 'trace_id': 'synthetic'} None
+CLASSIFIED {'http_status': 503, 'message': 'Backend unavailable', 'retryable': True} None
+CLASSIFIED {'refund_id': 'demo', 'status': 'failed'} None
+DISCOVERY SHAPE WITH TRACE [] - loans_find -> seen in 1 real answer: {status: text, message: text, trace_id: text}

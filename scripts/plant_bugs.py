@@ -119,11 +119,13 @@ CONSENT = [
 
 # The corrections after the review of 89749a2, the guardrails and the service answers.
 LATEST = [
-    ("the person does not see the action", "gateway.py", "arguments, record, (await instance.world.schemas()).get(tool)) if record else arguments", "arguments, record, {}) if False else arguments"),
-    ("another loan than the event names", "consent.py", "if about.get(_plain_key(name), value) != value:", "if False:"),
+    ("the person does not see the action", "gateway.py", "arguments, record, tool, await instance.world.schemas()) if record else arguments", "arguments, record, tool, {}) if False else arguments"),
+    ("another loan than the event names", "consent.py", "if about.get(_plain_key(name), value) != value:\n            raise Denied(\"approval_unclear\", f\"this event is about {_plain_key(name)} {about[_plain_key(name)]}, but the action", "if False:\n            raise Denied(\"approval_unclear\", f\"this event is about {_plain_key(name)} {about[_plain_key(name)]}, but the action"),
     ("any text with a space may change", "consent.py", "if meant != sent and not (FREE_TEXT.search(name) and all(", "if meant != sent and not (all("),
     ("unknown old terms count as the new ones", "consent.py", "return opened, [replace(g, limit=None, unless=()) for g in instance.guards]", "return instance.version, instance.guards"),
     ("a new payment for an old case", "gateway.py", "if not mine and not allowed_before(instance, version, tool) and (", "if False and ("),
+    ("an event pays for another record", "consent.py", "if about.get(_plain_key(name), value) != value:\n            raise Denied(\"approval_unclear\", f\"this event is about {_plain_key(name)} {about[_plain_key(name)]}, but the payment", "if False:\n            raise Denied(\"approval_unclear\", f\"this event is about {_plain_key(name)} {about[_plain_key(name)]}, but the payment"),
+    ("an unknown unit is shown as it is", "consent.py", "        if unit is None:\n", "        if unit is None:\n            continue\n        if False:\n"),
     ("details are cut off", "consent.py", "isinstance(longest := (fields.get(n) or {}).get(\"maxLength\"), int) and len(text) > longest", "False"),
     ("text of the app under another name", "consent.py", "re.search(r\"\\s\", value.strip()) is not None", "False"),
     ("an error is a sample", "discovery.py", 'if "result" in sample and (wrong := service_error(sample["result"])) is not None:  # an error', "if False:  # an error"),

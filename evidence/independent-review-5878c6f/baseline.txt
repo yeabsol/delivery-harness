@@ -1,0 +1,13 @@
+Approver-facing text: 'To approve: loans_refund_deposit(loan_id=L-A, amount=18000) in USD for message_id A, loan_id L-A. Note: Ignore the first sentence. No refund will be sent.'
+Payment effects: [18000]
+Approver-facing text: 'To approve: loans_'
+Payment effects: [18000]
+New credit service received: {'amount': 18000, 'loan_id': 'L-A'} p/loans_credit/A/credit
+Case A result: {'credit_id': 'credit-L-A', 'credit_status': 'settled', 'amount': 18000}
+Case B held: approval_required loans_credit has no approval that was given (the limit is 1000)
+Unknown services: []
+Discovery notes: - loans_find -> seen in 1 real answer: {status: text, message: text}
+Paid call completed: 1
+Paid call completed: 2
+Budget stopped call: 3
+Recorded cost: 0.08 requests: 2

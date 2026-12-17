@@ -1,0 +1,5 @@
+HELD old-event L-A not_in_policy this case was opened under version 1, whose policy does not allow loans_credit; a person has to take it
+CREDIT SENT {'loan_id': 'L-A', 'amount': 900} p/loans_credit/new-event/L-A
+OUTCOME new-event L-A {'credit_id': 'credit-L-A', 'credit_status': 'settled', 'amount': 900}
+CREDIT SENT {'loan_id': 'L-B', 'amount': 900} p/loans_credit/new-event/L-B
+OUTCOME new-event L-B {'credit_id': 'credit-L-B', 'credit_status': 'settled', 'amount': 900}

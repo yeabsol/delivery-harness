@@ -1,0 +1,81 @@
+Running C:\Users\Dell\Desktop\trp-week2\evidence\independent-review-5878c6f\reproduce.py
+practice call loans_find answered with a passing error: {"status": "error", "message": "Backend unavailable"}
+Traceback (most recent call last):
+  File "<stdin>", line 109, in <module>
+  File "<stdin>", line 82, in unfamiliar_response
+  File "/app/tests/test_service_examples.py", line 47, in complete
+    unknown = asyncio.run(discovery.complete_samples(**options))
+Approver-facing text: 'To approve: loans_refund_deposit(loan_id=L-A, amount=18000, currency=USD) for message_id A, loan_id L-A.'
+Payment effects: [18000]
+Approval held: approval_unclear the details of the action do not fit into the approval request; a person has to take the case
+Payment effects: []
+Case A held: not_in_policy this case was opened under version 1, whose policy does not allow loans_credit; a person has to take it
+Case B held: approval_required loans_credit has no approval that was given (the limit is 1000)
+              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/local/lib/python3.12/asyncio/runners.py", line 195, in run
+    return runner.run(main)
+           ^^^^^^^^^^^^^^^^
+  File "/usr/local/lib/python3.12/asyncio/runners.py", line 118, in run
+    return self._loop.run_until_complete(task)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/local/lib/python3.12/asyncio/base_events.py", line 691, in run_until_complete
+    return future.result()
+           ^^^^^^^^^^^^^^^
+  File "/app/src/harness/discovery.py", line 563, in complete_samples
+    found = await self._look(name, arguments, strict=True)
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/app/src/harness/discovery.py", line 482, in _look
+    raise WorldUnavailable(f"{tool}: {wrong}")
+harness.world.WorldUnavailable: loans_find: {"status": "error", "message": "Backend unavailable"}
+Exit code: 1
+Running C:\Users\Dell\Desktop\trp-week2\evidence\independent-review-5878c6f\discovery-restart.py
+Traceback (most recent call last):
+  File "<stdin>", line 15, in <module>
+  File "/usr/local/lib/python3.12/asyncio/runners.py", line 195, in run
+    return runner.run(main)
+           ^^^^^^^^^^^^^^^^
+  File "/usr/local/lib/python3.12/asyncio/runners.py", line 118, in run
+    return self._loop.run_until_complete(task)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/local/lib/python3.12/asyncio/base_events.py", line 691, in run_until_complete
+    return future.result()
+           ^^^^^^^^^^^^^^^
+  File "/app/src/harness/pipeline.py", line 238, in _discover
+    async with self._stage(order, "discover", route="interview") as entry:
+               ^^^^^^^^^^^
+AttributeError: 'NoneType' object has no attribute '_stage'
+Exit code: 1
+Running C:\Users\Dell\.codex\visualizations\2026\12\14\01a27642-9f9a-7102-b106-fccc23bf8f1e\review-f41468a\evidence\independent-review-89749a2\reproduce.py
+PASS conflicting approval request: got 'held'; expected 'held'
+PASS stable key with a changed loan identifier containing spaces: got 'held'; expected 'held'
+First-seen version: 1 old terms: None
+PASS first payment after a switch still uses the old limit: got 'held'; expected 'held'
+PASS mismatched refund amount outside the nested record: got 'unclear'; expected 'unclear'
+PASS contradictory refund amounts in one response: got 'unclear'; expected 'unclear'
+PASS approval explicitly due on document.received, event field None: got [(1, 1)]; expected [(1, 1)]
+PASS approval explicitly due on document.received, event field 2: got [(1, 1)]; expected [(1, 1)]
+Exit code: 0
+Running C:\Users\Dell\.codex\visualizations\2026\12\14\01a27642-9f9a-7102-b106-fccc23bf8f1e\review-f41468a\evidence\independent-review-880612e\reproduce.py
+PASS EUR threshold on USD service: got True; expected True
+PASS conditional exemption on an ordinary charge: got 'held'; expected 'held'
+PASS second 7,000 leg of a case capped at 12,000: got 'held'; expected 'held'
+PASS case B for 18,000 with case A's 15,000 approval: got 'held'; expected 'held'
+PASS equal approved amount on a different case: got 'held'; expected 'held'
+PASS correct case above the amount actually approved: got 'held'; expected 'held'
+PASS version 1 limit on an open case: got 'held'; expected 'held'
+PASS same open case after version 2 raises the limit: got 'held'; expected 'held'
+Synthetic effects: []
+PASS completed order: got 'unclear'; expected 'unclear'
+PASS request receipt: got 'unclear'; expected 'unclear'
+PASS support ticket and amount: got 'unclear'; expected 'unclear'
+PASS nested refund for another order and currency: got 'unclear'; expected 'unclear'
+PASS early settlement and duplicate responses: got ('settled', 'settled'); expected ('settled', 'settled')
+PASS early settlement journal state: got 'done'; expected 'done'
+PASS same action sent once: got ['p/refund/case']; expected ['p/refund/case']
+PASS R9-1 when approval is requested only on the second delivery: got False; expected False
+R9-1 delivery marks: [0, 1], actions: [{'tool': 'chat_request_approval', 'arguments': {'channel': 'deposit-approvals', 'subject': 'Deposit L-901', 'amount': 18000}, 'event': 1}]
+PASS Keep the record in with_staff. On the next staff-completed event, set it to solved.: got True; expected True
+PASS After staff rejects, set with_staff first, then set solved on the next staff-completed event.: got True; expected True
+PASS nested backend error is unanswered: got None; expected None
+PASS ordinary policy statement is preserved: got 'Damaged items qualify.'; expected 'Damaged items qualify.'
+Exit code: 0

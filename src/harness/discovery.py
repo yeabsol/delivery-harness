@@ -15,7 +15,7 @@ from collections.abc import Awaitable, Callable
 from dataclasses import dataclass, field
 from typing import Any
 
-from .approvals import CONFIRMED, hold, name_proof, paying
+from .approvals import CONFIRMED, hold, name_proof, note_units, paying
 from .gateway import refusal_code, takes_key
 from .mold import SHAPE, check_approvals, check_mold, check_order, speaks_of_approval
 from .routing import For, Router
@@ -206,22 +206,34 @@ def _is_error(part: dict[str, Any]) -> bool:
         _ERROR_STATE.search(code) or code.strip() and "answer" not in part)
 
 
-_SHORT = {"status", "state", "message", "detail", "details", "reason", "code", "type", "title", "request_id", "retry_after", "timestamp", "data", "result", "response", "path"}
+_SAYS = {"message", "msg", "detail", "details", "reason", "description", "status_text", "hint"}
+_SHORT = {*_SAYS, "status", "state", "code", "type", "title", "outcome", "data", "result", "response", "body", "path", "instance", "retryable", "retry_after",
+          "timestamp", "time", "service", "tool"}
+_TRACE = re.compile(r"^(?:trace|span|request|correlation|session|log|error|incident|support|call|transaction_trace|debug)(?:_|$)|^x_", re.I)
+_OWN = re.compile(r"(?:^|_)(?:id|number|no|ref|reference|key|email|name)$", re.I)
+_BROKEN = re.compile(r"(?:\w+[_ -])?(?:error|exception|unavailable|time[d_ -]*out)", re.I)
 
 
 def service_error(answer: Any) -> str | None:
-    """The text of an error that came as a normal answer, such as {"error": "timeout"}. None for a real answer. A record may itself have the
-    state "failed"; that is an error only if the answer holds nothing but the message."""
+    """The text of an error that came as a normal answer, such as {"error": "timeout"}. None for a real answer. A record may itself have the state
+    "failed", with a reason. It is a record if it names itself, as with a refund_id; fields that only help to trace a call do not count."""
     if answer is None or isinstance(answer, str) and (not answer.strip() or SERVICE_ERROR.match(answer)):
         return str(answer or "empty answer")
+    if isinstance(answer, list):
+        found = [service_error(a) for a in answer if isinstance(a, dict)]
+        return found[0] if found and len(found) == len(answer) and all(found) else None
     if not isinstance(answer, dict):
         return None
-    said = [answer.get(k) for k in ("status", "state", "type", "code", "status_code", "http_status")]
-    if any(answer.get(k) for k in ("error", "errors", "exception", "error_code", "error_message")) or any(answer.get(k) is False for k in ("ok", "success")) or any(
-            answer.get(k) is True for k in ("is_error", "isError")) or any(type(n) is int and 400 <= n <= 599 for n in said) and set(map(str.lower, answer)) <= _SHORT or any(
-            isinstance(s, str) and _ERROR_STATE.search(s.strip()) for s in said) and set(map(str.lower, answer)) <= _SHORT:
+    part = {re.sub(r"(?<=[a-z])(?=[A-Z])|-", "_", str(k)).lower(): v for k, v in answer.items()}
+    words = [str(part[k]).strip() for k in ("status", "state", "type", "code", "outcome") if isinstance(part.get(k), (str, int)) and not isinstance(part[k], bool)]
+    facts = {k for k in part if not _TRACE.search(k)} - _SHORT
+    says, named = any(part.get(k) for k in _SAYS), any(_OWN.search(k) and part[k] not in (None, "") for k in facts)
+    if any(part.get(k) for k in ("error", "errors", "exception", "error_code", "error_message")) or any(part.get(k) is False for k in ("ok", "success")) or (
+            part.get("is_error") is True) or any(re.fullmatch(r"[45]\d\d", str(part.get(k))) for k in ("http_status", "status_code", "http_code", "http_status_code")) or (
+            any(map(_BROKEN.fullmatch, words)) and (says or not facts)) or any(map(_ERROR_STATE.search, words)) and not named and (says or not facts):
         return short(answer, 300)
-    return next((found for k in ("data", "result", "response") if isinstance(answer.get(k), (dict, str)) and (found := service_error(answer[k]))), None)
+    return next((found for k in ("data", "result", "response", "body") if isinstance(part.get(k), (dict, list, str)) and part[k] not in ("", [], {}) and (
+        found := service_error(part[k]))), None)
 
 
 _PASSING = re.compile(r"unavailable|time[d_ -]*out|too[_ ]many|rate[_ ]limit|try[_ ]again|temporar|overload|internal|\b(?:429|50[0234])\b|retry", re.I)
@@ -606,7 +618,7 @@ class Discovery:
             if "T8" in topics and approvals and not found["guards"] and (pay := paying(self.findings.tools)):
                 raise ValueError("the material speaks of approvals, but nobody settled from which amount one is needed. Add a default rule that "
                                  f"every payment waits for an approval, and a guard with limit null for each of these tools: {pay}")
-            return found
+            return note_units(found, self.findings.tools, texts)
 
         mold = await self.router.complete_json("mold", f"{MOLD}\n\nMATERIAL\n\n{material}", check,
                                                call=self.call, max_tokens=24_000)
@@ -672,8 +684,8 @@ class Discovery:
             if wrong := check_order(complete) or check_approvals(complete, tools, *proof):
                 raise ValueError("; ".join(wrong))
             older = older_terms(old, value.get("older_cases"), {str(r["id"]): r for r in complete["rules"]})
-            return old | new | older | {"rules": complete["rules"], "changed_rules": changed, "removed_rules": sorted(removed),
-                                "change": " ".join(str(value["summary"]).split())[:300]}
+            return note_units(old | new | older | {"rules": complete["rules"], "changed_rules": changed, "removed_rules": sorted(removed),
+                                                   "change": " ".join(str(value["summary"]).split())[:300]}, tools, proof[0])
 
         for last in (False, True):
             tried = 0

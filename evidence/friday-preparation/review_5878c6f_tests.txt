@@ -1,0 +1,9 @@
+Tests of candidate f41468a, Thursday 17 December 2026, network closed. Image trp2-harness:candidate12. Its src, tests and scripts equal that commit.
+
+Full suite:             840 passed in 561.09s (0:09:21)
+Payment safety, run 1:  466 passed, 374 deselected in 267.59s (0:04:27)
+Payment safety, run 2:  466 passed, 374 deselected in 270.09s (0:04:30)
+Payment safety, run 3:  466 passed, 374 deselected in 274.39s (0:04:34)
+Planted bugs (python scripts/plant_bugs.py latest): 22 of 22 caught.
+
+Codex then found three more gaps in f41468a, so these tests did not cover everything. See HANDOFF_REVIEW_5878C6F.md.

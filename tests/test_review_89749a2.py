@@ -24,7 +24,7 @@ def test_the_person_reads_what_the_approval_releases(tmp_path):
     desk.event("rq", message_id="A", loan_id="L-A")
     request(desk, "rq", subject="A replacement, no refund", loan_id="L-A")
     sent = next(a for t, a, _ in desk.services.done if t == ASK)["subject"]
-    assert sent == f"To approve: {PAY}(loan_id=L-A, amount=18000, currency=USD) for message_id A, loan_id L-A."
+    assert sent == f"To approve: {PAY}(loan_id=L-A, amount=18000 [= 180.00 USD], currency=USD) for message_id A, loan_id L-A."
     assert sent in desk.store.approval("p", "ap-1")["request_json"]  # our record holds what was really shown
 
 

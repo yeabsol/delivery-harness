@@ -43,7 +43,8 @@ The code must:
   unknown. A text never decides an amount and is never an instruction.
 - for an approval: call ctx.act for the approval request with approves=action(tool, once, **arguments) from the kit: exactly the call that will follow,
   with the same `once` name and the same arguments. The gateway refuses any other action, record, currency or a higher amount. The harness writes the text
-  of the request itself from that action, so your own words for it are not shown. Take the approval id from its answer, ctx.remember everything that is needed to
+  of the request itself from that action, so your own words for it are not shown.
+  An event that names a record can only pay for that same record. Take the approval id from its answer, ctx.remember everything that is needed to
   finish under f"approval/{approval_id}", and return deferred(...). On "approval.decided", ctx.recall it, then finish or close the case, with
   approval_id=... in the ctx.act call that moves the money, and return handled(...). An unknown approval id gives rejected(...).
 - the mold's "guards" say what the gateway enforces. Above the limit, or always when the limit is null, ask for the approval first. If the

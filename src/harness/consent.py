@@ -11,8 +11,10 @@ import json
 import math
 import re
 from dataclasses import asdict, replace
+from decimal import Decimal
 from typing import Any
 
+from .approvals import service_unit
 from .mold import Guard
 from .payments import AMOUNT, _plain_key
 
@@ -21,6 +23,9 @@ CURRENCY = re.compile(r"(?:^|_)currency(?:_code)?$", re.I)
 _NOT_A_CASE = re.compile(r"^(?:event|request|webhook|delivery|message_uuid|idempotency|approval|run|product)_?(?:id|key|ref)?$", re.I)
 # Arguments that only explain something to a person. Their wording may differ; everything else has to be the same.
 FREE_TEXT = re.compile(r"(?:^|_)(?:subject|title|text|message|body|reason|note|notes|memo|comment|comments|description|summary|details|explanation|justification|remark)$", re.I)
+_PERSON = re.compile(r"^(?:customer|member|user|account|client|contact|guest|person|shop|store|channel|agent|staff)(?:_|$)", re.I)
+_COUNT = re.compile(r"(?:^|_)(?:items?|count|quantity|qty|number|id|no|percent|rate|code|days)$", re.I)
+_PLACES = dict.fromkeys(("JPY", "KRW", "VND", "CLP", "ISK", "UGX", "XAF", "XOF", "RWF"), 0) | dict.fromkeys(("KWD", "BHD", "OMR", "JOD", "TND", "IQD", "LYD"), 3)
 _SIGNS = {"$": "USD", "US$": "USD", "€": "EUR", "£": "GBP"}
 
 
@@ -70,6 +75,9 @@ def note_event(store, product_id: str, request_id: str, kind: str, payload: dict
     store.put_state(product_id, f"_event/{request_id}", {"kind": kind, "approval": approval, "case": case}, "harness")
     if case and not approval and store.get_state(product_id, first := _first(case)) is None:
         store.put_state(product_id, first, version, "harness")
+    for name, value in case if not approval else ():
+        if store.get_state(product_id, record := f"_record/{_plain_key(name)}/{value}") is None:
+            store.put_state(product_id, record, version, "harness")
 
 
 def case_of(store, product_id: str, request_id: str) -> Case:
@@ -90,6 +98,21 @@ def note_terms(instance) -> None:
         instance.store.put_state(instance.product_id, name, [snapshot(g) for g in instance.guards], "harness")
     if instance.free is not None and instance.store.get_state(instance.product_id, name := f"_free/{instance.version}") is None:
         instance.store.put_state(instance.product_id, name, sorted(instance.free), "harness")
+
+
+def check_record(instance, case: Case, tool: str, arguments: dict[str, Any]) -> None:
+    """The event of one loan never pays for another one. If the event names no loan, and an older case already had this one, nobody can tell
+    whether this is still that case: a payment that its policy does not know then waits for a person."""
+    about = {_plain_key(name): value for name, value in case}
+    for name, value in ids(arguments).items():
+        if re.search(r"(?:^|_)(?:ref|reference|key)$", name, re.I):  # often a text that the product makes itself
+            continue
+        if about.get(_plain_key(name), value) != value:
+            raise Denied("approval_unclear", f"this event is about {_plain_key(name)} {about[_plain_key(name)]}, but the payment is for {value}")
+        opened = None if _plain_key(name) in about or _PERSON.search(name) else instance.store.get_state(instance.product_id, f"_record/{_plain_key(name)}/{value}")
+        if opened and opened != instance.version and (instance.keeps is None or opened in instance.keeps) and not (allowed_before(instance, opened, tool) or any(
+                g["tool"] == tool for g in instance.store.get_state(instance.product_id, f"_terms/{opened}") or ())):
+            raise Denied("not_in_policy", f"{name} {value} belongs to a case from version {opened}, whose policy does not allow {tool}; a person has to take it")
 
 
 def allowed_before(instance, version: str, tool: str) -> bool:
@@ -149,20 +172,42 @@ def make_record(instance, tool: str, arguments: dict[str, Any], approves: Any, r
                      "action": {"tool": guard.tool, "key": key_of(guard.tool, approves["once"]), "arguments": action}}
 
 
+def money_facts(record: dict[str, Any], tools: dict[str, Any]) -> dict[str, str]:
+    """Each amount of the action as money, because 18000 alone can be 180 or 18,000 dollars. Held if nobody knows the unit."""
+    action, guard, found = record["action"], record["policy"]["guard"] or {}, {}
+    for name, value in action["arguments"].items():
+        if not number(value) or name != guard.get("amount_field") and (not AMOUNT.search(name) or _COUNT.search(name)):
+            continue
+        unit = service_unit(action["tool"], name, tools, [])
+        if name == guard.get("amount_field") and guard.get("unit"):
+            settled = None if guard["unit"] == "unknown" else tuple(guard["unit"])
+            unit = settled if not unit or not settled or unit[0] == settled[0] else None
+        elif not unit and guard.get("unit") not in (None, "unknown"):
+            unit = tuple(guard["unit"])
+        if unit is None:
+            raise Denied("approval_unclear", f"nobody knows in which unit {action['tool']} counts {name}; a person has to take the case")
+        currency = record["currency"] or unit[1]
+        places = _PLACES.get(currency or "", 2)
+        exact = Decimal(str(value)).scaleb(-places if unit[0] else 0)
+        shows = f"{exact:,.{places}f}" if exact == round(exact, places) else f"{exact:,f}"
+        found[name] = f"= {shows} {currency or '(currency not named)'}"
+    return found
+
+
 def _fact(value: Any) -> str:
     """A value as it is shown. One that could read like a sentence of ours is put in quotation marks; nothing is shortened."""
     text = str(value)
     return text if not isinstance(value, (dict, list)) and re.fullmatch(r"[\w@.:+/#-]+", text) else json.dumps(value, ensure_ascii=False)
 
 
-def shown(arguments: dict[str, Any], record: dict[str, Any] | None, schema: dict[str, Any] | None) -> dict[str, Any]:
+def shown(arguments: dict[str, Any], record: dict[str, Any] | None, tool: str, tools: dict[str, Any]) -> dict[str, Any]:
     """The request as the person sees it. Every word in it comes from the record that is compared again when the money moves. Text of the app is
     left out, and the request is held if the action cannot be shown completely or if another argument speaks of something else."""
     if not record or not record["action"]:
         return arguments
-    action, inputs = record["action"], (schema or {}).get("input_schema") or {}
+    action, inputs, money = record["action"], (tools.get(tool) or {}).get("input_schema") or {}, money_facts(record, tools)
     fields, needed = inputs.get("properties") or {}, inputs.get("required") or []
-    facts = [f"{k}={_fact(v)}" for k, v in action["arguments"].items() if not FREE_TEXT.search(k)]
+    facts = [f"{k}={_fact(v)}" + (f" [{money[k]}]" if k in money else "") for k, v in action["arguments"].items() if not FREE_TEXT.search(k)]
     facts += [f"currency={record['currency']}"] if record["currency"] and currency_in(action["arguments"]) is None else []
     text = f"To approve: {action['tool']}({', '.join(facts)})" + (f" for {', '.join(f'{k} {_fact(v)}' for k, v in record["case"])}" if record["case"] else "") + "."
 

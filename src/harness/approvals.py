@@ -153,6 +153,13 @@ def service_unit(tool: str, field: str | None, tools: dict[str, Any], told: list
     return unit
 
 
+def note_units(mold: dict[str, Any], tools: dict[str, Any], texts: dict[str, str] | None = None) -> dict[str, Any]:
+    """Writes down in which unit each guarded service counts money, while the client's own words are at hand. The approver is told this unit."""
+    told = [str(r.get("text")) for r in mold["rules"] if r["source"].get("type") in CONFIRMED] + list((texts or {}).values())
+    return mold | {"guards": [g | {"unit": list(u) if (u := service_unit(str(g.get("tool")), g.get("amount_field"), tools, told)) else "unknown"}
+                              if g.get("amount_field") else g for g in mold["guards"]]}
+
+
 def _without_limit_word(lead: str) -> str:
     """The words before a limit word: "no longer above " -> "no longer "."""
     for pattern in (_UP_TO, _ABOVE, _FROM, _BELOW):
