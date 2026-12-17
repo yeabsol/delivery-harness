@@ -1,0 +1,18 @@
+Tests of candidate 5878c6f, Thursday 17 December 2026, network closed. Image trp2-harness:candidate11. Its src, tests and scripts equal that commit.
+
+Full suite, running alone for most of the time:  786 passed in 536.22s (0:08:56)
+Payment safety, run 1:  412 passed, 374 deselected in 219.90s (0:03:39)
+Payment safety, run 2:  412 passed, 374 deselected in 227.63s (0:03:47)
+Payment safety, run 3:  412 passed, 374 deselected in 219.80s (0:03:39)
+Selection: K="approval or payment or amount or limit or once or key or lost or unclear or unconfirmed or refusal or outage or repeated or kill or planted or bug or acknowledg or settled_terms or service_can_ask or release or settlement or unproven or unrecognised or receipt or held or money or source or cancellation or evidence or proof or dispatcher or exempt or condition or currency or case or decision or event or cut_off or 89749a2 or guardrails or service_examples"
+
+Codex's reproductions of 89749a2 and 880612e: 27 PASS, 0 DEFECT (review_89749a2.txt)
+Planted bugs (python scripts/plant_bugs.py latest): 17 of 17 caught.
+First commit of the branch, 0612751 (service answers only): 737 passed in 508.78s.
+Kill switch on a running container without a network: after "stop all" the build paused, order_status said so, and no further model call was recorded.
+
+Earlier runs during development, also reported:
+- Two tests failed after the corrections. One was a defect in new code (it read a run id that the caller may leave out). The other expected more than the rule gives.
+- The kill switch check on the container showed that tries during a stop used up the five tries of a build or an event. Corrected, with a test and two planted bugs.
+- An earlier freeze (image candidate10) was stopped in the middle for that correction. Its unfinished run is not used as evidence.
+- The first version of that new test set all delays to zero and never ended. It was stopped and corrected.
