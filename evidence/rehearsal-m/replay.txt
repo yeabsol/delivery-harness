@@ -1,0 +1,10 @@
+guard: {"limit": 12000, "approval_route": {"channel": "deposit-approvals"}, "approvers": [{"id": "olek", "name": "Olek Brandt", "role": "treasurer"}], "unit": [true, "USD"], "approval_unit": [true, "USD"]} problems: []
+1-c094b18: 54 of 60 runs pass
+   R_DAMAGED_TOOL-1 plain ['the app did not call desk_reply']
+   R_DAMAGED_TOOL-1 repeat ['the app did not call desk_reply']
+   R_DAMAGED_TOOL-1 fault ['the app did not call desk_reply']
+   R_APPROVAL_REJECTED_OR_WAIT-1 plain ['the app did not call desk_set_status']
+   R_APPROVAL_REJECTED_OR_WAIT-1 repeat ['the app did not call desk_set_status']
+   R_APPROVAL_REJECTED_OR_WAIT-1 fault ['the app did not call desk_set_status']
+2-def6960: 60 of 60 runs pass
+3-c1017c0: 60 of 60 runs pass

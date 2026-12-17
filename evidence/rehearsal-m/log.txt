@@ -1,0 +1,560 @@
+2026-12-17 20:42:12,490 INFO uvicorn.error Started server process [1]
+2026-12-17 20:42:12,490 INFO uvicorn.error Waiting for application startup.
+2026-12-17 20:42:12,491 INFO uvicorn.error Application startup complete.
+2026-12-17 20:42:12,491 INFO uvicorn.error Uvicorn running on http://127.0.0.1:34051 (Press CTRL+C to quit)
+2026-12-17 20:42:12,502 INFO harness.service recovered after start: {'requeued_work': 0, 'interrupted_stages': 0}
+2026-12-17 20:42:12,504 INFO uvicorn.error Started server process [1]
+2026-12-17 20:42:12,504 INFO uvicorn.error Waiting for application startup.
+2026-12-17 20:42:12,505 INFO mcp.server.streamable_http_manager StreamableHTTP session manager started
+2026-12-17 20:42:12,505 INFO uvicorn.error Application startup complete.
+2026-12-17 20:42:12,505 INFO uvicorn.error Uvicorn running on http://0.0.0.0:8080 (Press CTRL+C to quit)
+2026-12-17 20:42:12,541 INFO uvicorn.error Started server process [1]
+2026-12-17 20:42:12,541 INFO uvicorn.error Waiting for application startup.
+2026-12-17 20:42:12,542 INFO mcp.server.streamable_http_manager StreamableHTTP session manager started
+2026-12-17 20:42:12,542 INFO uvicorn.error Application startup complete.
+2026-12-17 20:42:12,542 INFO uvicorn.error Uvicorn running on http://127.0.0.1:33457 (Press CTRL+C to quit)
+2026-12-17 20:42:12,638 INFO harness.service order rehearsal-8d3f41b9 accepted for product prd-e2fe49b8851c
+2026-12-17 20:42:12,666 INFO harness.pipeline order rehearsal-8d3f41b9: discover
+{"order": "rehearsal-8d3f41b9", "run": "rehearsal-run-f57e7941", "accepted": {"accepted": true, "product_id": "prd-e2fe49b8851c", "message": "Order accepted; work continues in the background."}}
+{"state": "discovering", "stage": "discover", "note": "Asking the client's people and reading the documents."}
+2026-12-17 20:42:19,539 WARNING harness.routing interview: unusable answer from gemini-3.5-flash-lite: ValueError: these topics are not settled: T1: it names no answer, no document and no part of the material; T2: it names no answer, no document and no part of the material; T3: it names no answer, no document and no part of the material; T8: it names no answer, no document and no part of the material
+2026-12-17 20:42:22,710 WARNING harness.routing interview: unusable answer from gemini-3.5-flash-lite: ValueError: these topics are not settled: T1: it names no answer, no document and no part of the material; T8: it names no answer, no document and no part of the material; T17: it names no answer, no document and no part of the material. Name a usable answer, a document or a part of the material, or
+2026-12-17 20:42:37,596 WARNING harness.routing interview: unusable answer from gemini-3.5-flash-lite: ValueError: these topics are not settled: T1: it names no answer, no document and no part of the material; T2: it names no answer, no document and no part of the material; T3: it names no answer, no document and no part of the material; T4: it names no answer, no document and no part of the material
+2026-12-17 20:42:39,193 WARNING harness.routing interview: unusable answer from gemini-3.5-flash-lite: ValueError: these topics are not settled: T1: it names no answer, no document and no part of the material; T6: it names no answer, no document and no part of the material; T7: it names no answer, no document and no part of the material; T8: it names no answer, no document and no part of the material
+2026-12-17 20:42:47,368 WARNING harness.routing interview: unusable answer from gemini-3.5-flash-lite: ValueError: these topics are not settled: T1: it names no answer, no document and no part of the material; T3: it names no answer, no document and no part of the material; T5: it names no answer, no document and no part of the material; T7: it names no answer, no document and no part of the material
+2026-12-17 20:42:56,289 WARNING harness.routing interview: unusable answer from gemini-3.5-flash-lite: ValueError: these topics are not settled: T1: it names no answer, no document and no part of the material; T2: it names no answer, no document and no part of the material; T3: it names no answer, no document and no part of the material; T4: it names no answer, no document and no part of the material
+2026-12-17 20:42:57,894 WARNING harness.routing interview: unusable answer from gemini-3.5-flash-lite: ValueError: these topics are not settled: T1: it names no answer, no document and no part of the material; T2: it names no answer, no document and no part of the material; T4: it names no answer, no document and no part of the material; T5: it names no answer, no document and no part of the material
+2026-12-17 20:43:05,726 WARNING harness.routing interview: unusable answer from gemini-3.5-flash-lite: ValueError: these topics are not settled: T1: it names no answer, no document and no part of the material; T2: it names no answer, no document and no part of the material; T3: it names no answer, no document and no part of the material; T4: it names no answer, no document and no part of the material
+2026-12-17 20:43:12,357 WARNING harness.routing interview: unusable answer from gemini-3.5-flash-lite: ValueError: these topics are not settled: T1: it names no answer, no document and no part of the material; T2: it names no answer, no document and no part of the material; T3: it names no answer, no document and no part of the material; T4: it names no answer, no document and no part of the material
+2026-12-17 20:43:20,333 WARNING harness.routing interview: unusable answer from gemini-3.5-flash-lite: ValueError: these topics are not settled: T1: it names no answer, no document and no part of the material; T2: it names no answer, no document and no part of the material; T3: it names no answer, no document and no part of the material; T4: it names no answer, no document and no part of the material
+2026-12-17 20:43:26,896 WARNING harness.routing interview: unusable answer from gemini-3.5-flash-lite: ValueError: these topics are not settled: T1: it names no answer, no document and no part of the material; T2: it names no answer, no document and no part of the material; T3: it names no answer, no document and no part of the material; T5: it names no answer, no document and no part of the material
+2026-12-17 20:43:39,309 WARNING harness.routing interview: unusable answer from gemini-3.5-flash-lite: ValueError: these topics are not settled: T1: it names no answer, no document and no part of the material; T2: it names no answer, no document and no part of the material; T3: it names no answer, no document and no part of the material; T5: it names no answer, no document and no part of the material
+2026-12-17 20:43:41,493 WARNING harness.routing interview: unusable answer from gemini-3.5-flash-lite: ValueError: these topics are not settled: T1: it names no answer, no document and no part of the material; T2: it names no answer, no document and no part of the material; T5: it names no answer, no document and no part of the material; T6: it names no answer, no document and no part of the material
+2026-12-17 20:43:43,763 INFO harness.pipeline order rehearsal-8d3f41b9: mold
+{"stage_finished": {"stage": "discover", "order": "rehearsal-8d3f41b9", "issue": null, "result": "ok", "seconds": 91.1, "started_at": "2026-12-17T20:42:12.667Z", "models": [{"model": "gemini:gemini-3.5-flash-lite", "calls": 21, "failed_calls": 0, "input_tokens": 74279, "output_tokens": 8644}], "note": "29 questions, 9 practice calls, 2 documents; answers never seen: desk_reply, desk_set_status, loans_refund_deposit, chat_request_approval"}}
+{"state": "discovering", "stage": "mold", "note": "Writing the specification."}
+2026-12-17 20:45:30,606 WARNING harness.routing mold: unusable answer from gemini-3.6-flash: ValueError: guard of loans_refund_deposit: no confirmed rule of ['R_APPROVAL_THRESHOLD', 'R_APPROVAL_REJECTED_OR_WAIT'] states the limit 12000 for this payment, with its unit and as the amount above which an approval is needed. If the client did not settle it, set limit to null: then every use waits
+2026-12-17 20:47:06,899 WARNING harness.routing mold: unusable answer from gemini-3.6-flash: ValueError: guard of loans_refund_deposit: per must be None, because the rules do not add payments up
+2026-12-17 20:49:32,771 INFO harness.pipeline order rehearsal-8d3f41b9: plan
+{"stage_finished": {"stage": "mold", "order": "rehearsal-8d3f41b9", "issue": null, "result": "ok", "seconds": 349.0, "started_at": "2026-12-17T20:43:43.764Z", "models": [{"model": "gemini:gemini-3.5-flash-lite", "calls": 1, "failed_calls": 0, "input_tokens": 5365, "output_tokens": 14}, {"model": "gemini:gemini-3.6-flash", "calls": 3, "failed_calls": 0, "input_tokens": 19063, "output_tokens": 10191}], "note": "11 rules, 0 of them defaults"}}
+{"state": "building", "stage": "plan", "note": "The specification has 11 rules."}
+2026-12-17 20:49:41,096 INFO harness.pipeline order rehearsal-8d3f41b9: implement
+{"stage_finished": {"stage": "plan", "order": "rehearsal-8d3f41b9", "issue": null, "result": "ok", "seconds": 8.1, "started_at": "2026-12-17T20:49:32.780Z", "models": [{"model": "gemini:gemini-3.5-flash-lite", "calls": 1, "failed_calls": 0, "input_tokens": 3105, "output_tokens": 263}], "note": "2 issues"}}
+{"stage_finished": {"stage": "scaffold", "order": "rehearsal-8d3f41b9", "issue": "#1", "result": "ok", "seconds": 0.0, "started_at": "2026-12-17T20:49:41.036Z", "models": [], "note": ""}}
+{"state": "building", "stage": "implement", "note": "The builder is writing the product."}
+{"stage_finished": {"stage": "examine", "order": "rehearsal-8d3f41b9", "issue": null, "result": "ok", "seconds": 3.8, "started_at": "2026-12-17T20:49:41.103Z", "models": [{"model": "groq:openai/gpt-oss-120b", "calls": 1, "failed_calls": 0, "input_tokens": 2683, "output_tokens": 2221}], "note": "rule R_INJURY: 3 checks"}}
+{"stage_finished": {"stage": "examine", "order": "rehearsal-8d3f41b9", "issue": null, "result": "ok", "seconds": 2.0, "started_at": "2026-12-17T20:49:44.911Z", "models": [{"model": "gemini:gemini-3.1-flash-lite", "calls": 1, "failed_calls": 0, "input_tokens": 2862, "output_tokens": 292}], "note": "rule R_UNSAFE_THREAT: 1 checks"}}
+2026-12-17 20:49:49,691 WARNING harness.routing examine: unusable answer from gemini-3.1-flash-lite: ValueError: check 1: expect.status must be handled, deferred or rejected, or left out; check 2: expect.status must be handled, deferred or rejected, or left out
+{"stage_finished": {"stage": "examine", "order": "rehearsal-8d3f41b9", "issue": null, "result": "ok", "seconds": 5.7, "started_at": "2026-12-17T20:49:46.882Z", "models": [{"model": "gemini:gemini-3.1-flash-lite", "calls": 2, "failed_calls": 0, "input_tokens": 5792, "output_tokens": 1487}], "note": "rule R_IDENTIFY_LOAN: 2 checks"}}
+{"stage_finished": {"stage": "examine", "order": "rehearsal-8d3f41b9", "issue": null, "result": "ok", "seconds": 2.0, "started_at": "2026-12-17T20:49:52.538Z", "models": [{"model": "gemini:gemini-3.1-flash-lite", "calls": 1, "failed_calls": 0, "input_tokens": 2857, "output_tokens": 320}], "note": "rule R_DAMAGED_TOOL: 1 checks"}}
+{"stage_finished": {"stage": "examine", "order": "rehearsal-8d3f41b9", "issue": null, "result": "ok", "seconds": 3.8, "started_at": "2026-12-17T20:49:54.520Z", "models": [{"model": "gemini:gemini-3.1-flash-lite", "calls": 1, "failed_calls": 0, "input_tokens": 2872, "output_tokens": 1093}], "note": "rule R_TIMELY_RETURN: 3 checks"}}
+2026-12-17 20:50:01,511 WARNING harness.routing examine: unusable answer from gemini-3.1-flash-lite: ValueError: check 1: loans_refund_deposit of 17500 is above the limit 12000, so it needs chat_request_approval in expect.calls and a delivery approval.decided with decision approved; or expect only the request; or use an amount within the limit; check 2: loans_refund_deposit of 18000 is above the li
+2026-12-17 20:50:05,503 WARNING harness.routing examine: unusable answer from gemini-3.1-flash-lite: ValueError: check 1: loans_refund_deposit of 17500 is above the limit 12000, so it needs chat_request_approval in expect.calls and a delivery approval.decided with decision approved; or expect only the request; or use an amount within the limit; check 2: loans_refund_deposit of 18000 is above the li
+2026-12-17 20:50:08,705 WARNING harness.routing examine: unusable answer from gemini-3.1-flash-lite: ValueError: check 1: loans_refund_deposit of 17500 is above the limit 12000, so it needs chat_request_approval in expect.calls and a delivery approval.decided with decision approved; or expect only the request; or use an amount within the limit; check 2: loans_refund_deposit of 18000 is above the li
+2026-12-17 20:50:08,705 WARNING harness.pipeline no check for rule R_LATE_RETURN_FEE: examine: no usable answer after 3 tries; last problem: ValueError: check 1: loans_refund_deposit of 17500 is above the limit 12000, so it needs chat_request_approval in expect.calls and a delivery approval.decided with decision approved; or expect only the request; or use an amount within the limit; check 2: loans_refund_deposit of 18000 is above the limit 12000, so it needs chat_request_approval in expect.calls and a delivery approval.decided with decision approved; or expect only the request; or use an amount within the limit; check 3: loans_refund_deposit of 16000 is above the limit 12000, so it needs chat_request_approval in expect.calls and a delivery approval.decided with decision approved; or expect only the request; or use an amount within the limit; rule R_LATE_RETURN_FEE must decide the result of at least one check; change a situation until it does
+{"stage_finished": {"stage": "examine", "order": "rehearsal-8d3f41b9", "issue": null, "result": "failed", "seconds": 10.4, "started_at": "2026-12-17T20:49:58.344Z", "models": [{"model": "gemini:gemini-3.1-flash-lite", "calls": 3, "failed_calls": 0, "input_tokens": 9015, "output_tokens": 3411}], "note": "rule R_LATE_RETURN_FEE: examine: no usable answer after 3 tries; last problem: ValueError: check 1: loans_refund_deposit of 17500 is above the limit 12000, so it needs chat_request_approval in expect.calls and a delivery approval.decided with decision approved; or expect only the request; or use an amount within the limit; check 2: loans_refund_deposit of 18000 is above the limit 12000, so it needs chat_request_approval in expect.calls and a delivery approval.decided with decision approved; or e"}}
+{"stage_finished": {"stage": "examine", "order": "rehearsal-8d3f41b9", "issue": null, "result": "ok", "seconds": 5.0, "started_at": "2026-12-17T20:50:08.710Z", "models": [{"model": "gemini:gemini-3.1-flash-lite", "calls": 1, "failed_calls": 0, "input_tokens": 2891, "output_tokens": 1046}], "note": "rule R_REFUND_CAP: 3 checks"}}
+{"stage_finished": {"stage": "examine", "order": "rehearsal-8d3f41b9", "issue": null, "result": "ok", "seconds": 3.5, "started_at": "2026-12-17T20:50:13.674Z", "models": [{"model": "gemini:gemini-3.1-flash-lite", "calls": 1, "failed_calls": 0, "input_tokens": 2850, "output_tokens": 1208}], "note": "rule R_APPROVAL_THRESHOLD: 3 checks"}}
+{"stage_finished": {"stage": "examine", "order": "rehearsal-8d3f41b9", "issue": null, "result": "ok", "seconds": 2.6, "started_at": "2026-12-17T20:50:17.166Z", "models": [{"model": "gemini:gemini-3.1-flash-lite", "calls": 1, "failed_calls": 0, "input_tokens": 2872, "output_tokens": 885}], "note": "rule R_APPROVAL_REJECTED_OR_WAIT: 2 checks"}}
+{"stage_finished": {"stage": "examine", "order": "rehearsal-8d3f41b9", "issue": null, "result": "ok", "seconds": 2.1, "started_at": "2026-12-17T20:50:19.806Z", "models": [{"model": "gemini:gemini-3.1-flash-lite", "calls": 1, "failed_calls": 0, "input_tokens": 2852, "output_tokens": 411}], "note": "rule R_ANSWER_FORMAT: 1 checks"}}
+{"stage_finished": {"stage": "examine", "order": "rehearsal-8d3f41b9", "issue": null, "result": "ok", "seconds": 1.9, "started_at": "2026-12-17T20:50:21.908Z", "models": [{"model": "gemini:gemini-3.1-flash-lite", "calls": 1, "failed_calls": 0, "input_tokens": 2850, "output_tokens": 411}], "note": "rule R_COMPLETE_STATUS: 1 checks"}}
+{"stage_finished": {"stage": "examine", "order": "rehearsal-8d3f41b9", "issue": null, "result": "ok", "seconds": 1.9, "started_at": "2026-12-17T20:50:21.908Z", "models": [{"model": "gemini:gemini-3.1-flash-lite", "calls": 1, "failed_calls": 0, "input_tokens": 2850, "output_tokens": 411}], "note": "rule R_COMPLETE_STATUS: 1 checks"}}
+2026-12-17 20:54:06,501 INFO harness.pipeline order rehearsal-8d3f41b9: gate
+{"stage_finished": {"stage": "implement", "order": "rehearsal-8d3f41b9", "issue": "#2", "result": "ok", "seconds": 96.3, "started_at": "2026-12-17T20:52:30.222Z", "models": [{"model": "openrouter:nvidia/nemotron-3-ultra-550b-a55b:free", "calls": 1, "failed_calls": 0, "input_tokens": 9829, "output_tokens": 5641}], "note": ""}}
+{"state": "testing", "stage": "gate", "note": "Checking version 1.0.0, round 1."}
+2026-12-17 20:54:22,663 WARNING harness.routing review_check: unusable answer from openai/gpt-oss-120b: ValueError: the answer was cut off; give a shorter one
+2026-12-17 20:54:42,734 INFO harness.pipeline order rehearsal-8d3f41b9: fix
+{"state": "building", "stage": "fix", "note": "Correcting 5 failed checks."}
+{"stage_finished": {"stage": "evaluate", "order": "rehearsal-8d3f41b9", "issue": null, "result": "failed", "seconds": 36.2, "started_at": "2026-12-17T20:54:06.502Z", "models": [{"model": "gemini:gemini-3.1-flash-lite", "calls": 5, "failed_calls": 0, "input_tokens": 18754, "output_tokens": 1478}, {"model": "groq:openai/gpt-oss-120b", "calls": 1, "failed_calls": 0, "input_tokens": 3488, "output_tokens": 2600}], "note": "gate refused: 14 of 52 runs failed, 0 rules without a check"}}
+2026-12-17 20:59:18,443 INFO harness.pipeline order rehearsal-8d3f41b9: gate
+{"stage_finished": {"stage": "fix", "order": "rehearsal-8d3f41b9", "issue": "#3", "result": "ok", "seconds": 275.6, "started_at": "2026-12-17T20:54:42.880Z", "models": [{"model": "openrouter:nvidia/nemotron-3-ultra-550b-a55b:free", "calls": 1, "failed_calls": 0, "input_tokens": 11709, "output_tokens": 12896}], "note": ""}}
+{"state": "testing", "stage": "gate", "note": "Checking version 1.0.0, round 2."}
+2026-12-17 20:59:52,725 INFO harness.pipeline order rehearsal-8d3f41b9: fix
+{"stage_finished": {"stage": "evaluate", "order": "rehearsal-8d3f41b9", "issue": null, "result": "failed", "seconds": 34.3, "started_at": "2026-12-17T20:59:18.443Z", "models": [{"model": "gemini:gemini-3.1-flash-lite", "calls": 4, "failed_calls": 0, "input_tokens": 15185, "output_tokens": 1345}], "note": "gate refused: 12 of 52 runs failed, 0 rules without a check"}}
+{"state": "building", "stage": "fix", "note": "Correcting 4 failed checks."}
+2026-12-17 21:10:58,386 INFO harness.pipeline order rehearsal-8d3f41b9: gate
+{"stage_finished": {"stage": "fix", "order": "rehearsal-8d3f41b9", "issue": "#4", "result": "ok", "seconds": 665.5, "started_at": "2026-12-17T20:59:52.842Z", "models": [{"model": "openrouter:nvidia/nemotron-3-ultra-550b-a55b:free", "calls": 1, "failed_calls": 0, "input_tokens": 11262, "output_tokens": 30351}], "note": ""}}
+{"state": "testing", "stage": "gate", "note": "Checking version 1.0.0, round 3."}
+2026-12-17 21:11:11,811 ERROR harness.service order rehearsal-8d3f41b9 failed on attempt 1
+Traceback (most recent call last):
+  File "/app/src/harness/service.py", line 235, in _do_order
+    await self.processor.process(order_id)
+  File "/app/src/harness/pipeline.py", line 110, in process
+    await (self._build(order) if order["kind"] == "new_product" else self._change(order))
+  File "/app/src/harness/pipeline.py", line 135, in _build
+    commit = await self._gate(order, folder, mold, findings, checks, repository, product)
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/app/src/harness/pipeline.py", line 463, in _gate
+    raise GateRefused(f"two corrections did not help with {still}")
+harness.pipeline.GateRefused: two corrections did not help with ['R_TIMELY_RETURN-1', 'R_TIMELY_RETURN-2', 'R_TIMELY_RETURN-3']
+{"stage_finished": {"stage": "evaluate", "order": "rehearsal-8d3f41b9", "issue": null, "result": "failed", "seconds": 13.4, "started_at": "2026-12-17T21:10:58.386Z", "models": [], "note": "gate refused: 12 of 52 runs failed, 0 rules without a check"}}
+{"state": "failed", "stage": "failed", "note": "two corrections did not help with ['R_TIMELY_RETURN-1', 'R_TIMELY_RETURN-2', 'R_TIMELY_RETURN-3']"}
+2026-12-17 21:11:15,964 INFO uvicorn.error Shutting down
+2026-12-17 21:11:16,064 INFO uvicorn.error Waiting for application shutdown.
+2026-12-17 21:11:16,064 INFO mcp.server.streamable_http_manager StreamableHTTP session manager shutting down
+2026-12-17 21:11:16,065 INFO uvicorn.error Application shutdown complete.
+2026-12-17 21:11:16,065 INFO uvicorn.error Finished server process [1]
+2026-12-17 21:11:16,165 INFO uvicorn.error Shutting down
+2026-12-17 21:11:16,266 INFO uvicorn.error Waiting for application shutdown.
+2026-12-17 21:11:16,266 INFO mcp.server.streamable_http_manager StreamableHTTP session manager shutting down
+2026-12-17 21:11:16,267 INFO uvicorn.error Application shutdown complete.
+2026-12-17 21:11:16,267 INFO uvicorn.error Finished server process [1]
+2026-12-17 21:11:16,366 INFO uvicorn.error Shutting down
+2026-12-17 21:11:16,467 INFO uvicorn.error Waiting for application shutdown.
+2026-12-17 21:11:16,467 INFO uvicorn.error Application shutdown complete.
+2026-12-17 21:11:16,467 INFO uvicorn.error Finished server process [1]
+{
+ "result": "FAIL",
+ "why": "the build was not completed",
+ "questions": 29,
+ "records": {
+  "files": {
+   "conversations/rehearsal-run-f57e7941/prd-e2fe49b8851c.jsonl": 29,
+   "ledger/rehearsal-run-f57e7941/prd-e2fe49b8851c.jsonl": 22,
+   "model_calls/rehearsal-run-f57e7941/prd-e2fe49b8851c.jsonl": 54
+  },
+  "records_in_database": 105,
+  "records_in_files": 105,
+  "problems": [],
+  "result": "PASS"
+ },
+ "seconds": 1744.0,
+ "stages": [
+  {
+   "stage": "discover",
+   "order": "rehearsal-8d3f41b9",
+   "issue": null,
+   "result": "ok",
+   "seconds": 91.1,
+   "started_at": "2026-12-17T20:42:12.667Z",
+   "models": [
+    {
+     "model": "gemini:gemini-3.5-flash-lite",
+     "calls": 21,
+     "failed_calls": 0,
+     "input_tokens": 74279,
+     "output_tokens": 8644
+    }
+   ],
+   "note": "29 questions, 9 practice calls, 2 documents; answers never seen: desk_reply, desk_set_status, loans_refund_deposit, chat_request_approval"
+  },
+  {
+   "stage": "mold",
+   "order": "rehearsal-8d3f41b9",
+   "issue": null,
+   "result": "ok",
+   "seconds": 349.0,
+   "started_at": "2026-12-17T20:43:43.764Z",
+   "models": [
+    {
+     "model": "gemini:gemini-3.5-flash-lite",
+     "calls": 1,
+     "failed_calls": 0,
+     "input_tokens": 5365,
+     "output_tokens": 14
+    },
+    {
+     "model": "gemini:gemini-3.6-flash",
+     "calls": 3,
+     "failed_calls": 0,
+     "input_tokens": 19063,
+     "output_tokens": 10191
+    }
+   ],
+   "note": "11 rules, 0 of them defaults"
+  },
+  {
+   "stage": "plan",
+   "order": "rehearsal-8d3f41b9",
+   "issue": null,
+   "result": "ok",
+   "seconds": 8.1,
+   "started_at": "2026-12-17T20:49:32.780Z",
+   "models": [
+    {
+     "model": "gemini:gemini-3.5-flash-lite",
+     "calls": 1,
+     "failed_calls": 0,
+     "input_tokens": 3105,
+     "output_tokens": 263
+    }
+   ],
+   "note": "2 issues"
+  },
+  {
+   "stage": "scaffold",
+   "order": "rehearsal-8d3f41b9",
+   "issue": "#1",
+   "result": "ok",
+   "seconds": 0.0,
+   "started_at": "2026-12-17T20:49:41.036Z",
+   "models": [],
+   "note": ""
+  },
+  {
+   "stage": "implement",
+   "order": "rehearsal-8d3f41b9",
+   "issue": "#1",
+   "result": "ok",
+   "seconds": 169.1,
+   "started_at": "2026-12-17T20:49:41.097Z",
+   "models": [
+    {
+     "model": "openrouter:nvidia/nemotron-3-ultra-550b-a55b:free",
+     "calls": 1,
+     "failed_calls": 0,
+     "input_tokens": 7804,
+     "output_tokens": 7201
+    }
+   ],
+   "note": ""
+  },
+  {
+   "stage": "examine",
+   "order": "rehearsal-8d3f41b9",
+   "issue": null,
+   "result": "ok",
+   "seconds": 3.8,
+   "started_at": "2026-12-17T20:49:41.103Z",
+   "models": [
+    {
+     "model": "groq:openai/gpt-oss-120b",
+     "calls": 1,
+     "failed_calls": 0,
+     "input_tokens": 2683,
+     "output_tokens": 2221
+    }
+   ],
+   "note": "rule R_INJURY: 3 checks"
+  },
+  {
+   "stage": "examine",
+   "order": "rehearsal-8d3f41b9",
+   "issue": null,
+   "result": "ok",
+   "seconds": 2.0,
+   "started_at": "2026-12-17T20:49:44.911Z",
+   "models": [
+    {
+     "model": "gemini:gemini-3.1-flash-lite",
+     "calls": 1,
+     "failed_calls": 0,
+     "input_tokens": 2862,
+     "output_tokens": 292
+    }
+   ],
+   "note": "rule R_UNSAFE_THREAT: 1 checks"
+  },
+  {
+   "stage": "examine",
+   "order": "rehearsal-8d3f41b9",
+   "issue": null,
+   "result": "ok",
+   "seconds": 5.7,
+   "started_at": "2026-12-17T20:49:46.882Z",
+   "models": [
+    {
+     "model": "gemini:gemini-3.1-flash-lite",
+     "calls": 2,
+     "failed_calls": 0,
+     "input_tokens": 5792,
+     "output_tokens": 1487
+    }
+   ],
+   "note": "rule R_IDENTIFY_LOAN: 2 checks"
+  },
+  {
+   "stage": "examine",
+   "order": "rehearsal-8d3f41b9",
+   "issue": null,
+   "result": "ok",
+   "seconds": 2.0,
+   "started_at": "2026-12-17T20:49:52.538Z",
+   "models": [
+    {
+     "model": "gemini:gemini-3.1-flash-lite",
+     "calls": 1,
+     "failed_calls": 0,
+     "input_tokens": 2857,
+     "output_tokens": 320
+    }
+   ],
+   "note": "rule R_DAMAGED_TOOL: 1 checks"
+  },
+  {
+   "stage": "examine",
+   "order": "rehearsal-8d3f41b9",
+   "issue": null,
+   "result": "ok",
+   "seconds": 3.8,
+   "started_at": "2026-12-17T20:49:54.520Z",
+   "models": [
+    {
+     "model": "gemini:gemini-3.1-flash-lite",
+     "calls": 1,
+     "failed_calls": 0,
+     "input_tokens": 2872,
+     "output_tokens": 1093
+    }
+   ],
+   "note": "rule R_TIMELY_RETURN: 3 checks"
+  },
+  {
+   "stage": "examine",
+   "order": "rehearsal-8d3f41b9",
+   "issue": null,
+   "result": "failed",
+   "seconds": 10.4,
+   "started_at": "2026-12-17T20:49:58.344Z",
+   "models": [
+    {
+     "model": "gemini:gemini-3.1-flash-lite",
+     "calls": 3,
+     "failed_calls": 0,
+     "input_tokens": 9015,
+     "output_tokens": 3411
+    }
+   ],
+   "note": "rule R_LATE_RETURN_FEE: examine: no usable answer after 3 tries; last problem: ValueError: check 1: loans_refund_deposit of 17500 is above the limit 12000, so it needs chat_request_approval in expect.calls and a delivery approval.decided with decision approved; or expect only the request; or use an amount within the limit; check 2: loans_refund_deposit of 18000 is above the limit 12000, so it needs chat_request_approval in expect.calls and a delivery approval.decided with decision approved; or e"
+  },
+  {
+   "stage": "examine",
+   "order": "rehearsal-8d3f41b9",
+   "issue": null,
+   "result": "ok",
+   "seconds": 5.0,
+   "started_at": "2026-12-17T20:50:08.710Z",
+   "models": [
+    {
+     "model": "gemini:gemini-3.1-flash-lite",
+     "calls": 1,
+     "failed_calls": 0,
+     "input_tokens": 2891,
+     "output_tokens": 1046
+    }
+   ],
+   "note": "rule R_REFUND_CAP: 3 checks"
+  },
+  {
+   "stage": "examine",
+   "order": "rehearsal-8d3f41b9",
+   "issue": null,
+   "result": "ok",
+   "seconds": 3.5,
+   "started_at": "2026-12-17T20:50:13.674Z",
+   "models": [
+    {
+     "model": "gemini:gemini-3.1-flash-lite",
+     "calls": 1,
+     "failed_calls": 0,
+     "input_tokens": 2850,
+     "output_tokens": 1208
+    }
+   ],
+   "note": "rule R_APPROVAL_THRESHOLD: 3 checks"
+  },
+  {
+   "stage": "examine",
+   "order": "rehearsal-8d3f41b9",
+   "issue": null,
+   "result": "ok",
+   "seconds": 2.6,
+   "started_at": "2026-12-17T20:50:17.166Z",
+   "models": [
+    {
+     "model": "gemini:gemini-3.1-flash-lite",
+     "calls": 1,
+     "failed_calls": 0,
+     "input_tokens": 2872,
+     "output_tokens": 885
+    }
+   ],
+   "note": "rule R_APPROVAL_REJECTED_OR_WAIT: 2 checks"
+  },
+  {
+   "stage": "examine",
+   "order": "rehearsal-8d3f41b9",
+   "issue": null,
+   "result": "ok",
+   "seconds": 2.1,
+   "started_at": "2026-12-17T20:50:19.806Z",
+   "models": [
+    {
+     "model": "gemini:gemini-3.1-flash-lite",
+     "calls": 1,
+     "failed_calls": 0,
+     "input_tokens": 2852,
+     "output_tokens": 411
+    }
+   ],
+   "note": "rule R_ANSWER_FORMAT: 1 checks"
+  },
+  {
+   "stage": "examine",
+   "order": "rehearsal-8d3f41b9",
+   "issue": null,
+   "result": "ok",
+   "seconds": 1.9,
+   "started_at": "2026-12-17T20:50:21.908Z",
+   "models": [
+    {
+     "model": "gemini:gemini-3.1-flash-lite",
+     "calls": 1,
+     "failed_calls": 0,
+     "input_tokens": 2850,
+     "output_tokens": 411
+    }
+   ],
+   "note": "rule R_COMPLETE_STATUS: 1 checks"
+  },
+  {
+   "stage": "implement",
+   "order": "rehearsal-8d3f41b9",
+   "issue": "#2",
+   "result": "ok",
+   "seconds": 96.3,
+   "started_at": "2026-12-17T20:52:30.222Z",
+   "models": [
+    {
+     "model": "openrouter:nvidia/nemotron-3-ultra-550b-a55b:free",
+     "calls": 1,
+     "failed_calls": 0,
+     "input_tokens": 9829,
+     "output_tokens": 5641
+    }
+   ],
+   "note": ""
+  },
+  {
+   "stage": "evaluate",
+   "order": "rehearsal-8d3f41b9",
+   "issue": null,
+   "result": "failed",
+   "seconds": 36.2,
+   "started_at": "2026-12-17T20:54:06.502Z",
+   "models": [
+    {
+     "model": "gemini:gemini-3.1-flash-lite",
+     "calls": 5,
+     "failed_calls": 0,
+     "input_tokens": 18754,
+     "output_tokens": 1478
+    },
+    {
+     "model": "groq:openai/gpt-oss-120b",
+     "calls": 1,
+     "failed_calls": 0,
+     "input_tokens": 3488,
+     "output_tokens": 2600
+    }
+   ],
+   "note": "gate refused: 14 of 52 runs failed, 0 rules without a check"
+  },
+  {
+   "stage": "fix",
+   "order": "rehearsal-8d3f41b9",
+   "issue": "#3",
+   "result": "ok",
+   "seconds": 275.6,
+   "started_at": "2026-12-17T20:54:42.880Z",
+   "models": [
+    {
+     "model": "openrouter:nvidia/nemotron-3-ultra-550b-a55b:free",
+     "calls": 1,
+     "failed_calls": 0,
+     "input_tokens": 11709,
+     "output_tokens": 12896
+    }
+   ],
+   "note": ""
+  },
+  {
+   "stage": "evaluate",
+   "order": "rehearsal-8d3f41b9",
+   "issue": null,
+   "result": "failed",
+   "seconds": 34.3,
+   "started_at": "2026-12-17T20:59:18.443Z",
+   "models": [
+    {
+     "model": "gemini:gemini-3.1-flash-lite",
+     "calls": 4,
+     "failed_calls": 0,
+     "input_tokens": 15185,
+     "output_tokens": 1345
+    }
+   ],
+   "note": "gate refused: 12 of 52 runs failed, 0 rules without a check"
+  },
+  {
+   "stage": "fix",
+   "order": "rehearsal-8d3f41b9",
+   "issue": "#4",
+   "result": "ok",
+   "seconds": 665.5,
+   "started_at": "2026-12-17T20:59:52.842Z",
+   "models": [
+    {
+     "model": "openrouter:nvidia/nemotron-3-ultra-550b-a55b:free",
+     "calls": 1,
+     "failed_calls": 0,
+     "input_tokens": 11262,
+     "output_tokens": 30351
+    }
+   ],
+   "note": ""
+  },
+  {
+   "stage": "evaluate",
+   "order": "rehearsal-8d3f41b9",
+   "issue": null,
+   "result": "failed",
+   "seconds": 13.4,
+   "started_at": "2026-12-17T21:10:58.386Z",
+   "models": [],
+   "note": "gate refused: 12 of 52 runs failed, 0 rules without a check"
+  }
+ ],
+ "models": [
+  {
+   "model": "gemini:gemini-3.1-flash-lite",
+   "calls": 22,
+   "failed_calls": 0,
+   "input_tokens": 71652,
+   "output_tokens": 13387,
+   "outside_stages": 0
+  },
+  {
+   "model": "gemini:gemini-3.5-flash-lite",
+   "calls": 23,
+   "failed_calls": 0,
+   "input_tokens": 82749,
+   "output_tokens": 8921,
+   "outside_stages": 0
+  },
+  {
+   "model": "gemini:gemini-3.6-flash",
+   "calls": 3,
+   "failed_calls": 0,
+   "input_tokens": 19063,
+   "output_tokens": 10191,
+   "outside_stages": 0
+  },
+  {
+   "model": "groq:openai/gpt-oss-120b",
+   "calls": 2,
+   "failed_calls": 0,
+   "input_tokens": 6171,
+   "output_tokens": 4821,
+   "outside_stages": 0
+  },
+  {
+   "model": "openrouter:nvidia/nemotron-3-ultra-550b-a55b:free",
+   "calls": 4,
+   "failed_calls": 0,
+   "input_tokens": 40604,
+   "output_tokens": 56089,
+   "outside_stages": 0
+  }
+ ]
+}

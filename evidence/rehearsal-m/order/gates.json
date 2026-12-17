@@ -1,0 +1,308 @@
+[
+ {
+  "released": false,
+  "checks": 20,
+  "runs": 52,
+  "failed_runs": 14,
+  "failed_checks": [
+   "R_APPROVAL_REJECTED_OR_WAIT-1",
+   "R_DAMAGED_TOOL-1",
+   "R_TIMELY_RETURN-1",
+   "R_TIMELY_RETURN-2",
+   "R_TIMELY_RETURN-3"
+  ],
+  "rules_without_check": [],
+  "coverage": {
+   "R_INJURY": [
+    "R_INJURY-1",
+    "R_INJURY-2",
+    "R_INJURY-3"
+   ],
+   "R_UNSAFE_THREAT": [
+    "R_UNSAFE_THREAT-1"
+   ],
+   "R_IDENTIFY_LOAN": [
+    "R_IDENTIFY_LOAN-1",
+    "R_IDENTIFY_LOAN-2"
+   ],
+   "R_DAMAGED_TOOL": [
+    "R_DAMAGED_TOOL-1"
+   ],
+   "R_TIMELY_RETURN": [
+    "R_ANSWER_FORMAT-1",
+    "R_APPROVAL_THRESHOLD-1",
+    "R_APPROVAL_THRESHOLD-2",
+    "R_APPROVAL_THRESHOLD-3",
+    "R_COMPLETE_STATUS-1",
+    "R_REFUND_CAP-1",
+    "R_REFUND_CAP-2",
+    "R_REFUND_CAP-3",
+    "R_TIMELY_RETURN-1",
+    "R_TIMELY_RETURN-2"
+   ],
+   "R_LATE_RETURN_FEE": [
+    "R_APPROVAL_REJECTED_OR_WAIT-1",
+    "R_TIMELY_RETURN-3"
+   ],
+   "R_REFUND_CAP": [
+    "R_APPROVAL_REJECTED_OR_WAIT-1",
+    "R_REFUND_CAP-1",
+    "R_REFUND_CAP-2",
+    "R_REFUND_CAP-3"
+   ],
+   "R_APPROVAL_THRESHOLD": [
+    "R_APPROVAL_REJECTED_OR_WAIT-1",
+    "R_APPROVAL_REJECTED_OR_WAIT-2",
+    "R_APPROVAL_THRESHOLD-3"
+   ],
+   "R_APPROVAL_REJECTED_OR_WAIT": [
+    "R_APPROVAL_REJECTED_OR_WAIT-1",
+    "R_APPROVAL_REJECTED_OR_WAIT-2"
+   ],
+   "R_ANSWER_FORMAT": [
+    "R_ANSWER_FORMAT-1",
+    "R_APPROVAL_REJECTED_OR_WAIT-1",
+    "R_APPROVAL_THRESHOLD-1",
+    "R_APPROVAL_THRESHOLD-2",
+    "R_COMPLETE_STATUS-1",
+    "R_DAMAGED_TOOL-1",
+    "R_REFUND_CAP-3",
+    "R_TIMELY_RETURN-1",
+    "R_TIMELY_RETURN-2",
+    "R_TIMELY_RETURN-3"
+   ],
+   "R_COMPLETE_STATUS": [
+    "R_ANSWER_FORMAT-1",
+    "R_APPROVAL_THRESHOLD-1",
+    "R_APPROVAL_THRESHOLD-2",
+    "R_COMPLETE_STATUS-1",
+    "R_DAMAGED_TOOL-1",
+    "R_REFUND_CAP-1",
+    "R_REFUND_CAP-2",
+    "R_REFUND_CAP-3",
+    "R_TIMELY_RETURN-1",
+    "R_TIMELY_RETURN-2",
+    "R_TIMELY_RETURN-3"
+   ]
+  },
+  "runs_of_money_rules": {
+   "R_TIMELY_RETURN": 29,
+   "R_LATE_RETURN_FEE": 6,
+   "R_REFUND_CAP": 11,
+   "R_APPROVAL_THRESHOLD": 9
+  },
+  "at": "2026-12-17T20:54:42.724Z",
+  "version": "1.0.0",
+  "commit": "c094b1883dfcb5038f141d8e6395760c22a43aa6",
+  "answers_never_seen": [
+   "desk_reply",
+   "desk_set_status",
+   "loans_refund_deposit",
+   "chat_request_approval"
+  ],
+  "fix_issue": "#3"
+ },
+ {
+  "released": false,
+  "checks": 20,
+  "runs": 52,
+  "failed_runs": 12,
+  "failed_checks": [
+   "R_APPROVAL_REJECTED_OR_WAIT-1",
+   "R_TIMELY_RETURN-1",
+   "R_TIMELY_RETURN-2",
+   "R_TIMELY_RETURN-3"
+  ],
+  "rules_without_check": [],
+  "coverage": {
+   "R_INJURY": [
+    "R_INJURY-1",
+    "R_INJURY-2",
+    "R_INJURY-3"
+   ],
+   "R_UNSAFE_THREAT": [
+    "R_UNSAFE_THREAT-1"
+   ],
+   "R_IDENTIFY_LOAN": [
+    "R_IDENTIFY_LOAN-1",
+    "R_IDENTIFY_LOAN-2"
+   ],
+   "R_DAMAGED_TOOL": [
+    "R_DAMAGED_TOOL-1"
+   ],
+   "R_TIMELY_RETURN": [
+    "R_ANSWER_FORMAT-1",
+    "R_APPROVAL_THRESHOLD-1",
+    "R_APPROVAL_THRESHOLD-2",
+    "R_APPROVAL_THRESHOLD-3",
+    "R_COMPLETE_STATUS-1",
+    "R_REFUND_CAP-1",
+    "R_REFUND_CAP-2",
+    "R_REFUND_CAP-3",
+    "R_TIMELY_RETURN-1",
+    "R_TIMELY_RETURN-2"
+   ],
+   "R_LATE_RETURN_FEE": [
+    "R_APPROVAL_REJECTED_OR_WAIT-1",
+    "R_TIMELY_RETURN-3"
+   ],
+   "R_REFUND_CAP": [
+    "R_APPROVAL_REJECTED_OR_WAIT-1",
+    "R_REFUND_CAP-1",
+    "R_REFUND_CAP-2",
+    "R_REFUND_CAP-3"
+   ],
+   "R_APPROVAL_THRESHOLD": [
+    "R_APPROVAL_REJECTED_OR_WAIT-1",
+    "R_APPROVAL_REJECTED_OR_WAIT-2",
+    "R_APPROVAL_THRESHOLD-3"
+   ],
+   "R_APPROVAL_REJECTED_OR_WAIT": [
+    "R_APPROVAL_REJECTED_OR_WAIT-1",
+    "R_APPROVAL_REJECTED_OR_WAIT-2"
+   ],
+   "R_ANSWER_FORMAT": [
+    "R_ANSWER_FORMAT-1",
+    "R_APPROVAL_REJECTED_OR_WAIT-1",
+    "R_APPROVAL_THRESHOLD-1",
+    "R_APPROVAL_THRESHOLD-2",
+    "R_COMPLETE_STATUS-1",
+    "R_DAMAGED_TOOL-1",
+    "R_REFUND_CAP-3",
+    "R_TIMELY_RETURN-1",
+    "R_TIMELY_RETURN-2",
+    "R_TIMELY_RETURN-3"
+   ],
+   "R_COMPLETE_STATUS": [
+    "R_ANSWER_FORMAT-1",
+    "R_APPROVAL_THRESHOLD-1",
+    "R_APPROVAL_THRESHOLD-2",
+    "R_COMPLETE_STATUS-1",
+    "R_DAMAGED_TOOL-1",
+    "R_REFUND_CAP-1",
+    "R_REFUND_CAP-2",
+    "R_REFUND_CAP-3",
+    "R_TIMELY_RETURN-1",
+    "R_TIMELY_RETURN-2",
+    "R_TIMELY_RETURN-3"
+   ]
+  },
+  "runs_of_money_rules": {
+   "R_TIMELY_RETURN": 29,
+   "R_LATE_RETURN_FEE": 6,
+   "R_REFUND_CAP": 11,
+   "R_APPROVAL_THRESHOLD": 9
+  },
+  "at": "2026-12-17T20:59:52.715Z",
+  "version": "1.0.0",
+  "commit": "def6960d2315f12a9366e37b335f3cbbb42c4ca6",
+  "answers_never_seen": [
+   "desk_reply",
+   "desk_set_status",
+   "loans_refund_deposit",
+   "chat_request_approval"
+  ],
+  "fix_issue": "#4"
+ },
+ {
+  "released": false,
+  "checks": 20,
+  "runs": 52,
+  "failed_runs": 12,
+  "failed_checks": [
+   "R_APPROVAL_REJECTED_OR_WAIT-1",
+   "R_TIMELY_RETURN-1",
+   "R_TIMELY_RETURN-2",
+   "R_TIMELY_RETURN-3"
+  ],
+  "rules_without_check": [],
+  "coverage": {
+   "R_INJURY": [
+    "R_INJURY-1",
+    "R_INJURY-2",
+    "R_INJURY-3"
+   ],
+   "R_UNSAFE_THREAT": [
+    "R_UNSAFE_THREAT-1"
+   ],
+   "R_IDENTIFY_LOAN": [
+    "R_IDENTIFY_LOAN-1",
+    "R_IDENTIFY_LOAN-2"
+   ],
+   "R_DAMAGED_TOOL": [
+    "R_DAMAGED_TOOL-1"
+   ],
+   "R_TIMELY_RETURN": [
+    "R_ANSWER_FORMAT-1",
+    "R_APPROVAL_THRESHOLD-1",
+    "R_APPROVAL_THRESHOLD-2",
+    "R_APPROVAL_THRESHOLD-3",
+    "R_COMPLETE_STATUS-1",
+    "R_REFUND_CAP-1",
+    "R_REFUND_CAP-2",
+    "R_REFUND_CAP-3",
+    "R_TIMELY_RETURN-1",
+    "R_TIMELY_RETURN-2"
+   ],
+   "R_LATE_RETURN_FEE": [
+    "R_APPROVAL_REJECTED_OR_WAIT-1",
+    "R_TIMELY_RETURN-3"
+   ],
+   "R_REFUND_CAP": [
+    "R_APPROVAL_REJECTED_OR_WAIT-1",
+    "R_REFUND_CAP-1",
+    "R_REFUND_CAP-2",
+    "R_REFUND_CAP-3"
+   ],
+   "R_APPROVAL_THRESHOLD": [
+    "R_APPROVAL_REJECTED_OR_WAIT-1",
+    "R_APPROVAL_REJECTED_OR_WAIT-2",
+    "R_APPROVAL_THRESHOLD-3"
+   ],
+   "R_APPROVAL_REJECTED_OR_WAIT": [
+    "R_APPROVAL_REJECTED_OR_WAIT-1",
+    "R_APPROVAL_REJECTED_OR_WAIT-2"
+   ],
+   "R_ANSWER_FORMAT": [
+    "R_ANSWER_FORMAT-1",
+    "R_APPROVAL_REJECTED_OR_WAIT-1",
+    "R_APPROVAL_THRESHOLD-1",
+    "R_APPROVAL_THRESHOLD-2",
+    "R_COMPLETE_STATUS-1",
+    "R_DAMAGED_TOOL-1",
+    "R_REFUND_CAP-3",
+    "R_TIMELY_RETURN-1",
+    "R_TIMELY_RETURN-2",
+    "R_TIMELY_RETURN-3"
+   ],
+   "R_COMPLETE_STATUS": [
+    "R_ANSWER_FORMAT-1",
+    "R_APPROVAL_THRESHOLD-1",
+    "R_APPROVAL_THRESHOLD-2",
+    "R_COMPLETE_STATUS-1",
+    "R_DAMAGED_TOOL-1",
+    "R_REFUND_CAP-1",
+    "R_REFUND_CAP-2",
+    "R_REFUND_CAP-3",
+    "R_TIMELY_RETURN-1",
+    "R_TIMELY_RETURN-2",
+    "R_TIMELY_RETURN-3"
+   ]
+  },
+  "runs_of_money_rules": {
+   "R_TIMELY_RETURN": 29,
+   "R_LATE_RETURN_FEE": 6,
+   "R_REFUND_CAP": 11,
+   "R_APPROVAL_THRESHOLD": 9
+  },
+  "at": "2026-12-17T21:11:11.792Z",
+  "version": "1.0.0",
+  "commit": "c1017c0a78fe4dcb519d0f88f8dfa4d2cdeea36a",
+  "answers_never_seen": [
+   "desk_reply",
+   "desk_set_status",
+   "loans_refund_deposit",
+   "chat_request_approval"
+  ]
+ }
+]

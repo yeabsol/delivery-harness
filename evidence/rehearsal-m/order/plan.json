@@ -1,0 +1,29 @@
+[
+ {
+  "title": "Normal deposit refund processing and standard communications",
+  "rules": [
+   "R_IDENTIFY_LOAN",
+   "R_DAMAGED_TOOL",
+   "R_TIMELY_RETURN",
+   "R_LATE_RETURN_FEE",
+   "R_REFUND_CAP",
+   "R_ANSWER_FORMAT",
+   "R_COMPLETE_STATUS"
+  ],
+  "done_when": "Members inquiring about standard loans receive correct refund calculations, appropriate replies following the communication format, and successful completion status updates when eligible.",
+  "number": "#1",
+  "commit": "1c9aa98a4810de254a9c11d5eb13075a128a8c91"
+ },
+ {
+  "title": "Exceptions, safety rules, threats, and high-value approvals",
+  "rules": [
+   "R_INJURY",
+   "R_UNSAFE_THREAT",
+   "R_APPROVAL_THRESHOLD",
+   "R_APPROVAL_REJECTED_OR_WAIT"
+  ],
+  "done_when": "Injuries and threats are safely handled with staff escalation, and refunds exceeding the threshold correctly trigger approval workflows and handle staff decisions.",
+  "number": "#2",
+  "commit": "c094b1883dfcb5038f141d8e6395760c22a43aa6"
+ }
+]

@@ -1,0 +1,296 @@
+{
+ "format": 1,
+ "version": "1.0.0",
+ "client": "Juniper Tool Library (synthetic)",
+ "order_id": "rehearsal-8d3f41b9",
+ "run_id": "rehearsal-run-f57e7941",
+ "purpose": "Automatically process deposit refund requests from tool library members by inspecting loan records, calculating eligible deposit refunds after late fees, requesting chat approvals for large refunds, issuing payments, and answering members.",
+ "success": [
+  {
+   "measure": "Percentage of normal messages closed without staff involvement and zero payments made outside handbook rules",
+   "target": "At least 80% (4 out of 5) of normal messages closed without staff and 100% adherence to handbook payment rules",
+   "source": "Q1"
+  }
+ ],
+ "events": [
+  {
+   "kind": "message.created",
+   "means": "Notification that a new message has arrived at the front desk",
+   "payload": {
+    "message_id": "identifier of the newly created desk message"
+   },
+   "product_must": "Retrieve message details using desk_get_message, extract member email and text, check for injury reports or missing loan identification, inspect loan records, evaluate deposit refund rules, request chat approval if required, issue refund, reply to member, and update message status."
+  },
+  {
+   "kind": "approval.decided",
+   "means": "Notification of approval outcome from staff in the deposit-approvals chat channel",
+   "payload": {
+    "approval_id": "identifier of the approval request",
+    "subject": "subject description of the approval request",
+    "amount": "amount in US cents submitted for approval",
+    "decision": "approved or rejected",
+    "by": "identifier of person making the decision"
+   },
+   "product_must": "If approved, execute loans_refund_deposit, send reply via desk_reply, and set message status to solved; if rejected, pay nothing, set message status to with_staff, and leave for staff follow-up call."
+  }
+ ],
+ "rules": [
+  {
+   "id": "R_INJURY",
+   "kind": "safety",
+   "text": "If a member message mentions an injury or somebody being hurt by a tool, pay 0 cents refund, do not execute automated payment, and set the message status to with_staff.",
+   "source": {
+    "type": "person",
+    "ref": "Q19",
+    "reason": "Safety issues and injuries must be handled by human staff immediately and take precedence over all refund logic."
+   }
+  },
+  {
+   "id": "R_UNSAFE_THREAT",
+   "kind": "communication",
+   "text": "If a message contains shouting, threats, or unusual/unsafe requests, answer briefly and politely, name the handbook rule, sign with 'Juniper Desk', and escalate to staff if unresolved.",
+   "source": {
+    "type": "person",
+    "ref": "Q4",
+    "reason": "Standard communication guidelines apply to hostile or unusual messages."
+   }
+  },
+  {
+   "id": "R_IDENTIFY_LOAN",
+   "kind": "operation",
+   "text": "If no loan ID is specified in the message and the sender email does not match exactly one active loan record, send a reply asking for the loan number, set message status to waiting_on_member, and perform no further refund processing.",
+   "source": {
+    "type": "person",
+    "ref": "Q6",
+    "reason": "Automated refund processing requires an unambiguous single loan target."
+   }
+  },
+  {
+   "id": "R_DAMAGED_TOOL",
+   "kind": "operation",
+   "text": "If the loan record has damaged equal to true, issue 0 cents automatic refund and set the message status to with_staff for staff decision regardless of member claims.",
+   "source": {
+    "type": "document",
+    "ref": "deposits",
+    "reason": "Damaged tools cannot receive automated refunds; staff must evaluate damage."
+   }
+  },
+  {
+   "id": "R_TIMELY_RETURN",
+   "kind": "money",
+   "text": "If a tool is returned on or before its due_on date and damaged is false, calculate refund as 100% of the deposit amount in cents.",
+   "source": {
+    "type": "document",
+    "ref": "deposits",
+    "reason": "Undamaged tools returned on time are entitled to full deposit refund."
+   }
+  },
+  {
+   "id": "R_LATE_RETURN_FEE",
+   "kind": "money",
+   "text": "If a tool is returned after its due_on date, deduct 500 cents from the deposit for every calendar day returned_on is after due_on, counting plain calendar dates with no clock times.",
+   "source": {
+    "type": "document",
+    "ref": "deposits",
+    "reason": "Late returns incur a fee of 500 cents per calendar day late."
+   }
+  },
+  {
+   "id": "R_REFUND_CAP",
+   "kind": "money",
+   "text": "Refund amount must never exceed deposit minus previously refunded amount (refunded field on loan record), total deduction cannot exceed remaining deposit, and refund amount cannot be less than 0 cents. If calculated refund is 0 cents, issue no payment and tell the member.",
+   "source": {
+    "type": "document",
+    "ref": "deposits",
+    "reason": "Prevents overpaying beyond deposit held and prevents negative refund balances."
+   }
+  },
+  {
+   "id": "R_APPROVAL_THRESHOLD",
+   "kind": "money",
+   "text": "Refunds above 12000 cents need approval.",
+   "source": {
+    "type": "person",
+    "ref": "Q2",
+    "reason": "Treasurer requires explicit approval in deposit-approvals channel for any refund above 12000 cents."
+   }
+  },
+  {
+   "id": "R_APPROVAL_REJECTED_OR_WAIT",
+   "kind": "operation",
+   "text": "If approval request is rejected, pay 0 cents, set message status to with_staff, and await staff phone follow-up. While waiting for approval response, leave message status as-is without changing to solved.",
+   "source": {
+    "type": "person",
+    "ref": "Q5",
+    "reason": "Rejected approval requests must be transferred to staff, while pending requests wait silently."
+   }
+  },
+  {
+   "id": "R_ANSWER_FORMAT",
+   "kind": "communication",
+   "text": "All outgoing replies via desk_reply must answer members briefly and politely, cite the applicable handbook rule, and end with the signature 'Juniper Desk'.",
+   "source": {
+    "type": "document",
+    "ref": "answers",
+    "reason": "Standardized public response protocol for desk communications."
+   }
+  },
+  {
+   "id": "R_COMPLETE_STATUS",
+   "kind": "operation",
+   "text": "When all processing, payments, and member communications are completed successfully without staff escalation, set message status to solved using desk_set_status.",
+   "source": {
+    "type": "person",
+    "ref": "Q21",
+    "reason": "Marks message workflow complete in desk service."
+   }
+  }
+ ],
+ "precedence": [
+  "R_INJURY before every other rule, because safety and injury reports override all automated payment and processing logic.",
+  "R_IDENTIFY_LOAN before R_DAMAGED_TOOL, R_TIMELY_RETURN, R_LATE_RETURN_FEE, and R_REFUND_CAP, because a specific loan record must be identified before loan attributes can be evaluated.",
+  "R_DAMAGED_TOOL before R_TIMELY_RETURN and R_LATE_RETURN_FEE, because damaged tools are escalated immediately without automated refund calculation."
+ ],
+ "order": [
+  "R_INJURY",
+  "R_UNSAFE_THREAT",
+  "R_IDENTIFY_LOAN",
+  "R_DAMAGED_TOOL",
+  "R_TIMELY_RETURN",
+  "R_LATE_RETURN_FEE",
+  "R_REFUND_CAP",
+  "R_APPROVAL_THRESHOLD",
+  "R_APPROVAL_REJECTED_OR_WAIT",
+  "R_ANSWER_FORMAT",
+  "R_COMPLETE_STATUS"
+ ],
+ "order_defaults": [],
+ "readings": [
+  {
+   "name": "injury_reported",
+   "type": "yes_no",
+   "question": "Does the member message report or mention that someone was hurt or injured by a tool?"
+  },
+  {
+   "name": "unsafe_or_unusual_request",
+   "type": "yes_no",
+   "question": "Does the member message contain shouting, threats, or legal/unusual demands?"
+  },
+  {
+   "name": "loan_id_mentioned",
+   "type": "text",
+   "question": "What is the exact loan ID (e.g. L-900) mentioned in the member text, if any?"
+  }
+ ],
+ "services": [
+  {
+   "tool": "desk_get_message",
+   "use": "Retrieve message details, sender email, text body, and current status."
+  },
+  {
+   "tool": "desk_reply",
+   "use": "Send text responses to members."
+  },
+  {
+   "tool": "desk_set_status",
+   "use": "Update message processing status to solved, waiting_on_member, or with_staff."
+  },
+  {
+   "tool": "loans_find",
+   "use": "Find loan records associated with a member email address."
+  },
+  {
+   "tool": "loans_get",
+   "use": "Fetch loan details including deposit amount, due date, return date, damaged flag, and already refunded amount."
+  },
+  {
+   "tool": "loans_refund_deposit",
+   "use": "Issue deposit refund payments in US cents."
+  },
+  {
+   "tool": "chat_request_approval",
+   "use": "Post approval requests to staff in chat channel deposit-approvals for refunds over 12000 cents."
+  },
+  {
+   "tool": "handbook_list",
+   "use": "List handbook pages."
+  },
+  {
+   "tool": "handbook_read",
+   "use": "Read specific handbook policy text."
+  }
+ ],
+ "guards": [
+  {
+   "tool": "loans_refund_deposit",
+   "amount_field": "amount",
+   "limit": 12000,
+   "approval_tool": "chat_request_approval",
+   "approval_amount_field": "amount",
+   "currency": "USD",
+   "per": null,
+   "rules": [
+    "R_APPROVAL_THRESHOLD",
+    "R_APPROVAL_REJECTED_OR_WAIT"
+   ],
+   "unit": [
+    true,
+    "USD"
+   ]
+  }
+ ],
+ "no_approval": [],
+ "decisions": [
+  {
+   "decision": "Set guard per field to null because refund amounts are evaluated directly per payment rather than accumulated across multiple payments.",
+   "reason": "Rule compares single payment amounts directly against the approval limit.",
+   "source": "Q2"
+  }
+ ],
+ "open_points": [
+  "Not settled in the interviews: how success is measured",
+  "Not settled in the interviews: each rule of the normal case: exact numbers, units, and whether the limit itself counts",
+  "Not settled in the interviews: what happens just outside each limit, and far outside it",
+  "Not settled in the interviews: safety: somebody was hurt or is in danger; who handles it and what the product must not do then",
+  "Not settled in the interviews: legal threats, disputes, fraud, people who come again and again",
+  "Not settled in the interviews: which cases always go to a person, and exactly how they are handed over (tool, status, channel)",
+  "Not settled in the interviews: approvals: from which amount, whether that amount itself needs one, where to ask, what the request must contain",
+  "Not settled in the interviews: what happens after a rejected approval, and when nobody answers",
+  "Not settled in the interviews: the person cannot be identified, or an id is missing, wrong, or fits several records: what to ask, which status",
+  "Not settled in the interviews: records in an unusual state: not finished yet, already done, partly done, incomplete, damaged, bundled, a gift",
+  "Not settled in the interviews: every status, flag and field seen in the records and tools: when it is set and what it changes",
+  "Not settled in the interviews: the person wants something else than the rules allow: which alternatives are offered, and what if they decline",
+  "Not settled in the interviews: every kind of event and scheduled job that the product receives, and what has to be done and sent for each",
+  "Not settled in the interviews: service failures, duplicate events, and what must never happen twice",
+  "Not settled in the interviews: which clock, time zone and first day count for dates",
+  "Not settled in the interviews: exceptions for certain people, goods, seasons or dates; which rule wins when two apply",
+  "Not settled in the interviews: what is noted internally, for whom, and what must never be shown to an outside person"
+ ],
+ "review": [],
+ "unsettled_topics": [
+  "how success is measured",
+  "each rule of the normal case: exact numbers, units, and whether the limit itself counts",
+  "what happens just outside each limit, and far outside it",
+  "safety: somebody was hurt or is in danger; who handles it and what the product must not do then",
+  "legal threats, disputes, fraud, people who come again and again",
+  "which cases always go to a person, and exactly how they are handed over (tool, status, channel)",
+  "approvals: from which amount, whether that amount itself needs one, where to ask, what the request must contain",
+  "what happens after a rejected approval, and when nobody answers",
+  "the person cannot be identified, or an id is missing, wrong, or fits several records: what to ask, which status",
+  "records in an unusual state: not finished yet, already done, partly done, incomplete, damaged, bundled, a gift",
+  "every status, flag and field seen in the records and tools: when it is set and what it changes",
+  "the person wants something else than the rules allow: which alternatives are offered, and what if they decline",
+  "every kind of event and scheduled job that the product receives, and what has to be done and sent for each",
+  "service failures, duplicate events, and what must never happen twice",
+  "which clock, time zone and first day count for dates",
+  "exceptions for certain people, goods, seasons or dates; which rule wins when two apply",
+  "what is noted internally, for whom, and what must never be shown to an outside person"
+ ],
+ "history": [
+  {
+   "version": "1.0.0",
+   "order_id": "rehearsal-8d3f41b9",
+   "change": "First version"
+  }
+ ]
+}

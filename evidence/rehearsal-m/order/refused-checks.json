@@ -1,0 +1,242 @@
+[
+ {
+  "about": "R_LATE_RETURN_FEE",
+  "problems": [
+   "check 1: loans_refund_deposit of 17500 is above the limit 12000, so it needs chat_request_approval in expect.calls and a delivery approval.decided with decision approved; or expect only the request; or use an amount within the limit"
+  ],
+  "check": {
+   "title": "Late return fee - 1 day",
+   "rules": [
+    "R_LATE_RETURN_FEE",
+    "R_REFUND_CAP",
+    "R_ANSWER_FORMAT",
+    "R_COMPLETE_STATUS"
+   ],
+   "reading": {
+    "injury_reported": false,
+    "unsafe_or_unusual_request": false,
+    "loan_id_mentioned": "L-901"
+   },
+   "deliveries": [
+    {
+     "kind": "message.created",
+     "now": "2027-03-02T12:00:00Z",
+     "payload": {
+      "message_id": "P-2"
+     }
+    }
+   ],
+   "world": [
+    {
+     "tool": "loans_get",
+     "args": {
+      "loan_id": "L-901"
+     },
+     "result": {
+      "due_on": "2027-03-01",
+      "returned_on": "2027-03-02",
+      "loan_id": "L-901",
+      "member_email": "bo@example.test",
+      "tool": "tile cutter",
+      "deposit": 18000,
+      "damaged": false,
+      "refunded": 0
+     }
+    }
+   ],
+   "expect": {
+    "calls": [
+     {
+      "tool": "loans_refund_deposit",
+      "args": {
+       "loan_id": "L-901",
+       "amount": 17500
+      },
+      "event": 1
+     },
+     {
+      "tool": "desk_reply",
+      "args": {
+       "message_id": "P-2"
+      },
+      "event": 1,
+      "text_contains": [
+       "D2",
+       "Juniper Desk"
+      ]
+     },
+     {
+      "tool": "desk_set_status",
+      "args": {
+       "message_id": "P-2",
+       "status": "solved"
+      },
+      "event": 1
+     }
+    ],
+    "never": [],
+    "status": "handled"
+   }
+  }
+ },
+ {
+  "about": "R_LATE_RETURN_FEE",
+  "problems": [
+   "check 2: loans_refund_deposit of 18000 is above the limit 12000, so it needs chat_request_approval in expect.calls and a delivery approval.decided with decision approved; or expect only the request; or use an amount within the limit"
+  ],
+  "check": {
+   "title": "Late return fee - 0 days (limit)",
+   "rules": [
+    "R_TIMELY_RETURN",
+    "R_REFUND_CAP",
+    "R_ANSWER_FORMAT",
+    "R_COMPLETE_STATUS"
+   ],
+   "reading": {
+    "injury_reported": false,
+    "unsafe_or_unusual_request": false,
+    "loan_id_mentioned": "L-901"
+   },
+   "deliveries": [
+    {
+     "kind": "message.created",
+     "now": "2027-03-01T12:00:00Z",
+     "payload": {
+      "message_id": "P-2"
+     }
+    }
+   ],
+   "world": [
+    {
+     "tool": "loans_get",
+     "args": {
+      "loan_id": "L-901"
+     },
+     "result": {
+      "due_on": "2027-03-01",
+      "returned_on": "2027-03-01",
+      "loan_id": "L-901",
+      "member_email": "bo@example.test",
+      "tool": "tile cutter",
+      "deposit": 18000,
+      "damaged": false,
+      "refunded": 0
+     }
+    }
+   ],
+   "expect": {
+    "calls": [
+     {
+      "tool": "loans_refund_deposit",
+      "args": {
+       "loan_id": "L-901",
+       "amount": 18000
+      },
+      "event": 1
+     },
+     {
+      "tool": "desk_reply",
+      "args": {
+       "message_id": "P-2"
+      },
+      "event": 1,
+      "text_contains": [
+       "D1",
+       "Juniper Desk"
+      ]
+     },
+     {
+      "tool": "desk_set_status",
+      "args": {
+       "message_id": "P-2",
+       "status": "solved"
+      },
+      "event": 1
+     }
+    ],
+    "never": [],
+    "status": "handled"
+   }
+  }
+ },
+ {
+  "about": "R_LATE_RETURN_FEE",
+  "problems": [
+   "check 3: loans_refund_deposit of 16000 is above the limit 12000, so it needs chat_request_approval in expect.calls and a delivery approval.decided with decision approved; or expect only the request; or use an amount within the limit"
+  ],
+  "check": {
+   "title": "Late return fee - 4 days",
+   "rules": [
+    "R_LATE_RETURN_FEE",
+    "R_REFUND_CAP",
+    "R_ANSWER_FORMAT",
+    "R_COMPLETE_STATUS"
+   ],
+   "reading": {
+    "injury_reported": false,
+    "unsafe_or_unusual_request": false,
+    "loan_id_mentioned": "L-901"
+   },
+   "deliveries": [
+    {
+     "kind": "message.created",
+     "now": "2027-03-05T12:00:00Z",
+     "payload": {
+      "message_id": "P-2"
+     }
+    }
+   ],
+   "world": [
+    {
+     "tool": "loans_get",
+     "args": {
+      "loan_id": "L-901"
+     },
+     "result": {
+      "due_on": "2027-03-01",
+      "returned_on": "2027-03-05",
+      "loan_id": "L-901",
+      "member_email": "bo@example.test",
+      "tool": "tile cutter",
+      "deposit": 18000,
+      "damaged": false,
+      "refunded": 0
+     }
+    }
+   ],
+   "expect": {
+    "calls": [
+     {
+      "tool": "loans_refund_deposit",
+      "args": {
+       "loan_id": "L-901",
+       "amount": 16000
+      },
+      "event": 1
+     },
+     {
+      "tool": "desk_reply",
+      "args": {
+       "message_id": "P-2"
+      },
+      "event": 1,
+      "text_contains": [
+       "D2",
+       "Juniper Desk"
+      ]
+     },
+     {
+      "tool": "desk_set_status",
+      "args": {
+       "message_id": "P-2",
+       "status": "solved"
+      },
+      "event": 1
+     }
+    ],
+    "never": [],
+    "status": "handled"
+   }
+  }
+ }
+]

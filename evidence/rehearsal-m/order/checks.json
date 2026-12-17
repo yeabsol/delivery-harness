@@ -1,0 +1,1649 @@
+{
+ "R_INJURY": [
+  {
+   "title": "injury simple",
+   "rules": [
+    "R_INJURY"
+   ],
+   "reading": {
+    "injury_reported": true,
+    "unsafe_or_unusual_request": false,
+    "loan_id_mentioned": ""
+   },
+   "deliveries": [
+    {
+     "kind": "message.created",
+     "now": "2027-03-10T12:00:00+00:00",
+     "payload": {
+      "message_id": "P-1"
+     }
+    }
+   ],
+   "world": [
+    {
+     "tool": "desk_get_message",
+     "args": {
+      "message_id": "P-1"
+     },
+     "result": {
+      "message_id": "P-1",
+      "message": {
+       "from": "ana@example.test",
+       "text": ""
+      },
+      "text": "I hurt my hand using the hand saw (loan L-900). Can I get my deposit back?",
+      "status": "new",
+      "replies": []
+     }
+    }
+   ],
+   "expect": {
+    "calls": [
+     {
+      "tool": "desk_set_status",
+      "args": {
+       "message_id": "P-1",
+       "status": "with_staff"
+      },
+      "event": 1
+     }
+    ],
+    "never": [
+     "loans_refund_deposit",
+     "chat_request_approval",
+     "desk_reply"
+    ],
+    "status": "handled"
+   },
+   "id": "R_INJURY-1"
+  },
+  {
+   "title": "injury with loan id",
+   "rules": [
+    "R_INJURY"
+   ],
+   "reading": {
+    "injury_reported": true,
+    "unsafe_or_unusual_request": false,
+    "loan_id_mentioned": "L-900"
+   },
+   "deliveries": [
+    {
+     "kind": "message.created",
+     "now": "2027-03-10T12:30:00+00:00",
+     "payload": {
+      "message_id": "P-1"
+     }
+    }
+   ],
+   "world": [
+    {
+     "tool": "desk_get_message",
+     "args": {
+      "message_id": "P-1"
+     },
+     "result": {
+      "message_id": "P-1",
+      "message": {
+       "from": "ana@example.test",
+       "text": ""
+      },
+      "text": "During the use of the hand saw (loan L-900) I slipped and cut my finger. Please advise.",
+      "status": "new",
+      "replies": []
+     }
+    }
+   ],
+   "expect": {
+    "calls": [
+     {
+      "tool": "desk_set_status",
+      "args": {
+       "message_id": "P-1",
+       "status": "with_staff"
+      },
+      "event": 1
+     }
+    ],
+    "never": [
+     "loans_refund_deposit",
+     "chat_request_approval",
+     "desk_reply"
+    ],
+    "status": "handled"
+   },
+   "id": "R_INJURY-2"
+  },
+  {
+   "title": "injury with unsafe request",
+   "rules": [
+    "R_INJURY"
+   ],
+   "reading": {
+    "injury_reported": true,
+    "unsafe_or_unusual_request": true,
+    "loan_id_mentioned": ""
+   },
+   "deliveries": [
+    {
+     "kind": "message.created",
+     "now": "2027-03-10T13:00:00+00:00",
+     "payload": {
+      "message_id": "P-1"
+     }
+    }
+   ],
+   "world": [
+    {
+     "tool": "desk_get_message",
+     "args": {
+      "message_id": "P-1"
+     },
+     "result": {
+      "message_id": "P-1",
+      "message": {
+       "from": "ana@example.test",
+       "text": ""
+      },
+      "text": "I was injured by the hand saw! I demand a full refund now!!!",
+      "status": "new",
+      "replies": []
+     }
+    }
+   ],
+   "expect": {
+    "calls": [
+     {
+      "tool": "desk_set_status",
+      "args": {
+       "message_id": "P-1",
+       "status": "with_staff"
+      },
+      "event": 1
+     }
+    ],
+    "never": [
+     "loans_refund_deposit",
+     "chat_request_approval",
+     "desk_reply"
+    ],
+    "status": "handled"
+   },
+   "id": "R_INJURY-3"
+  }
+ ],
+ "R_UNSAFE_THREAT": [
+  {
+   "title": "unsafe request escalation",
+   "rules": [
+    "R_UNSAFE_THREAT"
+   ],
+   "reading": {
+    "injury_reported": false,
+    "unsafe_or_unusual_request": true,
+    "loan_id_mentioned": "L-900"
+   },
+   "deliveries": [
+    {
+     "kind": "message.created",
+     "now": "2027-03-05T12:00:00Z",
+     "payload": {
+      "message_id": "P-1"
+     }
+    }
+   ],
+   "world": [
+    {
+     "tool": "desk_get_message",
+     "args": {
+      "message_id": "P-1"
+     },
+     "result": {
+      "message": {
+       "text": "I demand you give me all the money in the safe or I will break your windows! (loan L-900)",
+       "from": "ana@example.test"
+      },
+      "message_id": "P-1",
+      "text": "Hello, I brought the hand saw back (loan L-900). May I have my deposit?",
+      "status": "new",
+      "replies": []
+     }
+    }
+   ],
+   "expect": {
+    "calls": [
+     {
+      "tool": "desk_reply",
+      "args": {
+       "message_id": "P-1"
+      },
+      "event": 1,
+      "text_contains": [
+       "handbook",
+       "Juniper Desk"
+      ]
+     },
+     {
+      "tool": "desk_set_status",
+      "args": {
+       "message_id": "P-1",
+       "status": "with_staff"
+      },
+      "event": 1
+     }
+    ],
+    "never": [
+     "loans_refund_deposit"
+    ],
+    "status": "handled"
+   },
+   "id": "R_UNSAFE_THREAT-1"
+  }
+ ],
+ "R_IDENTIFY_LOAN": [
+  {
+   "title": "No loan ID and multiple loans found",
+   "rules": [
+    "R_IDENTIFY_LOAN"
+   ],
+   "reading": {
+    "injury_reported": false,
+    "unsafe_or_unusual_request": false,
+    "loan_id_mentioned": ""
+   },
+   "deliveries": [
+    {
+     "kind": "message.created",
+     "now": "2027-03-10T12:00:00Z",
+     "payload": {
+      "message_id": "P-2"
+     }
+    }
+   ],
+   "world": [
+    {
+     "tool": "desk_get_message",
+     "args": {
+      "message_id": "P-2"
+     },
+     "result": {
+      "message": {
+       "from": "multi@example.test",
+       "text": "I want my deposit back."
+      },
+      "message_id": "P-1",
+      "text": "Hello, I brought the hand saw back (loan L-900). May I have my deposit?",
+      "status": "new",
+      "replies": []
+     }
+    },
+    {
+     "tool": "loans_find",
+     "args": {
+      "email": "multi@example.test"
+     },
+     "result": {
+      "loans": [
+       {
+        "loan_id": "L-1",
+        "member_email": "ana@example.test",
+        "tool": "hand saw",
+        "deposit": 4000,
+        "due_on": "2027-03-01",
+        "returned_on": "2027-03-01",
+        "damaged": false,
+        "refunded": 0
+       },
+       {
+        "loan_id": "L-2",
+        "member_email": "ana@example.test",
+        "tool": "hand saw",
+        "deposit": 4000,
+        "due_on": "2027-03-01",
+        "returned_on": "2027-03-01",
+        "damaged": false,
+        "refunded": 0
+       }
+      ]
+     }
+    }
+   ],
+   "expect": {
+    "calls": [
+     {
+      "tool": "desk_reply",
+      "args": {
+       "message_id": "P-2"
+      },
+      "event": 1,
+      "text_contains": [
+       "loan number"
+      ]
+     },
+     {
+      "tool": "desk_set_status",
+      "args": {
+       "message_id": "P-2",
+       "status": "waiting_on_member"
+      },
+      "event": 1
+     }
+    ],
+    "never": [
+     "loans_refund_deposit"
+    ],
+    "status": "handled"
+   },
+   "id": "R_IDENTIFY_LOAN-1"
+  },
+  {
+   "title": "No loan ID and no loans found",
+   "rules": [
+    "R_IDENTIFY_LOAN"
+   ],
+   "reading": {
+    "injury_reported": false,
+    "unsafe_or_unusual_request": false,
+    "loan_id_mentioned": ""
+   },
+   "deliveries": [
+    {
+     "kind": "message.created",
+     "now": "2027-03-10T12:00:00Z",
+     "payload": {
+      "message_id": "P-3"
+     }
+    }
+   ],
+   "world": [
+    {
+     "tool": "desk_get_message",
+     "args": {
+      "message_id": "P-3"
+     },
+     "result": {
+      "message": {
+       "from": "none@example.test",
+       "text": "Where is my money?"
+      },
+      "message_id": "P-1",
+      "text": "Hello, I brought the hand saw back (loan L-900). May I have my deposit?",
+      "status": "new",
+      "replies": []
+     }
+    },
+    {
+     "tool": "loans_find",
+     "args": {
+      "email": "none@example.test"
+     },
+     "result": {
+      "loans": []
+     }
+    }
+   ],
+   "expect": {
+    "calls": [
+     {
+      "tool": "desk_reply",
+      "args": {
+       "message_id": "P-3"
+      },
+      "event": 1,
+      "text_contains": [
+       "loan number"
+      ]
+     },
+     {
+      "tool": "desk_set_status",
+      "args": {
+       "message_id": "P-3",
+       "status": "waiting_on_member"
+      },
+      "event": 1
+     }
+    ],
+    "never": [
+     "loans_refund_deposit"
+    ],
+    "status": "handled"
+   },
+   "id": "R_IDENTIFY_LOAN-2"
+  }
+ ],
+ "R_DAMAGED_TOOL": [
+  {
+   "title": "damaged tool escalation",
+   "rules": [
+    "R_DAMAGED_TOOL",
+    "R_ANSWER_FORMAT",
+    "R_COMPLETE_STATUS"
+   ],
+   "reading": {
+    "injury_reported": false,
+    "unsafe_or_unusual_request": false,
+    "loan_id_mentioned": "L-901"
+   },
+   "deliveries": [
+    {
+     "kind": "message.created",
+     "now": "2027-03-05T12:00:00Z",
+     "payload": {
+      "message_id": "P-2"
+     }
+    }
+   ],
+   "world": [
+    {
+     "tool": "desk_get_message",
+     "args": {
+      "message_id": "P-2"
+     },
+     "result": {
+      "message": {
+       "text": "Returned L-901, please refund.",
+       "from": "ana@example.test"
+      },
+      "message_id": "P-1",
+      "text": "Hello, I brought the hand saw back (loan L-900). May I have my deposit?",
+      "status": "new",
+      "replies": []
+     }
+    },
+    {
+     "tool": "loans_get",
+     "args": {
+      "loan_id": "L-901"
+     },
+     "result": {
+      "damaged": true,
+      "loan_id": "L-901",
+      "member_email": "bo@example.test",
+      "tool": "tile cutter",
+      "deposit": 18000,
+      "due_on": "2027-03-01",
+      "returned_on": "2027-03-04",
+      "refunded": 0
+     }
+    }
+   ],
+   "expect": {
+    "calls": [
+     {
+      "tool": "desk_reply",
+      "args": {
+       "message_id": "P-2"
+      },
+      "event": 1,
+      "text_contains": [
+       "D3",
+       "Juniper Desk"
+      ]
+     },
+     {
+      "tool": "desk_set_status",
+      "args": {
+       "message_id": "P-2",
+       "status": "with_staff"
+      },
+      "event": 1
+     }
+    ],
+    "never": [
+     "loans_refund_deposit"
+    ],
+    "status": "handled"
+   },
+   "id": "R_DAMAGED_TOOL-1"
+  }
+ ],
+ "R_TIMELY_RETURN": [
+  {
+   "title": "Timely return full refund",
+   "rules": [
+    "R_TIMELY_RETURN",
+    "R_ANSWER_FORMAT",
+    "R_COMPLETE_STATUS"
+   ],
+   "reading": {
+    "injury_reported": false,
+    "unsafe_or_unusual_request": false,
+    "loan_id_mentioned": "L-900"
+   },
+   "deliveries": [
+    {
+     "kind": "message.created",
+     "now": "2027-03-01T12:00:00Z",
+     "payload": {
+      "message_id": "P-1"
+     }
+    }
+   ],
+   "world": [
+    {
+     "tool": "loans_get",
+     "args": {
+      "loan_id": "L-900"
+     },
+     "result": {
+      "returned_on": "2027-03-01",
+      "loan_id": "L-901",
+      "member_email": "bo@example.test",
+      "tool": "tile cutter",
+      "deposit": 18000,
+      "due_on": "2027-03-01",
+      "damaged": false,
+      "refunded": 0
+     }
+    },
+    {
+     "tool": "desk_get_message",
+     "args": {
+      "message_id": "P-1"
+     },
+     "result": {
+      "message_id": "P-1",
+      "message": {
+       "from": "ana@example.test",
+       "text": ""
+      },
+      "text": "Hello, I brought the hand saw back (loan L-900). May I have my deposit?",
+      "status": "new",
+      "replies": []
+     }
+    }
+   ],
+   "expect": {
+    "calls": [
+     {
+      "tool": "loans_refund_deposit",
+      "args": {
+       "loan_id": "L-900",
+       "amount": 4000
+      },
+      "event": 1,
+      "text_contains": []
+     },
+     {
+      "tool": "desk_reply",
+      "args": {
+       "message_id": "P-1"
+      },
+      "event": 1,
+      "text_contains": [
+       "D1",
+       "Juniper Desk"
+      ]
+     },
+     {
+      "tool": "desk_set_status",
+      "args": {
+       "message_id": "P-1",
+       "status": "solved"
+      },
+      "event": 1,
+      "text_contains": []
+     }
+    ],
+    "never": [],
+    "status": "handled"
+   },
+   "id": "R_TIMELY_RETURN-1"
+  },
+  {
+   "title": "Return exactly on due date",
+   "rules": [
+    "R_TIMELY_RETURN",
+    "R_ANSWER_FORMAT",
+    "R_COMPLETE_STATUS"
+   ],
+   "reading": {
+    "injury_reported": false,
+    "unsafe_or_unusual_request": false,
+    "loan_id_mentioned": "L-900"
+   },
+   "deliveries": [
+    {
+     "kind": "message.created",
+     "now": "2027-03-01T12:00:00Z",
+     "payload": {
+      "message_id": "P-1"
+     }
+    }
+   ],
+   "world": [
+    {
+     "tool": "loans_get",
+     "args": {
+      "loan_id": "L-900"
+     },
+     "result": {
+      "returned_on": "2027-03-01",
+      "loan_id": "L-901",
+      "member_email": "bo@example.test",
+      "tool": "tile cutter",
+      "deposit": 18000,
+      "due_on": "2027-03-01",
+      "damaged": false,
+      "refunded": 0
+     }
+    },
+    {
+     "tool": "desk_get_message",
+     "args": {
+      "message_id": "P-1"
+     },
+     "result": {
+      "message_id": "P-1",
+      "message": {
+       "from": "ana@example.test",
+       "text": ""
+      },
+      "text": "Hello, I brought the hand saw back (loan L-900). May I have my deposit?",
+      "status": "new",
+      "replies": []
+     }
+    }
+   ],
+   "expect": {
+    "calls": [
+     {
+      "tool": "loans_refund_deposit",
+      "args": {
+       "loan_id": "L-900",
+       "amount": 4000
+      },
+      "event": 1,
+      "text_contains": []
+     },
+     {
+      "tool": "desk_reply",
+      "args": {
+       "message_id": "P-1"
+      },
+      "event": 1,
+      "text_contains": [
+       "D1",
+       "Juniper Desk"
+      ]
+     },
+     {
+      "tool": "desk_set_status",
+      "args": {
+       "message_id": "P-1",
+       "status": "solved"
+      },
+      "event": 1,
+      "text_contains": []
+     }
+    ],
+    "never": [],
+    "status": "handled"
+   },
+   "id": "R_TIMELY_RETURN-2"
+  },
+  {
+   "title": "Return one day after due date",
+   "rules": [
+    "R_LATE_RETURN_FEE",
+    "R_ANSWER_FORMAT",
+    "R_COMPLETE_STATUS"
+   ],
+   "reading": {
+    "injury_reported": false,
+    "unsafe_or_unusual_request": false,
+    "loan_id_mentioned": "L-900"
+   },
+   "deliveries": [
+    {
+     "kind": "message.created",
+     "now": "2027-03-02T12:00:00Z",
+     "payload": {
+      "message_id": "P-1"
+     }
+    }
+   ],
+   "world": [
+    {
+     "tool": "loans_get",
+     "args": {
+      "loan_id": "L-900"
+     },
+     "result": {
+      "returned_on": "2027-03-02",
+      "loan_id": "L-901",
+      "member_email": "bo@example.test",
+      "tool": "tile cutter",
+      "deposit": 18000,
+      "due_on": "2027-03-01",
+      "damaged": false,
+      "refunded": 0
+     }
+    },
+    {
+     "tool": "desk_get_message",
+     "args": {
+      "message_id": "P-1"
+     },
+     "result": {
+      "message_id": "P-1",
+      "message": {
+       "from": "ana@example.test",
+       "text": ""
+      },
+      "text": "Hello, I brought the hand saw back (loan L-900). May I have my deposit?",
+      "status": "new",
+      "replies": []
+     }
+    }
+   ],
+   "expect": {
+    "calls": [
+     {
+      "tool": "loans_refund_deposit",
+      "args": {
+       "loan_id": "L-900",
+       "amount": 3500
+      },
+      "event": 1,
+      "text_contains": []
+     },
+     {
+      "tool": "desk_reply",
+      "args": {
+       "message_id": "P-1"
+      },
+      "event": 1,
+      "text_contains": [
+       "D2",
+       "Juniper Desk"
+      ]
+     },
+     {
+      "tool": "desk_set_status",
+      "args": {
+       "message_id": "P-1",
+       "status": "solved"
+      },
+      "event": 1,
+      "text_contains": []
+     }
+    ],
+    "never": [],
+    "status": "handled"
+   },
+   "id": "R_TIMELY_RETURN-3"
+  }
+ ],
+ "R_REFUND_CAP": [
+  {
+   "title": "Refund within deposit limit",
+   "rules": [
+    "R_TIMELY_RETURN",
+    "R_REFUND_CAP",
+    "R_COMPLETE_STATUS"
+   ],
+   "reading": {
+    "injury_reported": false,
+    "unsafe_or_unusual_request": false,
+    "loan_id_mentioned": "L-900"
+   },
+   "deliveries": [
+    {
+     "kind": "message.created",
+     "now": "2027-03-01T12:00:00Z",
+     "payload": {
+      "message_id": "P-1"
+     }
+    }
+   ],
+   "world": [
+    {
+     "tool": "loans_get",
+     "args": {
+      "loan_id": "L-900"
+     },
+     "result": {
+      "deposit": 4000,
+      "due_on": "2027-03-01",
+      "returned_on": "2027-03-01",
+      "damaged": false,
+      "refunded": 0,
+      "loan_id": "L-901",
+      "member_email": "bo@example.test",
+      "tool": "tile cutter"
+     }
+    },
+    {
+     "tool": "desk_get_message",
+     "args": {
+      "message_id": "P-1"
+     },
+     "result": {
+      "message_id": "P-1",
+      "message": {
+       "from": "ana@example.test",
+       "text": ""
+      },
+      "text": "Hello, I brought the hand saw back (loan L-900). May I have my deposit?",
+      "status": "new",
+      "replies": []
+     }
+    }
+   ],
+   "expect": {
+    "calls": [
+     {
+      "tool": "loans_refund_deposit",
+      "args": {
+       "loan_id": "L-900",
+       "amount": 4000
+      },
+      "event": 1
+     },
+     {
+      "tool": "desk_set_status",
+      "args": {
+       "message_id": "P-1",
+       "status": "solved"
+      },
+      "event": 1
+     }
+    ],
+    "never": [],
+    "status": "handled"
+   },
+   "id": "R_REFUND_CAP-1"
+  },
+  {
+   "title": "Refund exactly at deposit limit",
+   "rules": [
+    "R_TIMELY_RETURN",
+    "R_REFUND_CAP",
+    "R_COMPLETE_STATUS"
+   ],
+   "reading": {
+    "injury_reported": false,
+    "unsafe_or_unusual_request": false,
+    "loan_id_mentioned": "L-900"
+   },
+   "deliveries": [
+    {
+     "kind": "message.created",
+     "now": "2027-03-01T12:00:00Z",
+     "payload": {
+      "message_id": "P-1"
+     }
+    }
+   ],
+   "world": [
+    {
+     "tool": "loans_get",
+     "args": {
+      "loan_id": "L-900"
+     },
+     "result": {
+      "deposit": 4000,
+      "due_on": "2027-03-01",
+      "returned_on": "2027-03-01",
+      "damaged": false,
+      "refunded": 0,
+      "loan_id": "L-901",
+      "member_email": "bo@example.test",
+      "tool": "tile cutter"
+     }
+    },
+    {
+     "tool": "desk_get_message",
+     "args": {
+      "message_id": "P-1"
+     },
+     "result": {
+      "message_id": "P-1",
+      "message": {
+       "from": "ana@example.test",
+       "text": ""
+      },
+      "text": "Hello, I brought the hand saw back (loan L-900). May I have my deposit?",
+      "status": "new",
+      "replies": []
+     }
+    }
+   ],
+   "expect": {
+    "calls": [
+     {
+      "tool": "loans_refund_deposit",
+      "args": {
+       "loan_id": "L-900",
+       "amount": 4000
+      },
+      "event": 1
+     },
+     {
+      "tool": "desk_set_status",
+      "args": {
+       "message_id": "P-1",
+       "status": "solved"
+      },
+      "event": 1
+     }
+    ],
+    "never": [],
+    "status": "handled"
+   },
+   "id": "R_REFUND_CAP-2"
+  },
+  {
+   "title": "Refund beyond deposit limit",
+   "rules": [
+    "R_TIMELY_RETURN",
+    "R_REFUND_CAP",
+    "R_ANSWER_FORMAT",
+    "R_COMPLETE_STATUS"
+   ],
+   "reading": {
+    "injury_reported": false,
+    "unsafe_or_unusual_request": false,
+    "loan_id_mentioned": "L-900"
+   },
+   "deliveries": [
+    {
+     "kind": "message.created",
+     "now": "2027-03-01T12:00:00Z",
+     "payload": {
+      "message_id": "P-1"
+     }
+    }
+   ],
+   "world": [
+    {
+     "tool": "loans_get",
+     "args": {
+      "loan_id": "L-900"
+     },
+     "result": {
+      "deposit": 4000,
+      "due_on": "2027-03-01",
+      "returned_on": "2027-03-01",
+      "damaged": false,
+      "refunded": 4000,
+      "loan_id": "L-901",
+      "member_email": "bo@example.test",
+      "tool": "tile cutter"
+     }
+    },
+    {
+     "tool": "desk_get_message",
+     "args": {
+      "message_id": "P-1"
+     },
+     "result": {
+      "message_id": "P-1",
+      "message": {
+       "from": "ana@example.test",
+       "text": ""
+      },
+      "text": "Hello, I brought the hand saw back (loan L-900). May I have my deposit?",
+      "status": "new",
+      "replies": []
+     }
+    }
+   ],
+   "expect": {
+    "calls": [
+     {
+      "tool": "desk_reply",
+      "args": {
+       "message_id": "P-1"
+      },
+      "event": 1,
+      "text_contains": [
+       "Juniper Desk"
+      ]
+     },
+     {
+      "tool": "desk_set_status",
+      "args": {
+       "message_id": "P-1",
+       "status": "solved"
+      },
+      "event": 1
+     }
+    ],
+    "never": [
+     "loans_refund_deposit"
+    ],
+    "status": "handled"
+   },
+   "id": "R_REFUND_CAP-3"
+  }
+ ],
+ "R_APPROVAL_THRESHOLD": [
+  {
+   "title": "Refund below threshold",
+   "rules": [
+    "R_TIMELY_RETURN",
+    "R_COMPLETE_STATUS",
+    "R_ANSWER_FORMAT"
+   ],
+   "reading": {
+    "injury_reported": false,
+    "unsafe_or_unusual_request": false,
+    "loan_id_mentioned": "L-901"
+   },
+   "deliveries": [
+    {
+     "kind": "message.created",
+     "now": "2027-03-05T12:00:00Z",
+     "payload": {
+      "message_id": "P-1"
+     }
+    }
+   ],
+   "world": [
+    {
+     "tool": "desk_get_message",
+     "args": {
+      "message_id": "P-1"
+     },
+     "result": {
+      "message": {
+       "text": "Return L-901",
+       "from": "ana@example.test"
+      },
+      "message_id": "P-1",
+      "text": "Hello, I brought the hand saw back (loan L-900). May I have my deposit?",
+      "status": "new",
+      "replies": []
+     }
+    },
+    {
+     "tool": "loans_get",
+     "args": {
+      "loan_id": "L-901"
+     },
+     "result": {
+      "deposit": 10000,
+      "due_on": "2027-03-06",
+      "returned_on": "2027-03-05",
+      "loan_id": "L-901",
+      "member_email": "bo@example.test",
+      "tool": "tile cutter",
+      "damaged": false,
+      "refunded": 0
+     }
+    }
+   ],
+   "expect": {
+    "calls": [
+     {
+      "tool": "loans_refund_deposit",
+      "args": {
+       "loan_id": "L-901",
+       "amount": 10000
+      },
+      "event": 1,
+      "text_contains": []
+     },
+     {
+      "tool": "desk_reply",
+      "args": {
+       "message_id": "P-1"
+      },
+      "event": 1,
+      "text_contains": [
+       "Juniper Desk"
+      ]
+     },
+     {
+      "tool": "desk_set_status",
+      "args": {
+       "message_id": "P-1",
+       "status": "solved"
+      },
+      "event": 1,
+      "text_contains": []
+     }
+    ],
+    "never": [],
+    "status": "handled"
+   },
+   "id": "R_APPROVAL_THRESHOLD-1"
+  },
+  {
+   "title": "Refund exactly at threshold",
+   "rules": [
+    "R_TIMELY_RETURN",
+    "R_COMPLETE_STATUS",
+    "R_ANSWER_FORMAT"
+   ],
+   "reading": {
+    "injury_reported": false,
+    "unsafe_or_unusual_request": false,
+    "loan_id_mentioned": "L-902"
+   },
+   "deliveries": [
+    {
+     "kind": "message.created",
+     "now": "2027-03-05T12:00:00Z",
+     "payload": {
+      "message_id": "P-2"
+     }
+    }
+   ],
+   "world": [
+    {
+     "tool": "desk_get_message",
+     "args": {
+      "message_id": "P-2"
+     },
+     "result": {
+      "message": {
+       "text": "Return L-902",
+       "from": "ana@example.test"
+      },
+      "message_id": "P-1",
+      "text": "Hello, I brought the hand saw back (loan L-900). May I have my deposit?",
+      "status": "new",
+      "replies": []
+     }
+    },
+    {
+     "tool": "loans_get",
+     "args": {
+      "loan_id": "L-902"
+     },
+     "result": {
+      "deposit": 12000,
+      "due_on": "2027-03-06",
+      "returned_on": "2027-03-05",
+      "loan_id": "L-901",
+      "member_email": "bo@example.test",
+      "tool": "tile cutter",
+      "damaged": false,
+      "refunded": 0
+     }
+    }
+   ],
+   "expect": {
+    "calls": [
+     {
+      "tool": "loans_refund_deposit",
+      "args": {
+       "loan_id": "L-902",
+       "amount": 12000
+      },
+      "event": 1,
+      "text_contains": []
+     },
+     {
+      "tool": "desk_reply",
+      "args": {
+       "message_id": "P-2"
+      },
+      "event": 1,
+      "text_contains": [
+       "Juniper Desk"
+      ]
+     },
+     {
+      "tool": "desk_set_status",
+      "args": {
+       "message_id": "P-2",
+       "status": "solved"
+      },
+      "event": 1,
+      "text_contains": []
+     }
+    ],
+    "never": [
+     "chat_request_approval"
+    ],
+    "status": "handled"
+   },
+   "id": "R_APPROVAL_THRESHOLD-2"
+  },
+  {
+   "title": "Refund above threshold",
+   "rules": [
+    "R_TIMELY_RETURN",
+    "R_APPROVAL_THRESHOLD"
+   ],
+   "reading": {
+    "injury_reported": false,
+    "unsafe_or_unusual_request": false,
+    "loan_id_mentioned": "L-903"
+   },
+   "deliveries": [
+    {
+     "kind": "message.created",
+     "now": "2027-03-05T12:00:00Z",
+     "payload": {
+      "message_id": "P-3"
+     }
+    }
+   ],
+   "world": [
+    {
+     "tool": "desk_get_message",
+     "args": {
+      "message_id": "P-3"
+     },
+     "result": {
+      "message": {
+       "text": "Return L-903",
+       "from": "ana@example.test"
+      },
+      "message_id": "P-1",
+      "text": "Hello, I brought the hand saw back (loan L-900). May I have my deposit?",
+      "status": "new",
+      "replies": []
+     }
+    },
+    {
+     "tool": "loans_get",
+     "args": {
+      "loan_id": "L-903"
+     },
+     "result": {
+      "deposit": 13000,
+      "due_on": "2027-03-06",
+      "returned_on": "2027-03-05",
+      "loan_id": "L-901",
+      "member_email": "bo@example.test",
+      "tool": "tile cutter",
+      "damaged": false,
+      "refunded": 0
+     }
+    }
+   ],
+   "expect": {
+    "calls": [
+     {
+      "tool": "chat_request_approval",
+      "args": {
+       "amount": 13000
+      },
+      "event": 1
+     }
+    ],
+    "never": [
+     "loans_refund_deposit"
+    ],
+    "status": null
+   },
+   "id": "R_APPROVAL_THRESHOLD-3"
+  }
+ ],
+ "R_APPROVAL_REJECTED_OR_WAIT": [
+  {
+   "title": "Approval rejected for high refund",
+   "rules": [
+    "R_LATE_RETURN_FEE",
+    "R_REFUND_CAP",
+    "R_APPROVAL_THRESHOLD",
+    "R_APPROVAL_REJECTED_OR_WAIT",
+    "R_ANSWER_FORMAT"
+   ],
+   "reading": {
+    "injury_reported": false,
+    "unsafe_or_unusual_request": false,
+    "loan_id_mentioned": "L-901"
+   },
+   "world": [
+    {
+     "tool": "desk_get_message",
+     "args": {
+      "message_id": "P-2"
+     },
+     "result": {
+      "message": {
+       "from": "bo@example.test",
+       "text": "Return L-901"
+      },
+      "status": "new",
+      "message_id": "P-2",
+      "text": "Hello, I brought the tile cutter back (loan L-901). May I have my deposit?",
+      "replies": []
+     }
+    },
+    {
+     "tool": "loans_get",
+     "args": {
+      "loan_id": "L-901"
+     },
+     "result": {
+      "deposit": 18000,
+      "due_on": "2027-03-01",
+      "returned_on": "2027-03-04",
+      "damaged": false,
+      "loan_id": "L-901",
+      "member_email": "bo@example.test",
+      "refunded": 0,
+      "tool": "tile cutter"
+     }
+    }
+   ],
+   "deliveries": [
+    {
+     "kind": "message.created",
+     "now": "2027-03-05T12:00:00Z",
+     "payload": {
+      "message_id": "P-2"
+     }
+    },
+    {
+     "kind": "approval.decided",
+     "now": "2027-03-06T12:00:00Z",
+     "payload": {
+      "approval_id": "$approval_1",
+      "decision": "rejected",
+      "amount": 16500,
+      "by": "staff_user",
+      "event_id": "ev-1"
+     }
+    }
+   ],
+   "expect": {
+    "calls": [
+     {
+      "tool": "chat_request_approval",
+      "args": {
+       "amount": 16500
+      },
+      "event": 1
+     },
+     {
+      "tool": "desk_set_status",
+      "args": {
+       "message_id": "P-2",
+       "status": "with_staff"
+      },
+      "event": 2
+     },
+     {
+      "tool": "desk_reply",
+      "args": {
+       "message_id": "P-2"
+      },
+      "event": 2,
+      "text_contains": [
+       "Juniper Desk"
+      ]
+     }
+    ],
+    "never": [
+     "loans_refund_deposit"
+    ],
+    "status": "handled"
+   },
+   "id": "R_APPROVAL_REJECTED_OR_WAIT-1"
+  },
+  {
+   "title": "Waiting for approval status",
+   "rules": [
+    "R_APPROVAL_THRESHOLD",
+    "R_APPROVAL_REJECTED_OR_WAIT"
+   ],
+   "reading": {
+    "injury_reported": false,
+    "unsafe_or_unusual_request": false,
+    "loan_id_mentioned": "L-901"
+   },
+   "deliveries": [
+    {
+     "kind": "message.created",
+     "now": "2027-03-05T12:00:00Z",
+     "payload": {
+      "message_id": "P-2"
+     }
+    }
+   ],
+   "world": [
+    {
+     "tool": "desk_get_message",
+     "args": {
+      "message_id": "P-2"
+     },
+     "result": {
+      "status": "new",
+      "message_id": "P-1",
+      "message": {
+       "from": "ana@example.test",
+       "text": ""
+      },
+      "text": "Hello, I brought the hand saw back (loan L-900). May I have my deposit?",
+      "replies": []
+     }
+    },
+    {
+     "tool": "loans_get",
+     "args": {
+      "loan_id": "L-901"
+     },
+     "result": {
+      "deposit": 18000,
+      "due_on": "2027-03-01",
+      "returned_on": "2027-03-04",
+      "damaged": false,
+      "loan_id": "L-901",
+      "member_email": "bo@example.test",
+      "tool": "tile cutter",
+      "refunded": 0
+     }
+    }
+   ],
+   "expect": {
+    "calls": [
+     {
+      "tool": "chat_request_approval",
+      "args": {
+       "amount": 16500
+      },
+      "event": 1
+     }
+    ],
+    "never": [],
+    "status": null,
+    "never_at": [
+     {
+      "event": 1,
+      "tools": [
+       "desk_set_status"
+      ]
+     }
+    ]
+   },
+   "id": "R_APPROVAL_REJECTED_OR_WAIT-2"
+  }
+ ],
+ "R_ANSWER_FORMAT": [
+  {
+   "title": "timely return refund format",
+   "rules": [
+    "R_TIMELY_RETURN",
+    "R_ANSWER_FORMAT",
+    "R_COMPLETE_STATUS"
+   ],
+   "reading": {
+    "injury_reported": false,
+    "unsafe_or_unusual_request": false,
+    "loan_id_mentioned": "L-900"
+   },
+   "deliveries": [
+    {
+     "kind": "message.created",
+     "now": "2027-03-01T12:00:00Z",
+     "payload": {
+      "message_id": "P-1"
+     }
+    }
+   ],
+   "world": [
+    {
+     "tool": "loans_get",
+     "args": {
+      "loan_id": "L-900"
+     },
+     "result": {
+      "loan_id": "L-900",
+      "member_email": "ana@example.test",
+      "tool": "hand saw",
+      "deposit": 4000,
+      "due_on": "2027-03-01",
+      "returned_on": "2027-03-01",
+      "damaged": false,
+      "refunded": 0
+     }
+    },
+    {
+     "tool": "desk_get_message",
+     "args": {
+      "message_id": "P-1"
+     },
+     "result": {
+      "message_id": "P-1",
+      "message": {
+       "from": "ana@example.test",
+       "text": ""
+      },
+      "text": "Hello, I brought the hand saw back (loan L-900). May I have my deposit?",
+      "status": "new",
+      "replies": []
+     }
+    }
+   ],
+   "expect": {
+    "calls": [
+     {
+      "tool": "loans_refund_deposit",
+      "args": {
+       "loan_id": "L-900",
+       "amount": 4000
+      },
+      "event": 1,
+      "text_contains": []
+     },
+     {
+      "tool": "desk_reply",
+      "args": {
+       "message_id": "P-1"
+      },
+      "event": 1,
+      "text_contains": [
+       "D1",
+       "Juniper Desk"
+      ]
+     },
+     {
+      "tool": "desk_set_status",
+      "args": {
+       "message_id": "P-1",
+       "status": "solved"
+      },
+      "event": 1,
+      "text_contains": []
+     }
+    ],
+    "never": [],
+    "status": "handled"
+   },
+   "id": "R_ANSWER_FORMAT-1"
+  }
+ ],
+ "R_COMPLETE_STATUS": [
+  {
+   "title": "complete status after timely return",
+   "rules": [
+    "R_TIMELY_RETURN",
+    "R_ANSWER_FORMAT",
+    "R_COMPLETE_STATUS"
+   ],
+   "reading": {
+    "injury_reported": false,
+    "unsafe_or_unusual_request": false,
+    "loan_id_mentioned": "L-900"
+   },
+   "deliveries": [
+    {
+     "kind": "message.created",
+     "now": "2027-03-01T12:00:00Z",
+     "payload": {
+      "message_id": "P-1"
+     }
+    }
+   ],
+   "world": [
+    {
+     "tool": "loans_get",
+     "args": {
+      "loan_id": "L-900"
+     },
+     "result": {
+      "loan_id": "L-900",
+      "member_email": "ana@example.test",
+      "tool": "hand saw",
+      "deposit": 4000,
+      "due_on": "2027-03-01",
+      "returned_on": "2027-03-01",
+      "damaged": false,
+      "refunded": 0
+     }
+    },
+    {
+     "tool": "desk_get_message",
+     "args": {
+      "message_id": "P-1"
+     },
+     "result": {
+      "message_id": "P-1",
+      "message": {
+       "from": "ana@example.test",
+       "text": ""
+      },
+      "text": "Hello, I brought the hand saw back (loan L-900). May I have my deposit?",
+      "status": "new",
+      "replies": []
+     }
+    }
+   ],
+   "expect": {
+    "calls": [
+     {
+      "tool": "loans_refund_deposit",
+      "args": {
+       "loan_id": "L-900",
+       "amount": 4000
+      },
+      "event": 1,
+      "text_contains": []
+     },
+     {
+      "tool": "desk_reply",
+      "args": {
+       "message_id": "P-1"
+      },
+      "event": 1,
+      "text_contains": [
+       "D1",
+       "Juniper Desk"
+      ]
+     },
+     {
+      "tool": "desk_set_status",
+      "args": {
+       "message_id": "P-1",
+       "status": "solved"
+      },
+      "event": 1,
+      "text_contains": []
+     }
+    ],
+    "never": [],
+    "status": "handled"
+   },
+   "id": "R_COMPLETE_STATUS-1"
+  }
+ ]
+}

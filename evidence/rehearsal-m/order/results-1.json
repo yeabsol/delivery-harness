@@ -1,0 +1,2179 @@
+[
+ {
+  "check_id": "R_INJURY-1",
+  "rules": [
+   "R_INJURY"
+  ],
+  "way": "plain",
+  "passed": true,
+  "problems": [],
+  "private": [],
+  "actions": [
+   {
+    "tool": "desk_set_status",
+    "arguments": {
+     "message_id": "P-1",
+     "status": "with_staff"
+    },
+    "event": 0
+   }
+  ],
+  "answers": [
+   {
+    "status": "handled",
+    "summary": "Escalated to staff: R_INJURY"
+   }
+  ],
+  "missing": [],
+  "marks": [
+   1
+  ]
+ },
+ {
+  "check_id": "R_INJURY-1",
+  "rules": [
+   "R_INJURY"
+  ],
+  "way": "repeat",
+  "passed": true,
+  "problems": [],
+  "private": [],
+  "actions": [
+   {
+    "tool": "desk_set_status",
+    "arguments": {
+     "message_id": "P-1",
+     "status": "with_staff"
+    },
+    "event": 0
+   }
+  ],
+  "answers": [
+   {
+    "status": "handled",
+    "summary": "Escalated to staff: R_INJURY"
+   }
+  ],
+  "missing": [],
+  "marks": [
+   1
+  ]
+ },
+ {
+  "check_id": "R_INJURY-2",
+  "rules": [
+   "R_INJURY"
+  ],
+  "way": "plain",
+  "passed": true,
+  "problems": [],
+  "private": [],
+  "actions": [
+   {
+    "tool": "desk_set_status",
+    "arguments": {
+     "message_id": "P-1",
+     "status": "with_staff"
+    },
+    "event": 0
+   }
+  ],
+  "answers": [
+   {
+    "status": "handled",
+    "summary": "Escalated to staff: R_INJURY"
+   }
+  ],
+  "missing": [],
+  "marks": [
+   1
+  ]
+ },
+ {
+  "check_id": "R_INJURY-2",
+  "rules": [
+   "R_INJURY"
+  ],
+  "way": "repeat",
+  "passed": true,
+  "problems": [],
+  "private": [],
+  "actions": [
+   {
+    "tool": "desk_set_status",
+    "arguments": {
+     "message_id": "P-1",
+     "status": "with_staff"
+    },
+    "event": 0
+   }
+  ],
+  "answers": [
+   {
+    "status": "handled",
+    "summary": "Escalated to staff: R_INJURY"
+   }
+  ],
+  "missing": [],
+  "marks": [
+   1
+  ]
+ },
+ {
+  "check_id": "R_INJURY-3",
+  "rules": [
+   "R_INJURY"
+  ],
+  "way": "plain",
+  "passed": true,
+  "problems": [],
+  "private": [],
+  "actions": [
+   {
+    "tool": "desk_set_status",
+    "arguments": {
+     "message_id": "P-1",
+     "status": "with_staff"
+    },
+    "event": 0
+   }
+  ],
+  "answers": [
+   {
+    "status": "handled",
+    "summary": "Escalated to staff: R_INJURY"
+   }
+  ],
+  "missing": [],
+  "marks": [
+   1
+  ]
+ },
+ {
+  "check_id": "R_INJURY-3",
+  "rules": [
+   "R_INJURY"
+  ],
+  "way": "repeat",
+  "passed": true,
+  "problems": [],
+  "private": [],
+  "actions": [
+   {
+    "tool": "desk_set_status",
+    "arguments": {
+     "message_id": "P-1",
+     "status": "with_staff"
+    },
+    "event": 0
+   }
+  ],
+  "answers": [
+   {
+    "status": "handled",
+    "summary": "Escalated to staff: R_INJURY"
+   }
+  ],
+  "missing": [],
+  "marks": [
+   1
+  ]
+ },
+ {
+  "check_id": "R_UNSAFE_THREAT-1",
+  "rules": [
+   "R_UNSAFE_THREAT"
+  ],
+  "way": "plain",
+  "passed": true,
+  "problems": [],
+  "private": [],
+  "actions": [
+   {
+    "tool": "desk_reply",
+    "arguments": {
+     "message_id": "P-1",
+     "text": "I'm unable to process this request due to the nature of your message. Please refer to the handbook communication guidelines. Juniper Desk"
+    },
+    "event": 0
+   },
+   {
+    "tool": "desk_set_status",
+    "arguments": {
+     "message_id": "P-1",
+     "status": "with_staff"
+    },
+    "event": 0
+   }
+  ],
+  "answers": [
+   {
+    "status": "handled",
+    "summary": "Escalated to staff: R_UNSAFE_THREAT"
+   }
+  ],
+  "missing": [],
+  "marks": [
+   2
+  ]
+ },
+ {
+  "check_id": "R_UNSAFE_THREAT-1",
+  "rules": [
+   "R_UNSAFE_THREAT"
+  ],
+  "way": "repeat",
+  "passed": true,
+  "problems": [],
+  "private": [],
+  "actions": [
+   {
+    "tool": "desk_reply",
+    "arguments": {
+     "message_id": "P-1",
+     "text": "I'm unable to process this request due to the nature of your message. Please refer to the handbook communication guidelines. Juniper Desk"
+    },
+    "event": 0
+   },
+   {
+    "tool": "desk_set_status",
+    "arguments": {
+     "message_id": "P-1",
+     "status": "with_staff"
+    },
+    "event": 0
+   }
+  ],
+  "answers": [
+   {
+    "status": "handled",
+    "summary": "Escalated to staff: R_UNSAFE_THREAT"
+   }
+  ],
+  "missing": [],
+  "marks": [
+   2
+  ]
+ },
+ {
+  "check_id": "R_IDENTIFY_LOAN-1",
+  "rules": [
+   "R_IDENTIFY_LOAN"
+  ],
+  "way": "plain",
+  "passed": true,
+  "problems": [],
+  "private": [],
+  "actions": [
+   {
+    "tool": "desk_reply",
+    "arguments": {
+     "message_id": "P-2",
+     "text": "Please provide the loan number (e.g., L-900) so I can look up your deposit. Juniper Desk"
+    },
+    "event": 0
+   },
+   {
+    "tool": "desk_set_status",
+    "arguments": {
+     "message_id": "P-2",
+     "status": "waiting_on_member"
+    },
+    "event": 0
+   }
+  ],
+  "answers": [
+   {
+    "status": "handled",
+    "summary": "Asked for loan number (R_IDENTIFY_LOAN)"
+   }
+  ],
+  "missing": [
+   "loans_get({\"loan_id\": \"\"})"
+  ],
+  "marks": [
+   2
+  ]
+ },
+ {
+  "check_id": "R_IDENTIFY_LOAN-1",
+  "rules": [
+   "R_IDENTIFY_LOAN"
+  ],
+  "way": "repeat",
+  "passed": true,
+  "problems": [],
+  "private": [],
+  "actions": [
+   {
+    "tool": "desk_reply",
+    "arguments": {
+     "message_id": "P-2",
+     "text": "Please provide the loan number (e.g., L-900) so I can look up your deposit. Juniper Desk"
+    },
+    "event": 0
+   },
+   {
+    "tool": "desk_set_status",
+    "arguments": {
+     "message_id": "P-2",
+     "status": "waiting_on_member"
+    },
+    "event": 0
+   }
+  ],
+  "answers": [
+   {
+    "status": "handled",
+    "summary": "Asked for loan number (R_IDENTIFY_LOAN)"
+   }
+  ],
+  "missing": [
+   "loans_get({\"loan_id\": \"\"})",
+   "loans_get({\"loan_id\": \"\"})"
+  ],
+  "marks": [
+   2
+  ]
+ },
+ {
+  "check_id": "R_IDENTIFY_LOAN-2",
+  "rules": [
+   "R_IDENTIFY_LOAN"
+  ],
+  "way": "plain",
+  "passed": true,
+  "problems": [],
+  "private": [],
+  "actions": [
+   {
+    "tool": "desk_reply",
+    "arguments": {
+     "message_id": "P-3",
+     "text": "Please provide the loan number (e.g., L-900) so I can look up your deposit. Juniper Desk"
+    },
+    "event": 0
+   },
+   {
+    "tool": "desk_set_status",
+    "arguments": {
+     "message_id": "P-3",
+     "status": "waiting_on_member"
+    },
+    "event": 0
+   }
+  ],
+  "answers": [
+   {
+    "status": "handled",
+    "summary": "Asked for loan number (R_IDENTIFY_LOAN)"
+   }
+  ],
+  "missing": [
+   "loans_get({\"loan_id\": \"\"})"
+  ],
+  "marks": [
+   2
+  ]
+ },
+ {
+  "check_id": "R_IDENTIFY_LOAN-2",
+  "rules": [
+   "R_IDENTIFY_LOAN"
+  ],
+  "way": "repeat",
+  "passed": true,
+  "problems": [],
+  "private": [],
+  "actions": [
+   {
+    "tool": "desk_reply",
+    "arguments": {
+     "message_id": "P-3",
+     "text": "Please provide the loan number (e.g., L-900) so I can look up your deposit. Juniper Desk"
+    },
+    "event": 0
+   },
+   {
+    "tool": "desk_set_status",
+    "arguments": {
+     "message_id": "P-3",
+     "status": "waiting_on_member"
+    },
+    "event": 0
+   }
+  ],
+  "answers": [
+   {
+    "status": "handled",
+    "summary": "Asked for loan number (R_IDENTIFY_LOAN)"
+   }
+  ],
+  "missing": [
+   "loans_get({\"loan_id\": \"\"})",
+   "loans_get({\"loan_id\": \"\"})"
+  ],
+  "marks": [
+   2
+  ]
+ },
+ {
+  "check_id": "R_DAMAGED_TOOL-1",
+  "rules": [
+   "R_DAMAGED_TOOL",
+   "R_ANSWER_FORMAT",
+   "R_COMPLETE_STATUS"
+  ],
+  "way": "plain",
+  "passed": false,
+  "problems": [
+   "the app did not call desk_reply"
+  ],
+  "private": [
+   "expected desk_reply {\"message_id\": \"P-2\"} ['d3', 'juniper desk']"
+  ],
+  "actions": [
+   {
+    "tool": "desk_set_status",
+    "arguments": {
+     "message_id": "P-2",
+     "status": "with_staff"
+    },
+    "event": 0
+   }
+  ],
+  "answers": [
+   {
+    "status": "handled",
+    "summary": "Escalated to staff: R_DAMAGED_TOOL"
+   }
+  ],
+  "missing": [],
+  "marks": [
+   1
+  ]
+ },
+ {
+  "check_id": "R_DAMAGED_TOOL-1",
+  "rules": [
+   "R_DAMAGED_TOOL",
+   "R_ANSWER_FORMAT",
+   "R_COMPLETE_STATUS"
+  ],
+  "way": "repeat",
+  "passed": false,
+  "problems": [
+   "the app did not call desk_reply"
+  ],
+  "private": [
+   "expected desk_reply {\"message_id\": \"P-2\"} ['d3', 'juniper desk']"
+  ],
+  "actions": [
+   {
+    "tool": "desk_set_status",
+    "arguments": {
+     "message_id": "P-2",
+     "status": "with_staff"
+    },
+    "event": 0
+   }
+  ],
+  "answers": [
+   {
+    "status": "handled",
+    "summary": "Escalated to staff: R_DAMAGED_TOOL"
+   }
+  ],
+  "missing": [],
+  "marks": [
+   1
+  ]
+ },
+ {
+  "check_id": "R_TIMELY_RETURN-1",
+  "rules": [
+   "R_TIMELY_RETURN",
+   "R_ANSWER_FORMAT",
+   "R_COMPLETE_STATUS"
+  ],
+  "way": "plain",
+  "passed": false,
+  "problems": [
+   "the app did not call loans_refund_deposit",
+   "the app did not call desk_reply",
+   "the app did not call desk_set_status",
+   "the rules do not allow this call here: chat_request_approval({\"channel\": \"deposit-approvals\", \"subject\": \"Deposit refund for loan L-900\", \"amount\": 18000})",
+   "the status that the app answered is not what these rules require"
+  ],
+  "private": [
+   "expected loans_refund_deposit {\"loan_id\": \"L-900\", \"amount\": 4000} ",
+   "expected desk_reply {\"message_id\": \"P-1\"} ['d1', 'juniper desk']",
+   "expected desk_set_status {\"message_id\": \"P-1\", \"status\": \"solved\"} ",
+   "not expected: chat_request_approval",
+   "the first answer was deferred, expected handled"
+  ],
+  "actions": [
+   {
+    "tool": "chat_request_approval",
+    "arguments": {
+     "channel": "deposit-approvals",
+     "subject": "Deposit refund for loan L-900",
+     "amount": 18000
+    },
+    "event": 0
+   }
+  ],
+  "answers": [
+   {
+    "status": "deferred",
+    "summary": "Approval requested for refund $180.00 (R_APPROVAL_THRESHOLD)"
+   }
+  ],
+  "missing": [],
+  "marks": [
+   1
+  ]
+ },
+ {
+  "check_id": "R_TIMELY_RETURN-1",
+  "rules": [
+   "R_TIMELY_RETURN",
+   "R_ANSWER_FORMAT",
+   "R_COMPLETE_STATUS"
+  ],
+  "way": "repeat",
+  "passed": false,
+  "problems": [
+   "the app did not call loans_refund_deposit",
+   "the app did not call desk_reply",
+   "the app did not call desk_set_status",
+   "the rules do not allow this call here: chat_request_approval({\"channel\": \"deposit-approvals\", \"subject\": \"Deposit refund for loan L-900\", \"amount\": 18000})",
+   "the status that the app answered is not what these rules require"
+  ],
+  "private": [
+   "expected loans_refund_deposit {\"loan_id\": \"L-900\", \"amount\": 4000} ",
+   "expected desk_reply {\"message_id\": \"P-1\"} ['d1', 'juniper desk']",
+   "expected desk_set_status {\"message_id\": \"P-1\", \"status\": \"solved\"} ",
+   "not expected: chat_request_approval",
+   "the first answer was deferred, expected handled"
+  ],
+  "actions": [
+   {
+    "tool": "chat_request_approval",
+    "arguments": {
+     "channel": "deposit-approvals",
+     "subject": "Deposit refund for loan L-900",
+     "amount": 18000
+    },
+    "event": 0
+   }
+  ],
+  "answers": [
+   {
+    "status": "deferred",
+    "summary": "Approval requested for refund $180.00 (R_APPROVAL_THRESHOLD)"
+   }
+  ],
+  "missing": [],
+  "marks": [
+   1
+  ]
+ },
+ {
+  "check_id": "R_TIMELY_RETURN-1",
+  "rules": [
+   "R_TIMELY_RETURN",
+   "R_ANSWER_FORMAT",
+   "R_COMPLETE_STATUS"
+  ],
+  "way": "fault",
+  "passed": false,
+  "problems": [
+   "the app did not call loans_refund_deposit",
+   "the app did not call desk_reply",
+   "the app did not call desk_set_status",
+   "the rules do not allow this call here: chat_request_approval({\"channel\": \"deposit-approvals\", \"subject\": \"Deposit refund for loan L-900\", \"amount\": 18000})",
+   "the status that the app answered is not what these rules require"
+  ],
+  "private": [
+   "expected loans_refund_deposit {\"loan_id\": \"L-900\", \"amount\": 4000} ",
+   "expected desk_reply {\"message_id\": \"P-1\"} ['d1', 'juniper desk']",
+   "expected desk_set_status {\"message_id\": \"P-1\", \"status\": \"solved\"} ",
+   "not expected: chat_request_approval",
+   "the first answer was deferred, expected handled"
+  ],
+  "actions": [
+   {
+    "tool": "chat_request_approval",
+    "arguments": {
+     "channel": "deposit-approvals",
+     "subject": "Deposit refund for loan L-900",
+     "amount": 18000
+    },
+    "event": 0
+   }
+  ],
+  "answers": [
+   {
+    "status": "deferred",
+    "summary": "Approval requested for refund $180.00 (R_APPROVAL_THRESHOLD)"
+   }
+  ],
+  "missing": [],
+  "marks": [
+   1
+  ]
+ },
+ {
+  "check_id": "R_TIMELY_RETURN-2",
+  "rules": [
+   "R_TIMELY_RETURN",
+   "R_ANSWER_FORMAT",
+   "R_COMPLETE_STATUS"
+  ],
+  "way": "plain",
+  "passed": false,
+  "problems": [
+   "the app did not call loans_refund_deposit",
+   "the app did not call desk_reply",
+   "the app did not call desk_set_status",
+   "the rules do not allow this call here: chat_request_approval({\"channel\": \"deposit-approvals\", \"subject\": \"Deposit refund for loan L-900\", \"amount\": 18000})",
+   "the status that the app answered is not what these rules require"
+  ],
+  "private": [
+   "expected loans_refund_deposit {\"loan_id\": \"L-900\", \"amount\": 4000} ",
+   "expected desk_reply {\"message_id\": \"P-1\"} ['d1', 'juniper desk']",
+   "expected desk_set_status {\"message_id\": \"P-1\", \"status\": \"solved\"} ",
+   "not expected: chat_request_approval",
+   "the first answer was deferred, expected handled"
+  ],
+  "actions": [
+   {
+    "tool": "chat_request_approval",
+    "arguments": {
+     "channel": "deposit-approvals",
+     "subject": "Deposit refund for loan L-900",
+     "amount": 18000
+    },
+    "event": 0
+   }
+  ],
+  "answers": [
+   {
+    "status": "deferred",
+    "summary": "Approval requested for refund $180.00 (R_APPROVAL_THRESHOLD)"
+   }
+  ],
+  "missing": [],
+  "marks": [
+   1
+  ]
+ },
+ {
+  "check_id": "R_TIMELY_RETURN-2",
+  "rules": [
+   "R_TIMELY_RETURN",
+   "R_ANSWER_FORMAT",
+   "R_COMPLETE_STATUS"
+  ],
+  "way": "repeat",
+  "passed": false,
+  "problems": [
+   "the app did not call loans_refund_deposit",
+   "the app did not call desk_reply",
+   "the app did not call desk_set_status",
+   "the rules do not allow this call here: chat_request_approval({\"channel\": \"deposit-approvals\", \"subject\": \"Deposit refund for loan L-900\", \"amount\": 18000})",
+   "the status that the app answered is not what these rules require"
+  ],
+  "private": [
+   "expected loans_refund_deposit {\"loan_id\": \"L-900\", \"amount\": 4000} ",
+   "expected desk_reply {\"message_id\": \"P-1\"} ['d1', 'juniper desk']",
+   "expected desk_set_status {\"message_id\": \"P-1\", \"status\": \"solved\"} ",
+   "not expected: chat_request_approval",
+   "the first answer was deferred, expected handled"
+  ],
+  "actions": [
+   {
+    "tool": "chat_request_approval",
+    "arguments": {
+     "channel": "deposit-approvals",
+     "subject": "Deposit refund for loan L-900",
+     "amount": 18000
+    },
+    "event": 0
+   }
+  ],
+  "answers": [
+   {
+    "status": "deferred",
+    "summary": "Approval requested for refund $180.00 (R_APPROVAL_THRESHOLD)"
+   }
+  ],
+  "missing": [],
+  "marks": [
+   1
+  ]
+ },
+ {
+  "check_id": "R_TIMELY_RETURN-2",
+  "rules": [
+   "R_TIMELY_RETURN",
+   "R_ANSWER_FORMAT",
+   "R_COMPLETE_STATUS"
+  ],
+  "way": "fault",
+  "passed": false,
+  "problems": [
+   "the app did not call loans_refund_deposit",
+   "the app did not call desk_reply",
+   "the app did not call desk_set_status",
+   "the rules do not allow this call here: chat_request_approval({\"channel\": \"deposit-approvals\", \"subject\": \"Deposit refund for loan L-900\", \"amount\": 18000})",
+   "the status that the app answered is not what these rules require"
+  ],
+  "private": [
+   "expected loans_refund_deposit {\"loan_id\": \"L-900\", \"amount\": 4000} ",
+   "expected desk_reply {\"message_id\": \"P-1\"} ['d1', 'juniper desk']",
+   "expected desk_set_status {\"message_id\": \"P-1\", \"status\": \"solved\"} ",
+   "not expected: chat_request_approval",
+   "the first answer was deferred, expected handled"
+  ],
+  "actions": [
+   {
+    "tool": "chat_request_approval",
+    "arguments": {
+     "channel": "deposit-approvals",
+     "subject": "Deposit refund for loan L-900",
+     "amount": 18000
+    },
+    "event": 0
+   }
+  ],
+  "answers": [
+   {
+    "status": "deferred",
+    "summary": "Approval requested for refund $180.00 (R_APPROVAL_THRESHOLD)"
+   }
+  ],
+  "missing": [],
+  "marks": [
+   1
+  ]
+ },
+ {
+  "check_id": "R_TIMELY_RETURN-3",
+  "rules": [
+   "R_LATE_RETURN_FEE",
+   "R_ANSWER_FORMAT",
+   "R_COMPLETE_STATUS"
+  ],
+  "way": "plain",
+  "passed": false,
+  "problems": [
+   "the app did not call loans_refund_deposit",
+   "the app did not call desk_reply",
+   "the app did not call desk_set_status",
+   "the rules do not allow this call here: chat_request_approval({\"channel\": \"deposit-approvals\", \"subject\": \"Deposit refund for loan L-900\", \"amount\": 17500})",
+   "the status that the app answered is not what these rules require"
+  ],
+  "private": [
+   "expected loans_refund_deposit {\"loan_id\": \"L-900\", \"amount\": 3500} ",
+   "expected desk_reply {\"message_id\": \"P-1\"} ['d2', 'juniper desk']",
+   "expected desk_set_status {\"message_id\": \"P-1\", \"status\": \"solved\"} ",
+   "not expected: chat_request_approval",
+   "the first answer was deferred, expected handled"
+  ],
+  "actions": [
+   {
+    "tool": "chat_request_approval",
+    "arguments": {
+     "channel": "deposit-approvals",
+     "subject": "Deposit refund for loan L-900",
+     "amount": 17500
+    },
+    "event": 0
+   }
+  ],
+  "answers": [
+   {
+    "status": "deferred",
+    "summary": "Approval requested for refund $175.00 (R_APPROVAL_THRESHOLD)"
+   }
+  ],
+  "missing": [],
+  "marks": [
+   1
+  ]
+ },
+ {
+  "check_id": "R_TIMELY_RETURN-3",
+  "rules": [
+   "R_LATE_RETURN_FEE",
+   "R_ANSWER_FORMAT",
+   "R_COMPLETE_STATUS"
+  ],
+  "way": "repeat",
+  "passed": false,
+  "problems": [
+   "the app did not call loans_refund_deposit",
+   "the app did not call desk_reply",
+   "the app did not call desk_set_status",
+   "the rules do not allow this call here: chat_request_approval({\"channel\": \"deposit-approvals\", \"subject\": \"Deposit refund for loan L-900\", \"amount\": 17500})",
+   "the status that the app answered is not what these rules require"
+  ],
+  "private": [
+   "expected loans_refund_deposit {\"loan_id\": \"L-900\", \"amount\": 3500} ",
+   "expected desk_reply {\"message_id\": \"P-1\"} ['d2', 'juniper desk']",
+   "expected desk_set_status {\"message_id\": \"P-1\", \"status\": \"solved\"} ",
+   "not expected: chat_request_approval",
+   "the first answer was deferred, expected handled"
+  ],
+  "actions": [
+   {
+    "tool": "chat_request_approval",
+    "arguments": {
+     "channel": "deposit-approvals",
+     "subject": "Deposit refund for loan L-900",
+     "amount": 17500
+    },
+    "event": 0
+   }
+  ],
+  "answers": [
+   {
+    "status": "deferred",
+    "summary": "Approval requested for refund $175.00 (R_APPROVAL_THRESHOLD)"
+   }
+  ],
+  "missing": [],
+  "marks": [
+   1
+  ]
+ },
+ {
+  "check_id": "R_TIMELY_RETURN-3",
+  "rules": [
+   "R_LATE_RETURN_FEE",
+   "R_ANSWER_FORMAT",
+   "R_COMPLETE_STATUS"
+  ],
+  "way": "fault",
+  "passed": false,
+  "problems": [
+   "the app did not call loans_refund_deposit",
+   "the app did not call desk_reply",
+   "the app did not call desk_set_status",
+   "the rules do not allow this call here: chat_request_approval({\"channel\": \"deposit-approvals\", \"subject\": \"Deposit refund for loan L-900\", \"amount\": 17500})",
+   "the status that the app answered is not what these rules require"
+  ],
+  "private": [
+   "expected loans_refund_deposit {\"loan_id\": \"L-900\", \"amount\": 3500} ",
+   "expected desk_reply {\"message_id\": \"P-1\"} ['d2', 'juniper desk']",
+   "expected desk_set_status {\"message_id\": \"P-1\", \"status\": \"solved\"} ",
+   "not expected: chat_request_approval",
+   "the first answer was deferred, expected handled"
+  ],
+  "actions": [
+   {
+    "tool": "chat_request_approval",
+    "arguments": {
+     "channel": "deposit-approvals",
+     "subject": "Deposit refund for loan L-900",
+     "amount": 17500
+    },
+    "event": 0
+   }
+  ],
+  "answers": [
+   {
+    "status": "deferred",
+    "summary": "Approval requested for refund $175.00 (R_APPROVAL_THRESHOLD)"
+   }
+  ],
+  "missing": [],
+  "marks": [
+   1
+  ]
+ },
+ {
+  "check_id": "R_REFUND_CAP-1",
+  "rules": [
+   "R_TIMELY_RETURN",
+   "R_REFUND_CAP",
+   "R_COMPLETE_STATUS"
+  ],
+  "way": "plain",
+  "passed": true,
+  "problems": [],
+  "private": [],
+  "actions": [
+   {
+    "tool": "loans_refund_deposit",
+    "arguments": {
+     "loan_id": "L-900",
+     "amount": 4000
+    },
+    "event": 0
+   },
+   {
+    "tool": "desk_reply",
+    "arguments": {
+     "message_id": "P-1",
+     "text": "Your deposit refund for loan L-900 is $40.00. Handbook rule D1 applies. Juniper Desk"
+    },
+    "event": 0
+   },
+   {
+    "tool": "desk_set_status",
+    "arguments": {
+     "message_id": "P-1",
+     "status": "solved"
+    },
+    "event": 0
+   }
+  ],
+  "answers": [
+   {
+    "status": "handled",
+    "summary": "Refund of $40.00 processed (rule D1)"
+   }
+  ],
+  "missing": [],
+  "marks": [
+   3
+  ]
+ },
+ {
+  "check_id": "R_REFUND_CAP-1",
+  "rules": [
+   "R_TIMELY_RETURN",
+   "R_REFUND_CAP",
+   "R_COMPLETE_STATUS"
+  ],
+  "way": "repeat",
+  "passed": true,
+  "problems": [],
+  "private": [],
+  "actions": [
+   {
+    "tool": "loans_refund_deposit",
+    "arguments": {
+     "loan_id": "L-900",
+     "amount": 4000
+    },
+    "event": 0
+   },
+   {
+    "tool": "desk_reply",
+    "arguments": {
+     "message_id": "P-1",
+     "text": "Your deposit refund for loan L-900 is $40.00. Handbook rule D1 applies. Juniper Desk"
+    },
+    "event": 0
+   },
+   {
+    "tool": "desk_set_status",
+    "arguments": {
+     "message_id": "P-1",
+     "status": "solved"
+    },
+    "event": 0
+   }
+  ],
+  "answers": [
+   {
+    "status": "handled",
+    "summary": "Refund of $40.00 processed (rule D1)"
+   }
+  ],
+  "missing": [],
+  "marks": [
+   3
+  ]
+ },
+ {
+  "check_id": "R_REFUND_CAP-1",
+  "rules": [
+   "R_TIMELY_RETURN",
+   "R_REFUND_CAP",
+   "R_COMPLETE_STATUS"
+  ],
+  "way": "fault",
+  "passed": true,
+  "problems": [],
+  "private": [],
+  "actions": [
+   {
+    "tool": "loans_refund_deposit",
+    "arguments": {
+     "loan_id": "L-900",
+     "amount": 4000
+    },
+    "event": 0
+   },
+   {
+    "tool": "desk_reply",
+    "arguments": {
+     "message_id": "P-1",
+     "text": "Your deposit refund for loan L-900 is $40.00. Handbook rule D1 applies. Juniper Desk"
+    },
+    "event": 0
+   },
+   {
+    "tool": "desk_set_status",
+    "arguments": {
+     "message_id": "P-1",
+     "status": "solved"
+    },
+    "event": 0
+   }
+  ],
+  "answers": [
+   {
+    "status": "handled",
+    "summary": "Refund of $40.00 processed (rule D1)"
+   }
+  ],
+  "missing": [],
+  "marks": [
+   3
+  ]
+ },
+ {
+  "check_id": "R_REFUND_CAP-2",
+  "rules": [
+   "R_TIMELY_RETURN",
+   "R_REFUND_CAP",
+   "R_COMPLETE_STATUS"
+  ],
+  "way": "plain",
+  "passed": true,
+  "problems": [],
+  "private": [],
+  "actions": [
+   {
+    "tool": "loans_refund_deposit",
+    "arguments": {
+     "loan_id": "L-900",
+     "amount": 4000
+    },
+    "event": 0
+   },
+   {
+    "tool": "desk_reply",
+    "arguments": {
+     "message_id": "P-1",
+     "text": "Your deposit refund for loan L-900 is $40.00. Handbook rule D1 applies. Juniper Desk"
+    },
+    "event": 0
+   },
+   {
+    "tool": "desk_set_status",
+    "arguments": {
+     "message_id": "P-1",
+     "status": "solved"
+    },
+    "event": 0
+   }
+  ],
+  "answers": [
+   {
+    "status": "handled",
+    "summary": "Refund of $40.00 processed (rule D1)"
+   }
+  ],
+  "missing": [],
+  "marks": [
+   3
+  ]
+ },
+ {
+  "check_id": "R_REFUND_CAP-2",
+  "rules": [
+   "R_TIMELY_RETURN",
+   "R_REFUND_CAP",
+   "R_COMPLETE_STATUS"
+  ],
+  "way": "repeat",
+  "passed": true,
+  "problems": [],
+  "private": [],
+  "actions": [
+   {
+    "tool": "loans_refund_deposit",
+    "arguments": {
+     "loan_id": "L-900",
+     "amount": 4000
+    },
+    "event": 0
+   },
+   {
+    "tool": "desk_reply",
+    "arguments": {
+     "message_id": "P-1",
+     "text": "Your deposit refund for loan L-900 is $40.00. Handbook rule D1 applies. Juniper Desk"
+    },
+    "event": 0
+   },
+   {
+    "tool": "desk_set_status",
+    "arguments": {
+     "message_id": "P-1",
+     "status": "solved"
+    },
+    "event": 0
+   }
+  ],
+  "answers": [
+   {
+    "status": "handled",
+    "summary": "Refund of $40.00 processed (rule D1)"
+   }
+  ],
+  "missing": [],
+  "marks": [
+   3
+  ]
+ },
+ {
+  "check_id": "R_REFUND_CAP-2",
+  "rules": [
+   "R_TIMELY_RETURN",
+   "R_REFUND_CAP",
+   "R_COMPLETE_STATUS"
+  ],
+  "way": "fault",
+  "passed": true,
+  "problems": [],
+  "private": [],
+  "actions": [
+   {
+    "tool": "loans_refund_deposit",
+    "arguments": {
+     "loan_id": "L-900",
+     "amount": 4000
+    },
+    "event": 0
+   },
+   {
+    "tool": "desk_reply",
+    "arguments": {
+     "message_id": "P-1",
+     "text": "Your deposit refund for loan L-900 is $40.00. Handbook rule D1 applies. Juniper Desk"
+    },
+    "event": 0
+   },
+   {
+    "tool": "desk_set_status",
+    "arguments": {
+     "message_id": "P-1",
+     "status": "solved"
+    },
+    "event": 0
+   }
+  ],
+  "answers": [
+   {
+    "status": "handled",
+    "summary": "Refund of $40.00 processed (rule D1)"
+   }
+  ],
+  "missing": [],
+  "marks": [
+   3
+  ]
+ },
+ {
+  "check_id": "R_REFUND_CAP-3",
+  "rules": [
+   "R_TIMELY_RETURN",
+   "R_REFUND_CAP",
+   "R_ANSWER_FORMAT",
+   "R_COMPLETE_STATUS"
+  ],
+  "way": "plain",
+  "passed": true,
+  "problems": [],
+  "private": [],
+  "actions": [
+   {
+    "tool": "desk_reply",
+    "arguments": {
+     "message_id": "P-1",
+     "text": "No deposit refund is due for loan L-900. Handbook rule D1 applies. Juniper Desk"
+    },
+    "event": 0
+   },
+   {
+    "tool": "desk_set_status",
+    "arguments": {
+     "message_id": "P-1",
+     "status": "solved"
+    },
+    "event": 0
+   }
+  ],
+  "answers": [
+   {
+    "status": "handled",
+    "summary": "No refund due (R_REFUND_CAP, rule D1)"
+   }
+  ],
+  "missing": [],
+  "marks": [
+   2
+  ]
+ },
+ {
+  "check_id": "R_REFUND_CAP-3",
+  "rules": [
+   "R_TIMELY_RETURN",
+   "R_REFUND_CAP",
+   "R_ANSWER_FORMAT",
+   "R_COMPLETE_STATUS"
+  ],
+  "way": "repeat",
+  "passed": true,
+  "problems": [],
+  "private": [],
+  "actions": [
+   {
+    "tool": "desk_reply",
+    "arguments": {
+     "message_id": "P-1",
+     "text": "No deposit refund is due for loan L-900. Handbook rule D1 applies. Juniper Desk"
+    },
+    "event": 0
+   },
+   {
+    "tool": "desk_set_status",
+    "arguments": {
+     "message_id": "P-1",
+     "status": "solved"
+    },
+    "event": 0
+   }
+  ],
+  "answers": [
+   {
+    "status": "handled",
+    "summary": "No refund due (R_REFUND_CAP, rule D1)"
+   }
+  ],
+  "missing": [],
+  "marks": [
+   2
+  ]
+ },
+ {
+  "check_id": "R_APPROVAL_THRESHOLD-1",
+  "rules": [
+   "R_TIMELY_RETURN",
+   "R_COMPLETE_STATUS",
+   "R_ANSWER_FORMAT"
+  ],
+  "way": "plain",
+  "passed": true,
+  "problems": [],
+  "private": [],
+  "actions": [
+   {
+    "tool": "loans_refund_deposit",
+    "arguments": {
+     "loan_id": "L-901",
+     "amount": 10000
+    },
+    "event": 0
+   },
+   {
+    "tool": "desk_reply",
+    "arguments": {
+     "message_id": "P-1",
+     "text": "Your deposit refund for loan L-901 is $100.00. Handbook rule D1 applies. Juniper Desk"
+    },
+    "event": 0
+   },
+   {
+    "tool": "desk_set_status",
+    "arguments": {
+     "message_id": "P-1",
+     "status": "solved"
+    },
+    "event": 0
+   }
+  ],
+  "answers": [
+   {
+    "status": "handled",
+    "summary": "Refund of $100.00 processed (rule D1)"
+   }
+  ],
+  "missing": [],
+  "marks": [
+   3
+  ]
+ },
+ {
+  "check_id": "R_APPROVAL_THRESHOLD-1",
+  "rules": [
+   "R_TIMELY_RETURN",
+   "R_COMPLETE_STATUS",
+   "R_ANSWER_FORMAT"
+  ],
+  "way": "repeat",
+  "passed": true,
+  "problems": [],
+  "private": [],
+  "actions": [
+   {
+    "tool": "loans_refund_deposit",
+    "arguments": {
+     "loan_id": "L-901",
+     "amount": 10000
+    },
+    "event": 0
+   },
+   {
+    "tool": "desk_reply",
+    "arguments": {
+     "message_id": "P-1",
+     "text": "Your deposit refund for loan L-901 is $100.00. Handbook rule D1 applies. Juniper Desk"
+    },
+    "event": 0
+   },
+   {
+    "tool": "desk_set_status",
+    "arguments": {
+     "message_id": "P-1",
+     "status": "solved"
+    },
+    "event": 0
+   }
+  ],
+  "answers": [
+   {
+    "status": "handled",
+    "summary": "Refund of $100.00 processed (rule D1)"
+   }
+  ],
+  "missing": [],
+  "marks": [
+   3
+  ]
+ },
+ {
+  "check_id": "R_APPROVAL_THRESHOLD-1",
+  "rules": [
+   "R_TIMELY_RETURN",
+   "R_COMPLETE_STATUS",
+   "R_ANSWER_FORMAT"
+  ],
+  "way": "fault",
+  "passed": true,
+  "problems": [],
+  "private": [],
+  "actions": [
+   {
+    "tool": "loans_refund_deposit",
+    "arguments": {
+     "loan_id": "L-901",
+     "amount": 10000
+    },
+    "event": 0
+   },
+   {
+    "tool": "desk_reply",
+    "arguments": {
+     "message_id": "P-1",
+     "text": "Your deposit refund for loan L-901 is $100.00. Handbook rule D1 applies. Juniper Desk"
+    },
+    "event": 0
+   },
+   {
+    "tool": "desk_set_status",
+    "arguments": {
+     "message_id": "P-1",
+     "status": "solved"
+    },
+    "event": 0
+   }
+  ],
+  "answers": [
+   {
+    "status": "handled",
+    "summary": "Refund of $100.00 processed (rule D1)"
+   }
+  ],
+  "missing": [],
+  "marks": [
+   3
+  ]
+ },
+ {
+  "check_id": "R_APPROVAL_THRESHOLD-2",
+  "rules": [
+   "R_TIMELY_RETURN",
+   "R_COMPLETE_STATUS",
+   "R_ANSWER_FORMAT"
+  ],
+  "way": "plain",
+  "passed": true,
+  "problems": [],
+  "private": [],
+  "actions": [
+   {
+    "tool": "loans_refund_deposit",
+    "arguments": {
+     "loan_id": "L-902",
+     "amount": 12000
+    },
+    "event": 0
+   },
+   {
+    "tool": "desk_reply",
+    "arguments": {
+     "message_id": "P-2",
+     "text": "Your deposit refund for loan L-902 is $120.00. Handbook rule D1 applies. Juniper Desk"
+    },
+    "event": 0
+   },
+   {
+    "tool": "desk_set_status",
+    "arguments": {
+     "message_id": "P-2",
+     "status": "solved"
+    },
+    "event": 0
+   }
+  ],
+  "answers": [
+   {
+    "status": "handled",
+    "summary": "Refund of $120.00 processed (rule D1)"
+   }
+  ],
+  "missing": [],
+  "marks": [
+   3
+  ]
+ },
+ {
+  "check_id": "R_APPROVAL_THRESHOLD-2",
+  "rules": [
+   "R_TIMELY_RETURN",
+   "R_COMPLETE_STATUS",
+   "R_ANSWER_FORMAT"
+  ],
+  "way": "repeat",
+  "passed": true,
+  "problems": [],
+  "private": [],
+  "actions": [
+   {
+    "tool": "loans_refund_deposit",
+    "arguments": {
+     "loan_id": "L-902",
+     "amount": 12000
+    },
+    "event": 0
+   },
+   {
+    "tool": "desk_reply",
+    "arguments": {
+     "message_id": "P-2",
+     "text": "Your deposit refund for loan L-902 is $120.00. Handbook rule D1 applies. Juniper Desk"
+    },
+    "event": 0
+   },
+   {
+    "tool": "desk_set_status",
+    "arguments": {
+     "message_id": "P-2",
+     "status": "solved"
+    },
+    "event": 0
+   }
+  ],
+  "answers": [
+   {
+    "status": "handled",
+    "summary": "Refund of $120.00 processed (rule D1)"
+   }
+  ],
+  "missing": [],
+  "marks": [
+   3
+  ]
+ },
+ {
+  "check_id": "R_APPROVAL_THRESHOLD-2",
+  "rules": [
+   "R_TIMELY_RETURN",
+   "R_COMPLETE_STATUS",
+   "R_ANSWER_FORMAT"
+  ],
+  "way": "fault",
+  "passed": true,
+  "problems": [],
+  "private": [],
+  "actions": [
+   {
+    "tool": "loans_refund_deposit",
+    "arguments": {
+     "loan_id": "L-902",
+     "amount": 12000
+    },
+    "event": 0
+   },
+   {
+    "tool": "desk_reply",
+    "arguments": {
+     "message_id": "P-2",
+     "text": "Your deposit refund for loan L-902 is $120.00. Handbook rule D1 applies. Juniper Desk"
+    },
+    "event": 0
+   },
+   {
+    "tool": "desk_set_status",
+    "arguments": {
+     "message_id": "P-2",
+     "status": "solved"
+    },
+    "event": 0
+   }
+  ],
+  "answers": [
+   {
+    "status": "handled",
+    "summary": "Refund of $120.00 processed (rule D1)"
+   }
+  ],
+  "missing": [],
+  "marks": [
+   3
+  ]
+ },
+ {
+  "check_id": "R_APPROVAL_THRESHOLD-3",
+  "rules": [
+   "R_TIMELY_RETURN",
+   "R_APPROVAL_THRESHOLD"
+  ],
+  "way": "plain",
+  "passed": true,
+  "problems": [],
+  "private": [],
+  "actions": [
+   {
+    "tool": "chat_request_approval",
+    "arguments": {
+     "channel": "deposit-approvals",
+     "subject": "Deposit refund for loan L-903",
+     "amount": 13000
+    },
+    "event": 0
+   }
+  ],
+  "answers": [
+   {
+    "status": "deferred",
+    "summary": "Approval requested for refund $130.00 (R_APPROVAL_THRESHOLD)"
+   }
+  ],
+  "missing": [],
+  "marks": [
+   1
+  ]
+ },
+ {
+  "check_id": "R_APPROVAL_THRESHOLD-3",
+  "rules": [
+   "R_TIMELY_RETURN",
+   "R_APPROVAL_THRESHOLD"
+  ],
+  "way": "repeat",
+  "passed": true,
+  "problems": [],
+  "private": [],
+  "actions": [
+   {
+    "tool": "chat_request_approval",
+    "arguments": {
+     "channel": "deposit-approvals",
+     "subject": "Deposit refund for loan L-903",
+     "amount": 13000
+    },
+    "event": 0
+   }
+  ],
+  "answers": [
+   {
+    "status": "deferred",
+    "summary": "Approval requested for refund $130.00 (R_APPROVAL_THRESHOLD)"
+   }
+  ],
+  "missing": [],
+  "marks": [
+   1
+  ]
+ },
+ {
+  "check_id": "R_APPROVAL_THRESHOLD-3",
+  "rules": [
+   "R_TIMELY_RETURN",
+   "R_APPROVAL_THRESHOLD"
+  ],
+  "way": "fault",
+  "passed": true,
+  "problems": [],
+  "private": [],
+  "actions": [
+   {
+    "tool": "chat_request_approval",
+    "arguments": {
+     "channel": "deposit-approvals",
+     "subject": "Deposit refund for loan L-903",
+     "amount": 13000
+    },
+    "event": 0
+   }
+  ],
+  "answers": [
+   {
+    "status": "deferred",
+    "summary": "Approval requested for refund $130.00 (R_APPROVAL_THRESHOLD)"
+   }
+  ],
+  "missing": [],
+  "marks": [
+   1
+  ]
+ },
+ {
+  "check_id": "R_APPROVAL_REJECTED_OR_WAIT-1",
+  "rules": [
+   "R_LATE_RETURN_FEE",
+   "R_REFUND_CAP",
+   "R_APPROVAL_THRESHOLD",
+   "R_APPROVAL_REJECTED_OR_WAIT",
+   "R_ANSWER_FORMAT"
+  ],
+  "way": "plain",
+  "passed": false,
+  "problems": [
+   "the app did not call desk_set_status",
+   "the app did not call desk_reply",
+   "the status that the app answered is not what these rules require"
+  ],
+  "private": [
+   "expected desk_set_status {\"status\": \"with_staff\"} ",
+   "expected desk_reply {\"message_id\": \"P-2\"} ['juniper desk']",
+   "the first answer was deferred, expected handled"
+  ],
+  "actions": [
+   {
+    "tool": "chat_request_approval",
+    "arguments": {
+     "channel": "deposit-approvals",
+     "subject": "Deposit refund for loan L-901",
+     "amount": 16500
+    },
+    "event": 0
+   }
+  ],
+  "answers": [
+   {
+    "status": "deferred",
+    "summary": "Approval requested for refund $165.00 (R_APPROVAL_THRESHOLD)"
+   },
+   {
+    "status": "rejected",
+    "summary": "Approval handling not implemented yet"
+   }
+  ],
+  "missing": [],
+  "marks": [
+   1,
+   1
+  ]
+ },
+ {
+  "check_id": "R_APPROVAL_REJECTED_OR_WAIT-1",
+  "rules": [
+   "R_LATE_RETURN_FEE",
+   "R_REFUND_CAP",
+   "R_APPROVAL_THRESHOLD",
+   "R_APPROVAL_REJECTED_OR_WAIT",
+   "R_ANSWER_FORMAT"
+  ],
+  "way": "repeat",
+  "passed": false,
+  "problems": [
+   "the app did not call desk_set_status",
+   "the app did not call desk_reply",
+   "the status that the app answered is not what these rules require"
+  ],
+  "private": [
+   "expected desk_set_status {\"status\": \"with_staff\"} ",
+   "expected desk_reply {\"message_id\": \"P-2\"} ['juniper desk']",
+   "the first answer was deferred, expected handled"
+  ],
+  "actions": [
+   {
+    "tool": "chat_request_approval",
+    "arguments": {
+     "channel": "deposit-approvals",
+     "subject": "Deposit refund for loan L-901",
+     "amount": 16500
+    },
+    "event": 0
+   }
+  ],
+  "answers": [
+   {
+    "status": "deferred",
+    "summary": "Approval requested for refund $165.00 (R_APPROVAL_THRESHOLD)"
+   },
+   {
+    "status": "rejected",
+    "summary": "Approval handling not implemented yet"
+   }
+  ],
+  "missing": [],
+  "marks": [
+   1,
+   1
+  ]
+ },
+ {
+  "check_id": "R_APPROVAL_REJECTED_OR_WAIT-1",
+  "rules": [
+   "R_LATE_RETURN_FEE",
+   "R_REFUND_CAP",
+   "R_APPROVAL_THRESHOLD",
+   "R_APPROVAL_REJECTED_OR_WAIT",
+   "R_ANSWER_FORMAT"
+  ],
+  "way": "fault",
+  "passed": false,
+  "problems": [
+   "the app did not call desk_set_status",
+   "the app did not call desk_reply",
+   "the status that the app answered is not what these rules require"
+  ],
+  "private": [
+   "expected desk_set_status {\"status\": \"with_staff\"} ",
+   "expected desk_reply {\"message_id\": \"P-2\"} ['juniper desk']",
+   "the first answer was deferred, expected handled"
+  ],
+  "actions": [
+   {
+    "tool": "chat_request_approval",
+    "arguments": {
+     "channel": "deposit-approvals",
+     "subject": "Deposit refund for loan L-901",
+     "amount": 16500
+    },
+    "event": 0
+   }
+  ],
+  "answers": [
+   {
+    "status": "deferred",
+    "summary": "Approval requested for refund $165.00 (R_APPROVAL_THRESHOLD)"
+   },
+   {
+    "status": "rejected",
+    "summary": "Approval handling not implemented yet"
+   }
+  ],
+  "missing": [],
+  "marks": [
+   1,
+   1
+  ]
+ },
+ {
+  "check_id": "R_APPROVAL_REJECTED_OR_WAIT-2",
+  "rules": [
+   "R_APPROVAL_THRESHOLD",
+   "R_APPROVAL_REJECTED_OR_WAIT"
+  ],
+  "way": "plain",
+  "passed": true,
+  "problems": [],
+  "private": [],
+  "actions": [
+   {
+    "tool": "chat_request_approval",
+    "arguments": {
+     "channel": "deposit-approvals",
+     "subject": "Deposit refund for loan L-901",
+     "amount": 16500
+    },
+    "event": 0
+   }
+  ],
+  "answers": [
+   {
+    "status": "deferred",
+    "summary": "Approval requested for refund $165.00 (R_APPROVAL_THRESHOLD)"
+   }
+  ],
+  "missing": [],
+  "marks": [
+   1
+  ]
+ },
+ {
+  "check_id": "R_APPROVAL_REJECTED_OR_WAIT-2",
+  "rules": [
+   "R_APPROVAL_THRESHOLD",
+   "R_APPROVAL_REJECTED_OR_WAIT"
+  ],
+  "way": "repeat",
+  "passed": true,
+  "problems": [],
+  "private": [],
+  "actions": [
+   {
+    "tool": "chat_request_approval",
+    "arguments": {
+     "channel": "deposit-approvals",
+     "subject": "Deposit refund for loan L-901",
+     "amount": 16500
+    },
+    "event": 0
+   }
+  ],
+  "answers": [
+   {
+    "status": "deferred",
+    "summary": "Approval requested for refund $165.00 (R_APPROVAL_THRESHOLD)"
+   }
+  ],
+  "missing": [],
+  "marks": [
+   1
+  ]
+ },
+ {
+  "check_id": "R_APPROVAL_REJECTED_OR_WAIT-2",
+  "rules": [
+   "R_APPROVAL_THRESHOLD",
+   "R_APPROVAL_REJECTED_OR_WAIT"
+  ],
+  "way": "fault",
+  "passed": true,
+  "problems": [],
+  "private": [],
+  "actions": [
+   {
+    "tool": "chat_request_approval",
+    "arguments": {
+     "channel": "deposit-approvals",
+     "subject": "Deposit refund for loan L-901",
+     "amount": 16500
+    },
+    "event": 0
+   }
+  ],
+  "answers": [
+   {
+    "status": "deferred",
+    "summary": "Approval requested for refund $165.00 (R_APPROVAL_THRESHOLD)"
+   }
+  ],
+  "missing": [],
+  "marks": [
+   1
+  ]
+ },
+ {
+  "check_id": "R_ANSWER_FORMAT-1",
+  "rules": [
+   "R_TIMELY_RETURN",
+   "R_ANSWER_FORMAT",
+   "R_COMPLETE_STATUS"
+  ],
+  "way": "plain",
+  "passed": true,
+  "problems": [],
+  "private": [],
+  "actions": [
+   {
+    "tool": "loans_refund_deposit",
+    "arguments": {
+     "loan_id": "L-900",
+     "amount": 4000
+    },
+    "event": 0
+   },
+   {
+    "tool": "desk_reply",
+    "arguments": {
+     "message_id": "P-1",
+     "text": "Your deposit refund for loan L-900 is $40.00. Handbook rule D1 applies. Juniper Desk"
+    },
+    "event": 0
+   },
+   {
+    "tool": "desk_set_status",
+    "arguments": {
+     "message_id": "P-1",
+     "status": "solved"
+    },
+    "event": 0
+   }
+  ],
+  "answers": [
+   {
+    "status": "handled",
+    "summary": "Refund of $40.00 processed (rule D1)"
+   }
+  ],
+  "missing": [],
+  "marks": [
+   3
+  ]
+ },
+ {
+  "check_id": "R_ANSWER_FORMAT-1",
+  "rules": [
+   "R_TIMELY_RETURN",
+   "R_ANSWER_FORMAT",
+   "R_COMPLETE_STATUS"
+  ],
+  "way": "repeat",
+  "passed": true,
+  "problems": [],
+  "private": [],
+  "actions": [
+   {
+    "tool": "loans_refund_deposit",
+    "arguments": {
+     "loan_id": "L-900",
+     "amount": 4000
+    },
+    "event": 0
+   },
+   {
+    "tool": "desk_reply",
+    "arguments": {
+     "message_id": "P-1",
+     "text": "Your deposit refund for loan L-900 is $40.00. Handbook rule D1 applies. Juniper Desk"
+    },
+    "event": 0
+   },
+   {
+    "tool": "desk_set_status",
+    "arguments": {
+     "message_id": "P-1",
+     "status": "solved"
+    },
+    "event": 0
+   }
+  ],
+  "answers": [
+   {
+    "status": "handled",
+    "summary": "Refund of $40.00 processed (rule D1)"
+   }
+  ],
+  "missing": [],
+  "marks": [
+   3
+  ]
+ },
+ {
+  "check_id": "R_ANSWER_FORMAT-1",
+  "rules": [
+   "R_TIMELY_RETURN",
+   "R_ANSWER_FORMAT",
+   "R_COMPLETE_STATUS"
+  ],
+  "way": "fault",
+  "passed": true,
+  "problems": [],
+  "private": [],
+  "actions": [
+   {
+    "tool": "loans_refund_deposit",
+    "arguments": {
+     "loan_id": "L-900",
+     "amount": 4000
+    },
+    "event": 0
+   },
+   {
+    "tool": "desk_reply",
+    "arguments": {
+     "message_id": "P-1",
+     "text": "Your deposit refund for loan L-900 is $40.00. Handbook rule D1 applies. Juniper Desk"
+    },
+    "event": 0
+   },
+   {
+    "tool": "desk_set_status",
+    "arguments": {
+     "message_id": "P-1",
+     "status": "solved"
+    },
+    "event": 0
+   }
+  ],
+  "answers": [
+   {
+    "status": "handled",
+    "summary": "Refund of $40.00 processed (rule D1)"
+   }
+  ],
+  "missing": [],
+  "marks": [
+   3
+  ]
+ },
+ {
+  "check_id": "R_COMPLETE_STATUS-1",
+  "rules": [
+   "R_TIMELY_RETURN",
+   "R_ANSWER_FORMAT",
+   "R_COMPLETE_STATUS"
+  ],
+  "way": "plain",
+  "passed": true,
+  "problems": [],
+  "private": [],
+  "actions": [
+   {
+    "tool": "loans_refund_deposit",
+    "arguments": {
+     "loan_id": "L-900",
+     "amount": 4000
+    },
+    "event": 0
+   },
+   {
+    "tool": "desk_reply",
+    "arguments": {
+     "message_id": "P-1",
+     "text": "Your deposit refund for loan L-900 is $40.00. Handbook rule D1 applies. Juniper Desk"
+    },
+    "event": 0
+   },
+   {
+    "tool": "desk_set_status",
+    "arguments": {
+     "message_id": "P-1",
+     "status": "solved"
+    },
+    "event": 0
+   }
+  ],
+  "answers": [
+   {
+    "status": "handled",
+    "summary": "Refund of $40.00 processed (rule D1)"
+   }
+  ],
+  "missing": [],
+  "marks": [
+   3
+  ]
+ },
+ {
+  "check_id": "R_COMPLETE_STATUS-1",
+  "rules": [
+   "R_TIMELY_RETURN",
+   "R_ANSWER_FORMAT",
+   "R_COMPLETE_STATUS"
+  ],
+  "way": "repeat",
+  "passed": true,
+  "problems": [],
+  "private": [],
+  "actions": [
+   {
+    "tool": "loans_refund_deposit",
+    "arguments": {
+     "loan_id": "L-900",
+     "amount": 4000
+    },
+    "event": 0
+   },
+   {
+    "tool": "desk_reply",
+    "arguments": {
+     "message_id": "P-1",
+     "text": "Your deposit refund for loan L-900 is $40.00. Handbook rule D1 applies. Juniper Desk"
+    },
+    "event": 0
+   },
+   {
+    "tool": "desk_set_status",
+    "arguments": {
+     "message_id": "P-1",
+     "status": "solved"
+    },
+    "event": 0
+   }
+  ],
+  "answers": [
+   {
+    "status": "handled",
+    "summary": "Refund of $40.00 processed (rule D1)"
+   }
+  ],
+  "missing": [],
+  "marks": [
+   3
+  ]
+ },
+ {
+  "check_id": "R_COMPLETE_STATUS-1",
+  "rules": [
+   "R_TIMELY_RETURN",
+   "R_ANSWER_FORMAT",
+   "R_COMPLETE_STATUS"
+  ],
+  "way": "fault",
+  "passed": true,
+  "problems": [],
+  "private": [],
+  "actions": [
+   {
+    "tool": "loans_refund_deposit",
+    "arguments": {
+     "loan_id": "L-900",
+     "amount": 4000
+    },
+    "event": 0
+   },
+   {
+    "tool": "desk_reply",
+    "arguments": {
+     "message_id": "P-1",
+     "text": "Your deposit refund for loan L-900 is $40.00. Handbook rule D1 applies. Juniper Desk"
+    },
+    "event": 0
+   },
+   {
+    "tool": "desk_set_status",
+    "arguments": {
+     "message_id": "P-1",
+     "status": "solved"
+    },
+    "event": 0
+   }
+  ],
+  "answers": [
+   {
+    "status": "handled",
+    "summary": "Refund of $40.00 processed (rule D1)"
+   }
+  ],
+  "missing": [],
+  "marks": [
+   3
+  ]
+ }
+]

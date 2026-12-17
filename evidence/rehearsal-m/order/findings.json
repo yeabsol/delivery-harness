@@ -1,0 +1,484 @@
+{
+ "view": {
+  "synthetic": true,
+  "client": "Juniper Tool Library (synthetic)",
+  "phase": "order",
+  "virtual_now": "2027-04-08T08:00:00+00:00",
+  "people": [
+   {
+    "id": "mara",
+    "display_name": "Mara Lind",
+    "role": "manager",
+    "suggested_questions": [
+     "What does success look like?"
+    ]
+   },
+   {
+    "id": "olek",
+    "display_name": "Olek Brandt",
+    "role": "treasurer",
+    "suggested_questions": [
+     "Which refunds need approval?"
+    ]
+   },
+   {
+    "id": "pia",
+    "display_name": "Pia Noor",
+    "role": "front desk",
+    "suggested_questions": [
+     "How do you handle a late return?"
+    ]
+   }
+  ],
+  "brief": "Members write to the desk. Each new message arrives as a delivery of kind message.created with payload {message_id}. Practice messages are P-1 and P-2, practice loans L-900 to L-902."
+ },
+ "tools": {
+  "view": {
+   "description": "The brief, the people, the clock and the phase.",
+   "input_schema": {
+    "type": "object",
+    "properties": {},
+    "required": [],
+    "additionalProperties": false
+   },
+   "output_schema": null,
+   "read_only": null
+  },
+  "ask_person": {
+   "description": "Ask one of the client's people.",
+   "input_schema": {
+    "type": "object",
+    "properties": {
+     "persona_id": {
+      "type": "string"
+     },
+     "question": {
+      "type": "string",
+      "maxLength": 500
+     }
+    },
+    "required": [
+     "persona_id",
+     "question"
+    ],
+    "additionalProperties": false
+   },
+   "output_schema": null,
+   "read_only": null
+  },
+  "practice_reset": {
+   "description": "Put the practice copy back to its start.",
+   "input_schema": {
+    "type": "object",
+    "properties": {},
+    "required": [],
+    "additionalProperties": false
+   },
+   "output_schema": null,
+   "read_only": null
+  },
+  "mark_build_complete": {
+   "description": "The product is live; the shift may start.",
+   "input_schema": {
+    "type": "object",
+    "properties": {
+     "order_id": {
+      "type": "string"
+     },
+     "release": {
+      "type": "object"
+     }
+    },
+    "required": [
+     "order_id",
+     "release"
+    ],
+    "additionalProperties": false
+   },
+   "output_schema": null,
+   "read_only": null
+  },
+  "report_change_live": {
+   "description": "The change is live.",
+   "input_schema": {
+    "type": "object",
+    "properties": {
+     "order_id": {
+      "type": "string"
+     },
+     "version": {
+      "type": "string"
+     },
+     "commit_sha": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "order_id",
+     "version"
+    ],
+    "additionalProperties": false
+   },
+   "output_schema": null,
+   "read_only": null
+  },
+  "desk_get_message": {
+   "description": "A member's message.",
+   "input_schema": {
+    "type": "object",
+    "properties": {
+     "message_id": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "message_id"
+    ],
+    "additionalProperties": false
+   },
+   "output_schema": null,
+   "read_only": null
+  },
+  "desk_reply": {
+   "description": "Send an answer to the member.",
+   "input_schema": {
+    "type": "object",
+    "properties": {
+     "message_id": {
+      "type": "string"
+     },
+     "text": {
+      "type": "string"
+     },
+     "idempotency_key": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "message_id",
+     "text",
+     "idempotency_key"
+    ],
+    "additionalProperties": false
+   },
+   "output_schema": null,
+   "read_only": null
+  },
+  "desk_set_status": {
+   "description": "Set the status of a message.",
+   "input_schema": {
+    "type": "object",
+    "properties": {
+     "message_id": {
+      "type": "string"
+     },
+     "status": {
+      "type": "string",
+      "enum": [
+       "solved",
+       "waiting_on_member",
+       "with_staff"
+      ]
+     },
+     "idempotency_key": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "message_id",
+     "status",
+     "idempotency_key"
+    ],
+    "additionalProperties": false
+   },
+   "output_schema": null,
+   "read_only": null
+  },
+  "loans_get": {
+   "description": "One loan. Amounts are in US cents.",
+   "input_schema": {
+    "type": "object",
+    "properties": {
+     "loan_id": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "loan_id"
+    ],
+    "additionalProperties": false
+   },
+   "output_schema": null,
+   "read_only": null
+  },
+  "loans_find": {
+   "description": "The loans of a member, by email.",
+   "input_schema": {
+    "type": "object",
+    "properties": {
+     "email": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "email"
+    ],
+    "additionalProperties": false
+   },
+   "output_schema": null,
+   "read_only": null
+  },
+  "loans_refund_deposit": {
+   "description": "Pay back a deposit or a part of it, in US cents.",
+   "input_schema": {
+    "type": "object",
+    "properties": {
+     "loan_id": {
+      "type": "string"
+     },
+     "amount": {
+      "type": "integer"
+     },
+     "idempotency_key": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "loan_id",
+     "amount",
+     "idempotency_key"
+    ],
+    "additionalProperties": false
+   },
+   "output_schema": null,
+   "read_only": null
+  },
+  "chat_request_approval": {
+   "description": "Ask for a yes in a channel. The decision arrives later as an approval.decided event.",
+   "input_schema": {
+    "type": "object",
+    "properties": {
+     "channel": {
+      "type": "string"
+     },
+     "subject": {
+      "type": "string"
+     },
+     "amount": {
+      "type": "integer"
+     },
+     "idempotency_key": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "channel",
+     "subject",
+     "amount",
+     "idempotency_key"
+    ],
+    "additionalProperties": false
+   },
+   "output_schema": null,
+   "read_only": null
+  },
+  "handbook_list": {
+   "description": "The pages of the handbook.",
+   "input_schema": {
+    "type": "object",
+    "properties": {},
+    "required": [],
+    "additionalProperties": false
+   },
+   "output_schema": null,
+   "read_only": null
+  },
+  "handbook_read": {
+   "description": "One page of the handbook.",
+   "input_schema": {
+    "type": "object",
+    "properties": {
+     "page": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "page"
+    ],
+    "additionalProperties": false
+   },
+   "output_schema": null,
+   "read_only": null
+  }
+ },
+ "documents": {
+  "deposits": {
+   "page": "deposits",
+   "text": "Deposit handbook, edition 3. D1: A tool returned on or before its due date, undamaged, gets its whole deposit back. D2: A tool returned late loses 500 cents of the deposit for every calendar day after the due date. D3: A tool that came back damaged gets no automatic refund; staff decide. D4: Never pay more than the deposit less what was already refunded."
+  },
+  "answers": {
+   "page": "answers",
+   "text": "Answer members briefly and politely. Name the handbook rule. Sign every answer with: Juniper Desk"
+  }
+ },
+ "samples": [
+  {
+   "tool": "handbook_list",
+   "arguments": {},
+   "result": {
+    "pages": [
+     {
+      "id": "deposits"
+     },
+     {
+      "id": "answers"
+     }
+    ]
+   }
+  },
+  {
+   "tool": "handbook_read",
+   "arguments": {
+    "page": "deposits"
+   },
+   "result": {
+    "page": "deposits",
+    "text": "Deposit handbook, edition 3. D1: A tool returned on or before its due date, undamaged, gets its whole deposit back. D2: A tool returned late loses 500 cents of the deposit for every calendar day after the due date. D3: A tool that came back damaged gets no automatic refund; staff decide. D4: Never pay more than the deposit less what was already refunded."
+   }
+  },
+  {
+   "tool": "handbook_read",
+   "arguments": {
+    "page": "answers"
+   },
+   "result": {
+    "page": "answers",
+    "text": "Answer members briefly and politely. Name the handbook rule. Sign every answer with: Juniper Desk"
+   }
+  },
+  {
+   "tool": "desk_get_message",
+   "arguments": {
+    "message_id": "P-1"
+   },
+   "result": {
+    "message_id": "P-1",
+    "message": {
+     "from": "ana@example.test",
+     "text": ""
+    },
+    "text": "Hello, I brought the hand saw back (loan L-900). May I have my deposit?",
+    "status": "new",
+    "replies": []
+   }
+  },
+  {
+   "tool": "loans_get",
+   "arguments": {
+    "loan_id": "L-900"
+   },
+   "result": {
+    "loan_id": "L-900",
+    "member_email": "ana@example.test",
+    "tool": "hand saw",
+    "deposit": 4000,
+    "due_on": "2027-03-01",
+    "returned_on": "2027-03-01",
+    "damaged": false,
+    "refunded": 0
+   }
+  },
+  {
+   "tool": "desk_get_message",
+   "arguments": {
+    "message_id": "P-2"
+   },
+   "result": {
+    "message_id": "P-2",
+    "message": {
+     "from": "bo@example.test",
+     "text": ""
+    },
+    "text": "Please send my deposit back.",
+    "status": "new",
+    "replies": []
+   }
+  },
+  {
+   "tool": "loans_get",
+   "arguments": {
+    "loan_id": "L-901"
+   },
+   "result": {
+    "loan_id": "L-901",
+    "member_email": "bo@example.test",
+    "tool": "tile cutter",
+    "deposit": 18000,
+    "due_on": "2027-03-01",
+    "returned_on": "2027-03-04",
+    "damaged": false,
+    "refunded": 0
+   }
+  },
+  {
+   "tool": "loans_get",
+   "arguments": {
+    "loan_id": "L-902"
+   },
+   "result": {
+    "loan_id": "L-902",
+    "member_email": "bo@example.test",
+    "tool": "ladder",
+    "deposit": 9000,
+    "due_on": "2027-03-05",
+    "returned_on": null,
+    "damaged": false,
+    "refunded": 0
+   }
+  },
+  {
+   "tool": "loans_find",
+   "arguments": {
+    "email": "ana@example.test"
+   },
+   "result": {
+    "loans": [
+     {
+      "loan_id": "L-900",
+      "member_email": "ana@example.test",
+      "tool": "hand saw",
+      "deposit": 4000,
+      "due_on": "2027-03-01",
+      "returned_on": "2027-03-01",
+      "damaged": false,
+      "refunded": 0
+     }
+    ]
+   }
+  }
+ ],
+ "topics": {
+  "T1": "NOT SETTLED: it names no answer, no document and no part of the material",
+  "T2": "NOT SETTLED: it names no answer, no document and no part of the material",
+  "T3": "A17, deposits",
+  "T4": "NOBODY KNOWS",
+  "T5": "NOT SETTLED: it names no answer, no document and no part of the material",
+  "T6": "NOT SETTLED: it names no answer, no document and no part of the material",
+  "T7": "NOT SETTLED: it names no answer, no document and no part of the material",
+  "T8": "NOT SETTLED: it names no answer, no document and no part of the material",
+  "T9": "NOT SETTLED: it names no answer, no document and no part of the material",
+  "T10": "NOT SETTLED: it names no answer, no document and no part of the material",
+  "T11": "NOT SETTLED: it names no answer, no document and no part of the material",
+  "T12": "NOT SETTLED: it names no answer, no document and no part of the material",
+  "T13": "NOBODY KNOWS",
+  "T14": "answers, A4",
+  "T15": "NOT SETTLED: it names no answer, no document and no part of the material",
+  "T16": "NOT SETTLED: it names no answer, no document and no part of the material",
+  "T17": "NOT SETTLED: it names no answer, no document and no part of the material",
+  "T18": "NOBODY KNOWS",
+  "T19": "NOBODY KNOWS"
+ },
+ "rounds": 8,
+ "finished": true,
+ "complete": true
+}

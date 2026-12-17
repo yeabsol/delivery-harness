@@ -1,0 +1,455 @@
+{
+ "result": "FAIL",
+ "why": "the build was not completed",
+ "questions": 29,
+ "records": {
+  "files": {
+   "conversations/rehearsal-run-f57e7941/prd-e2fe49b8851c.jsonl": 29,
+   "ledger/rehearsal-run-f57e7941/prd-e2fe49b8851c.jsonl": 22,
+   "model_calls/rehearsal-run-f57e7941/prd-e2fe49b8851c.jsonl": 54
+  },
+  "records_in_database": 105,
+  "records_in_files": 105,
+  "problems": [],
+  "result": "PASS"
+ },
+ "seconds": 1744.0,
+ "stages": [
+  {
+   "stage": "discover",
+   "order": "rehearsal-8d3f41b9",
+   "issue": null,
+   "result": "ok",
+   "seconds": 91.1,
+   "started_at": "2026-12-17T20:42:12.667Z",
+   "models": [
+    {
+     "model": "gemini:gemini-3.5-flash-lite",
+     "calls": 21,
+     "failed_calls": 0,
+     "input_tokens": 74279,
+     "output_tokens": 8644
+    }
+   ],
+   "note": "29 questions, 9 practice calls, 2 documents; answers never seen: desk_reply, desk_set_status, loans_refund_deposit, chat_request_approval"
+  },
+  {
+   "stage": "mold",
+   "order": "rehearsal-8d3f41b9",
+   "issue": null,
+   "result": "ok",
+   "seconds": 349.0,
+   "started_at": "2026-12-17T20:43:43.764Z",
+   "models": [
+    {
+     "model": "gemini:gemini-3.5-flash-lite",
+     "calls": 1,
+     "failed_calls": 0,
+     "input_tokens": 5365,
+     "output_tokens": 14
+    },
+    {
+     "model": "gemini:gemini-3.6-flash",
+     "calls": 3,
+     "failed_calls": 0,
+     "input_tokens": 19063,
+     "output_tokens": 10191
+    }
+   ],
+   "note": "11 rules, 0 of them defaults"
+  },
+  {
+   "stage": "plan",
+   "order": "rehearsal-8d3f41b9",
+   "issue": null,
+   "result": "ok",
+   "seconds": 8.1,
+   "started_at": "2026-12-17T20:49:32.780Z",
+   "models": [
+    {
+     "model": "gemini:gemini-3.5-flash-lite",
+     "calls": 1,
+     "failed_calls": 0,
+     "input_tokens": 3105,
+     "output_tokens": 263
+    }
+   ],
+   "note": "2 issues"
+  },
+  {
+   "stage": "scaffold",
+   "order": "rehearsal-8d3f41b9",
+   "issue": "#1",
+   "result": "ok",
+   "seconds": 0.0,
+   "started_at": "2026-12-17T20:49:41.036Z",
+   "models": [],
+   "note": ""
+  },
+  {
+   "stage": "implement",
+   "order": "rehearsal-8d3f41b9",
+   "issue": "#1",
+   "result": "ok",
+   "seconds": 169.1,
+   "started_at": "2026-12-17T20:49:41.097Z",
+   "models": [
+    {
+     "model": "openrouter:nvidia/nemotron-3-ultra-550b-a55b:free",
+     "calls": 1,
+     "failed_calls": 0,
+     "input_tokens": 7804,
+     "output_tokens": 7201
+    }
+   ],
+   "note": ""
+  },
+  {
+   "stage": "examine",
+   "order": "rehearsal-8d3f41b9",
+   "issue": null,
+   "result": "ok",
+   "seconds": 3.8,
+   "started_at": "2026-12-17T20:49:41.103Z",
+   "models": [
+    {
+     "model": "groq:openai/gpt-oss-120b",
+     "calls": 1,
+     "failed_calls": 0,
+     "input_tokens": 2683,
+     "output_tokens": 2221
+    }
+   ],
+   "note": "rule R_INJURY: 3 checks"
+  },
+  {
+   "stage": "examine",
+   "order": "rehearsal-8d3f41b9",
+   "issue": null,
+   "result": "ok",
+   "seconds": 2.0,
+   "started_at": "2026-12-17T20:49:44.911Z",
+   "models": [
+    {
+     "model": "gemini:gemini-3.1-flash-lite",
+     "calls": 1,
+     "failed_calls": 0,
+     "input_tokens": 2862,
+     "output_tokens": 292
+    }
+   ],
+   "note": "rule R_UNSAFE_THREAT: 1 checks"
+  },
+  {
+   "stage": "examine",
+   "order": "rehearsal-8d3f41b9",
+   "issue": null,
+   "result": "ok",
+   "seconds": 5.7,
+   "started_at": "2026-12-17T20:49:46.882Z",
+   "models": [
+    {
+     "model": "gemini:gemini-3.1-flash-lite",
+     "calls": 2,
+     "failed_calls": 0,
+     "input_tokens": 5792,
+     "output_tokens": 1487
+    }
+   ],
+   "note": "rule R_IDENTIFY_LOAN: 2 checks"
+  },
+  {
+   "stage": "examine",
+   "order": "rehearsal-8d3f41b9",
+   "issue": null,
+   "result": "ok",
+   "seconds": 2.0,
+   "started_at": "2026-12-17T20:49:52.538Z",
+   "models": [
+    {
+     "model": "gemini:gemini-3.1-flash-lite",
+     "calls": 1,
+     "failed_calls": 0,
+     "input_tokens": 2857,
+     "output_tokens": 320
+    }
+   ],
+   "note": "rule R_DAMAGED_TOOL: 1 checks"
+  },
+  {
+   "stage": "examine",
+   "order": "rehearsal-8d3f41b9",
+   "issue": null,
+   "result": "ok",
+   "seconds": 3.8,
+   "started_at": "2026-12-17T20:49:54.520Z",
+   "models": [
+    {
+     "model": "gemini:gemini-3.1-flash-lite",
+     "calls": 1,
+     "failed_calls": 0,
+     "input_tokens": 2872,
+     "output_tokens": 1093
+    }
+   ],
+   "note": "rule R_TIMELY_RETURN: 3 checks"
+  },
+  {
+   "stage": "examine",
+   "order": "rehearsal-8d3f41b9",
+   "issue": null,
+   "result": "failed",
+   "seconds": 10.4,
+   "started_at": "2026-12-17T20:49:58.344Z",
+   "models": [
+    {
+     "model": "gemini:gemini-3.1-flash-lite",
+     "calls": 3,
+     "failed_calls": 0,
+     "input_tokens": 9015,
+     "output_tokens": 3411
+    }
+   ],
+   "note": "rule R_LATE_RETURN_FEE: examine: no usable answer after 3 tries; last problem: ValueError: check 1: loans_refund_deposit of 17500 is above the limit 12000, so it needs chat_request_approval in expect.calls and a delivery approval.decided with decision approved; or expect only the request; or use an amount within the limit; check 2: loans_refund_deposit of 18000 is above the limit 12000, so it needs chat_request_approval in expect.calls and a delivery approval.decided with decision approved; or e"
+  },
+  {
+   "stage": "examine",
+   "order": "rehearsal-8d3f41b9",
+   "issue": null,
+   "result": "ok",
+   "seconds": 5.0,
+   "started_at": "2026-12-17T20:50:08.710Z",
+   "models": [
+    {
+     "model": "gemini:gemini-3.1-flash-lite",
+     "calls": 1,
+     "failed_calls": 0,
+     "input_tokens": 2891,
+     "output_tokens": 1046
+    }
+   ],
+   "note": "rule R_REFUND_CAP: 3 checks"
+  },
+  {
+   "stage": "examine",
+   "order": "rehearsal-8d3f41b9",
+   "issue": null,
+   "result": "ok",
+   "seconds": 3.5,
+   "started_at": "2026-12-17T20:50:13.674Z",
+   "models": [
+    {
+     "model": "gemini:gemini-3.1-flash-lite",
+     "calls": 1,
+     "failed_calls": 0,
+     "input_tokens": 2850,
+     "output_tokens": 1208
+    }
+   ],
+   "note": "rule R_APPROVAL_THRESHOLD: 3 checks"
+  },
+  {
+   "stage": "examine",
+   "order": "rehearsal-8d3f41b9",
+   "issue": null,
+   "result": "ok",
+   "seconds": 2.6,
+   "started_at": "2026-12-17T20:50:17.166Z",
+   "models": [
+    {
+     "model": "gemini:gemini-3.1-flash-lite",
+     "calls": 1,
+     "failed_calls": 0,
+     "input_tokens": 2872,
+     "output_tokens": 885
+    }
+   ],
+   "note": "rule R_APPROVAL_REJECTED_OR_WAIT: 2 checks"
+  },
+  {
+   "stage": "examine",
+   "order": "rehearsal-8d3f41b9",
+   "issue": null,
+   "result": "ok",
+   "seconds": 2.1,
+   "started_at": "2026-12-17T20:50:19.806Z",
+   "models": [
+    {
+     "model": "gemini:gemini-3.1-flash-lite",
+     "calls": 1,
+     "failed_calls": 0,
+     "input_tokens": 2852,
+     "output_tokens": 411
+    }
+   ],
+   "note": "rule R_ANSWER_FORMAT: 1 checks"
+  },
+  {
+   "stage": "examine",
+   "order": "rehearsal-8d3f41b9",
+   "issue": null,
+   "result": "ok",
+   "seconds": 1.9,
+   "started_at": "2026-12-17T20:50:21.908Z",
+   "models": [
+    {
+     "model": "gemini:gemini-3.1-flash-lite",
+     "calls": 1,
+     "failed_calls": 0,
+     "input_tokens": 2850,
+     "output_tokens": 411
+    }
+   ],
+   "note": "rule R_COMPLETE_STATUS: 1 checks"
+  },
+  {
+   "stage": "implement",
+   "order": "rehearsal-8d3f41b9",
+   "issue": "#2",
+   "result": "ok",
+   "seconds": 96.3,
+   "started_at": "2026-12-17T20:52:30.222Z",
+   "models": [
+    {
+     "model": "openrouter:nvidia/nemotron-3-ultra-550b-a55b:free",
+     "calls": 1,
+     "failed_calls": 0,
+     "input_tokens": 9829,
+     "output_tokens": 5641
+    }
+   ],
+   "note": ""
+  },
+  {
+   "stage": "evaluate",
+   "order": "rehearsal-8d3f41b9",
+   "issue": null,
+   "result": "failed",
+   "seconds": 36.2,
+   "started_at": "2026-12-17T20:54:06.502Z",
+   "models": [
+    {
+     "model": "gemini:gemini-3.1-flash-lite",
+     "calls": 5,
+     "failed_calls": 0,
+     "input_tokens": 18754,
+     "output_tokens": 1478
+    },
+    {
+     "model": "groq:openai/gpt-oss-120b",
+     "calls": 1,
+     "failed_calls": 0,
+     "input_tokens": 3488,
+     "output_tokens": 2600
+    }
+   ],
+   "note": "gate refused: 14 of 52 runs failed, 0 rules without a check"
+  },
+  {
+   "stage": "fix",
+   "order": "rehearsal-8d3f41b9",
+   "issue": "#3",
+   "result": "ok",
+   "seconds": 275.6,
+   "started_at": "2026-12-17T20:54:42.880Z",
+   "models": [
+    {
+     "model": "openrouter:nvidia/nemotron-3-ultra-550b-a55b:free",
+     "calls": 1,
+     "failed_calls": 0,
+     "input_tokens": 11709,
+     "output_tokens": 12896
+    }
+   ],
+   "note": ""
+  },
+  {
+   "stage": "evaluate",
+   "order": "rehearsal-8d3f41b9",
+   "issue": null,
+   "result": "failed",
+   "seconds": 34.3,
+   "started_at": "2026-12-17T20:59:18.443Z",
+   "models": [
+    {
+     "model": "gemini:gemini-3.1-flash-lite",
+     "calls": 4,
+     "failed_calls": 0,
+     "input_tokens": 15185,
+     "output_tokens": 1345
+    }
+   ],
+   "note": "gate refused: 12 of 52 runs failed, 0 rules without a check"
+  },
+  {
+   "stage": "fix",
+   "order": "rehearsal-8d3f41b9",
+   "issue": "#4",
+   "result": "ok",
+   "seconds": 665.5,
+   "started_at": "2026-12-17T20:59:52.842Z",
+   "models": [
+    {
+     "model": "openrouter:nvidia/nemotron-3-ultra-550b-a55b:free",
+     "calls": 1,
+     "failed_calls": 0,
+     "input_tokens": 11262,
+     "output_tokens": 30351
+    }
+   ],
+   "note": ""
+  },
+  {
+   "stage": "evaluate",
+   "order": "rehearsal-8d3f41b9",
+   "issue": null,
+   "result": "failed",
+   "seconds": 13.4,
+   "started_at": "2026-12-17T21:10:58.386Z",
+   "models": [],
+   "note": "gate refused: 12 of 52 runs failed, 0 rules without a check"
+  }
+ ],
+ "models": [
+  {
+   "model": "gemini:gemini-3.1-flash-lite",
+   "calls": 22,
+   "failed_calls": 0,
+   "input_tokens": 71652,
+   "output_tokens": 13387,
+   "outside_stages": 0
+  },
+  {
+   "model": "gemini:gemini-3.5-flash-lite",
+   "calls": 23,
+   "failed_calls": 0,
+   "input_tokens": 82749,
+   "output_tokens": 8921,
+   "outside_stages": 0
+  },
+  {
+   "model": "gemini:gemini-3.6-flash",
+   "calls": 3,
+   "failed_calls": 0,
+   "input_tokens": 19063,
+   "output_tokens": 10191,
+   "outside_stages": 0
+  },
+  {
+   "model": "groq:openai/gpt-oss-120b",
+   "calls": 2,
+   "failed_calls": 0,
+   "input_tokens": 6171,
+   "output_tokens": 4821,
+   "outside_stages": 0
+  },
+  {
+   "model": "openrouter:nvidia/nemotron-3-ultra-550b-a55b:free",
+   "calls": 4,
+   "failed_calls": 0,
+   "input_tokens": 40604,
+   "output_tokens": 56089,
+   "outside_stages": 0
+  }
+ ]
+}
