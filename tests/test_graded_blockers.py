@@ -288,6 +288,24 @@ def test_reset_status_is_consistent_inside_envelopes_and_arrays(number, expected
             assert did_reset(answer) is expected
 
 
+@pytest.mark.parametrize("reply", [
+    {"status": "success", "code": 0}, {"status": "ok", "code": 0}, {"result": "success", "code": 0},
+    {"ok": True, "statusCode": 0}, {"completed": True, "exit_code": "0"}, {"reset": True, "records_cleared": 12, "restored": 40},
+    "200 OK", {"result": "HTTP/2 204 No Content"},
+])
+def test_reset_accepts_explicit_success_with_diagnostic_codes_or_counts(reply):
+    assert did_reset(reply)
+
+
+@pytest.mark.parametrize("reply", [
+    {"code": 0}, {"statusCode": 0, "records_found": True}, {"statusCode": True, "exit_code": 0}, {"success": True, "code": 0, "result": False},
+    {"reset": True, "restored": -1}, {"status": 302}, "302 Found", "HTTP/1.1 302 Found", "HTTP status code: 302 Found",
+    {"reset": True, "data": ["302 Found"]}, {"reset": True, "result": "HTTP 302 redirect"}, "200 OK but reset failed",
+])
+def test_reset_still_refuses_failure_codes_in_numbers_and_text(reply):
+    assert not did_reset(reply)
+
+
 # --- 5. The stop of a model request -----------------------------------------------------------------------------------------------
 async def provider_that(on_connect, received):
     """A real HTTP server, because the last moment before dispatch lies between the open connection and the first byte."""

@@ -113,17 +113,44 @@ def fill(base: Any, given: Any) -> None:
             fill(base[0], item)
 
 
+def _records_matching(value: Any, ids: dict[str, Any]):
+    if isinstance(value, dict):
+        if _matches(ids, value):
+            yield value
+        for key, child in value.items():
+            if len(ids) == 1 and isinstance(child, dict):
+                field, identity = next(iter(ids.items()))
+                if field not in child and _matches(identity, key):
+                    yield child | ids
+            yield from _records_matching(child, ids)
+    elif isinstance(value, list):
+        for child in value:
+            yield from _records_matching(child, ids)
+
+
 def base_for(item: dict[str, Any], samples: list[dict[str, Any]], bases: dict[str, dict[str, Any]]) -> Any:
-    """What the fields that the examiner left out are taken from: the real answer about this very record. If nobody has seen it, it is like the base
-    record, but under its own number. Another record's deposit would turn a right check into a wrong one."""
+    """Prefer a discovery answer for these arguments or a discovered record with the same identity."""
     tool, args = item.get("tool"), item.get("args") if isinstance(item.get("args"), dict) else {}
-    if same := next((s for s in real_answers(samples) if s["tool"] == tool and s.get("arguments") == args), None):
+    answers = real_answers(samples)
+    same_tool = [sample for sample in answers if sample["tool"] == tool]
+    same = next((sample for sample in same_tool if sample.get("arguments") == args), None)
+    if same is None and args:
+        same = next((sample for sample in same_tool if _matches(args, sample.get("arguments"))), None)
+    if same is not None:
         return json.loads(json.dumps(same["result"]))
     if tool not in bases:
         return None
     base = json.loads(json.dumps(bases[tool]["result"]))
     if isinstance(base, dict):
-        base |= {k: v for k, v in args.items() if k in base}
+        ids = {key: value for key, value in args.items() if key in base and _RECORD.search(key) and value not in (None, "")}
+        if ids:
+            fields = base.keys() - ids.keys()
+            records = (record for sample in answers for record in _records_matching(sample["result"], ids) if fields & record.keys())
+            if record := max(records, key=lambda found: len(fields & found.keys()), default=None):
+                result = json.loads(json.dumps(record))
+                fill(base, result)
+                return result
+        base |= {key: value for key, value in args.items() if key in base}
     return base
 
 

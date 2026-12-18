@@ -417,6 +417,8 @@ class RehearsalWorld:
                 return await self.webhook(webhook, data, traffic.now.isoformat())
             await send("approval.decided", data | {"event_id": f"ev-{approval_id}"}, approval_id)
 
+        closed = {name for name, message in self.live.messages.items() if message["replies"] or message["status"] != "new"}
+        closed_loans = {loan for name in closed for loan in re.findall(r"\bL-\d+\b", self.live.messages[name]["text"])}
         known = set(self.live.approvals)
         await send("message.created", {"message_id": "M-13"}, "M-13")
         for _ in range(60):  # the request may be deferred before the app has asked
@@ -425,6 +427,7 @@ class RehearsalWorld:
             await asyncio.sleep(0.5)
         order = self.order("change", CHANGE, product_id) | {"virtual_now": traffic.now.isoformat()}
         began = asyncio.get_running_loop().time()
+        switch_mark = len(self.live.effects)
         accepted, during, status = await call("submit_order", order), 0, {}
         for turn in range(int(minutes * 60)):
             status = await call("order_status", {"order_id": order["order_id"]})
@@ -454,7 +457,10 @@ class RehearsalWorld:
             if label in traffic.requests:
                 await traffic.retry(label)
         await asyncio.sleep(2)
-        repeated = len(self.live.effects) - before
+        switch_repeats = [effect for effect in self.live.effects[switch_mark:before]
+                          if effect.get("message_id") in closed or effect.get("loan_id") in closed_loans
+                          or closed_loans.intersection(re.findall(r"\bL-\d+\b", effect.get("subject") or ""))]
+        repeated = len(switch_repeats) + len(self.live.effects) - before
         paid: dict[str, list[int]] = {}
         for effect in self.live.effects:
             if effect["tool"] == "loans_refund_deposit" and effect["loan_id"] >= "L-113":
@@ -465,7 +471,10 @@ class RehearsalWorld:
         wrong_versions = [label for label in traffic.answers if traffic.version(label) not in (old_version, version)]
         wrong_versions += [label for label, expected in {"M-13": old_version, **dict.fromkeys(after_change, version)}.items()
                            if traffic.version(label) != expected and label not in wrong_versions]
-        replies = self.reply_report(("M-13", "M-14", *after_change))
+        cases = dict.fromkeys(request["payload"]["message_id"] for request in traffic.requests.values()
+                              if request["kind"] == "message.created")
+        staff = {name for name in closed if self.live.messages[name]["status"] == "with_staff"}
+        replies = self.reply_report(cases, staff=staff)
         report = traffic.report() | replies
         good = (status.get("state") == "live" and not repeated and paid == right and all(w == {"output": {}} for w in self.webhooks)
                 and bool(version) and version != old_version and not wrong_versions and during > 0 and report["delivery_contract"]
@@ -473,10 +482,12 @@ class RehearsalWorld:
                 and bool(set(self.live.approvals) - known) and self.change_live["order_id"] == order["order_id"])
         return report | {"result": "PASS" if good else "FAIL", "accepted": accepted, "status": status, "seconds_until_live": round(took, 1),
                          "sent_while_building": during, "payments": paid, "expected_payments": right, "reported": self.change_live,
-                         "effects_of_repeats": repeated, "webhooks_accepted": len(self.webhooks), "wrong_delivery_versions": wrong_versions}
+                         "effects_of_repeats": repeated, "switch_repeats": switch_repeats,
+                         "webhooks_accepted": len(self.webhooks), "wrong_delivery_versions": wrong_versions}
 
     def reply_report(self, cases, *, staff=()) -> dict[str, list[str]]:
-        unsigned = [name for name in cases if any(not reply.rstrip().endswith("Juniper Desk") for reply in self.live.messages[name]["replies"])]
+        signature = re.compile(r"""\bJuniper Desk[\s.!?)\]}"']*$""")
+        unsigned = [name for name in cases if any(not signature.search(reply) for reply in self.live.messages[name]["replies"])]
         unanswered = [name for name in cases if name not in staff and not self.live.messages[name]["replies"]]
         return {"unsigned_replies": unsigned, "unanswered": unanswered}
 

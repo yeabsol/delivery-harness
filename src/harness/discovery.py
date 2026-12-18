@@ -186,7 +186,7 @@ def reply_text(reply: Any) -> str | None:
 SERVICE_ERROR = re.compile(
     r"""\W*(?:(?:internal\s+|server\s+|fatal\s+|unexpected\s+|unknown\s+|service\s+|tool\s+|api\s+)*(?:error|exception|failure)\s*(?:[:(\[#\d-]|\W*$)
     |error\s+(?:code|executing|calling|while|occurred|processing)\b|an?\s+(?:internal\s+|unexpected\s+|unknown\s+)?error\s+(?:has\s+)?occurred\b
-    |traceback\b|(?:http(?:/\d\S*)?\s*(?:status\s*)?(?:code\s*)?:?\s*)[1-5]\d\d\b
+    |traceback\b|(?:http(?:/\d\S*)?\s*(?:status\s*)?(?:code\s*)?:?\s*)[1345]\d\d\b
     |[45]\d\d\s*[:,-]?\s*(?:internal|bad|service|server|gateway|too\s+many|not\s+found|forbidden|unauthori[sz]ed|unavailable|timeout|error)|(?:429|50[234])\W*$
     |(?:the\s+)?(?:service|server|gateway|request|connection|upstream|tool|persona|api)\s+(?:is\s+|was\s+|has\s+)?(?:temporarily\s+|currently\s+)?
       (?:unavailable|timed?\s?out|timeout|failed|refused|reset|not\s+found|rejected)\b
@@ -243,6 +243,10 @@ _NOT_DONE = re.compile(r"error|fail|exception|unavailable|time[d_ -]*out|refused
                        r"abort|incomplete|unsuccess|^(?:no|none|null|false|0|never)$|\b[45]\d\d\b", re.I)
 
 
+_RESET_SUCCESS = re.compile(r"^(?:ok|success|succeeded|done|completed?|reset|ready|true)$", re.I)
+_RESET_COUNT = re.compile(r"(?:^|_)(?:cleared|restored|applied|completed|finished|accepted)$", re.I)
+_HTTP_STATUS_TEXT = re.compile(r"^(?:HTTP(?:/\d+(?:\.\d+)?)?\s+(?:status\s*)?(?:code\s*)?:?\s*)?([1-5]\d\d)\b(?!\.\d)", re.I)
+
 _CARRIER = re.compile(r"^(?:data|result|response|body|payload|answer|output|value|reply|practice_reset)$", re.I)
 
 
@@ -250,15 +254,19 @@ def did_reset(answer: Any) -> bool:
     """Does nothing in this answer speak against the reset? Each field that tells how it went has to agree, at any depth: `"reset": true` next to
     `"result": false` proves nothing. Wording that says neither is accepted, because the official guide does not describe the answer."""
     if isinstance(answer, dict):
-        for name, value in answer.items():
-            key = re.sub(r"(?<=[a-z])(?=[A-Z])|-", "_", str(name))
+        fields = [(re.sub(r"(?<=[a-z])(?=[A-Z])|-", "_", str(name)).lower(), value) for name, value in answer.items()]
+        success = any(_RESULT.search(key) and key.rsplit("_", 1)[-1] != "code" and not _TROUBLE.search(key)
+                      and (value is True or isinstance(value, str) and _RESET_SUCCESS.fullmatch(value.strip()))
+                      for key, value in fields)
+        for key, value in fields:
             if _TROUBLE.search(key):
                 if value not in (None, False, 0, "", [], {}) and not (isinstance(value, str) and re.fullmatch(r"(?:none|no|0|false|null)", value.strip(), re.I)):
                     return False
             elif _RESULT.search(key) and not isinstance(value, (dict, list)):
-                # A zero diagnostic code can accompany an explicit success, as in {"status": "reset", "code": 0}.
-                if key.lower() == "code" and type(value) in (int, float) and value == 0 and (
-                        answer.get("status") == "reset" or any(answer.get(k) is True for k in ("reset", "ok", "success"))):
+                # A zero diagnostic code needs independent confirmation in the same response object.
+                if success and (key == "code" or key.endswith("_code")) and (type(value) in (int, float) and value == 0 or value == "0"):
+                    continue
+                if _RESET_COUNT.search(key) and type(value) is int and value >= 0:
                     continue
                 if value is None:
                     if not re.search(r"result|code", key, re.I):
@@ -280,6 +288,8 @@ def did_reset(answer: Any) -> bool:
         reply = answer.strip()
         if re.fullmatch(r"[+-]?\d+(?:\.\d+)?", reply):
             return did_reset(float(reply))
+        if (status := _HTTP_STATUS_TEXT.match(reply)) and not did_reset(int(status[1])):
+            return False
         return not _NOT_DONE.search(re.sub(r"\b(?:no|0|without(?: any)?) (?:errors?|failures?|problems?)\b", "", reply, flags=re.I))
     return answer is not False
 
