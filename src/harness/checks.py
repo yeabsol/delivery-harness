@@ -28,8 +28,8 @@ from .apps import AppFailed, AppProcess, note_decision
 from .consent import FREE_TEXT, note_event
 from .discovery import real_answers
 from .gateway import Gateway, Instance, NotNow, Refusal, approval_id_in, takes_key
-from .mold import free, guards, keeps
-from .payments import makes_payment, payment_kinds, proof, references
+from .mold import free, guards, keeps, state_values, stated_states
+from .payments import makes_payment, payment_amount_fields, payment_kinds, positive_amount, proof, references
 from .store import Store
 
 AMOUNT = re.compile(r"amount|cents|price|total|credit", re.I)
@@ -537,9 +537,29 @@ def _number(value: Any) -> bool:
     return isinstance(value, (int, float)) and not isinstance(value, bool)
 
 
+def _forbids(tool: str, schema: dict[str, Any], texts: list[str], check: dict[str, Any], mold: dict[str, Any], event: int) -> bool:
+    """A non-financial prohibition needs a rule that actually forbids the action at this delivery."""
+    names = [re.escape(word) for word in re.split(r"[_ -]+", tool) if len(word) > 2]
+    actions = [re.escape(tool), r"\s+".join(names[-2:])] if names else [re.escape(tool)]
+    fields = schema["input_schema"].get("properties") or {}
+    if any(STATE.search(name) for name in fields):
+        actions.append(r"(?:set|change|update|move|mark|alter)\b[^.;,]{0,35}\b(?:status|state|stage)")
+    if re.search(r"reply|answer|notify|message|email", tool, re.I) and not any(STATE.search(name) for name in fields):
+        actions.append(r"(?:reply|respond|answer|notify|email|send\s+(?:a\s+)?message)")
+    forbidden = re.compile(r"\b(?:not|never|do not|don't|must not|no)\s+(?:\w+\s+){0,4}?(?:" + "|".join(actions) + r")\b", re.I)
+    here = check | {"deliveries": [check["deliveries"][event - 1]]}
+    for text in texts:
+        for sentence in re.split(r"[.;!?](?:\s+|$)", text):
+            if misplaced(sentence, here, mold):
+                continue
+            if any(forbidden.search(clause) for clause in re.split(r"[,;]|\b(?:and|but|then)\b", sentence)):
+                return True
+    return False
+
+
 def check_checks(value: Any, *, rule_ids: set[str], about: str, mold: dict[str, Any], tools: dict[str, dict[str, Any]],
                  samples: list[dict[str, Any]], keep_good: bool = False, others: list[dict[str, Any]] = (),
-                 refused: list[dict[str, Any]] | None = None) -> list[dict[str, Any]]:
+                 refused: list[dict[str, Any]] | None = None, require_state_coverage: bool = False) -> list[dict[str, Any]]:
     """Raises ValueError with what is wrong in the examiner's answer. At least one check must be decided by the rule `about`;
     the others may show where it ends. With `keep_good`, checks with problems are left out instead, if that is still so, and
     added to `refused` with the reason. `others` are the accepted checks, which a new one must not contradict."""
@@ -626,6 +646,10 @@ def check_checks(value: Any, *, rule_ids: set[str], about: str, mold: dict[str, 
                 call["args"] = {k: v for k, v in call["args"].items() if not FREE_TEXT.search(k)}
             if unknown := set(call["args"]) - known:
                 problems.append(f"{at}: {tool} has no arguments {sorted(unknown)}; it has {sorted(known)}")
+            declared = {g.amount_field for g in guards(mold) if g.tool == tool and g.amount_field}
+            for field in sorted(payment_amount_fields(tool, tools[tool], declared) & call["args"].keys()):
+                if not positive_amount(call["args"][field]):
+                    problems.append(f"{at}: {tool} needs a positive {field}. A zero or negative result requires no payment call.")
         own_texts = [_plain(r["text"]) for r in mold["rules"] if r["id"] in check["rules"]]  # only the rules that decide this check
         if any(c.get("tool") in approvals for c in expect.get("calls") or []) and all(
                 d.get("kind") != "approval.decided" for d in check.get("deliveries") or []):
@@ -663,6 +687,13 @@ def check_checks(value: Any, *, rule_ids: set[str], about: str, mold: dict[str, 
             if not isinstance(item, dict) or item.get("event") not in range(1, len(check.get("deliveries") or []) + 1) or set(item.get("tools") or [""]) - set(tools):
                 problems.append(f'{at}: each entry of never_at needs "event", the number of a delivery, and "tools"')
         check["expect"] |= {"never_at": expect["never_at"]} if expect.get("never_at") else {}
+        if len(problems) == before:
+            prohibited = [(name, event) for name in check["expect"]["never"] for event in range(1, len(check["deliveries"]) + 1)]
+            prohibited += [(name, item["event"]) for item in check["expect"].get("never_at") or [] for name in item["tools"]]
+            for name, event in dict.fromkeys(prohibited):
+                if name not in money and not _forbids(name, tools[name], own_texts, check, mold, event):
+                    problems.append(f"{at}: the cited rules do not forbid {name} at delivery {event}; cite an applicable rule that explicitly "
+                                    "forbids it, or leave this prohibition out")
         if len(problems) == before and None in (due := when_due(check, mold)):
             unclear = sorted({c["tool"] for c, d in zip(check["expect"]["calls"], due) if d is None})
             problems.append(f'{at}: there are several deliveries, so say in "event" of each expected call at which one it has to happen, counted from 1: {unclear}')
@@ -681,8 +712,16 @@ def check_checks(value: Any, *, rule_ids: set[str], about: str, mold: dict[str, 
     good = [c for n, c in enumerate(checks, 1) if n not in bad]
     if not any(about in c["rules"] for c in (good if keep_good else checks)):  # or it would count as checked although nothing tests it
         problems.append(f"rule {about} must decide the result of at least one check; change a situation until it does")
-    elif keep_good:
-        return good
+    else:
+        if require_state_coverage:
+            text = next((r["text"] for r in mold["rules"] if r["id"] == about), "")
+            targets = stated_states(text, positive_only=True) & state_values(tools)
+            if targets and not any(about in c["rules"] and targets.intersection(
+                    _plain(v) for call in c.get("expect", {}).get("calls", []) for k, v in call["args"].items() if STATE.search(k))
+                    for c in good):
+                raise ValueError(f"rule {about} requires a state change; at least one applicable check must expect one of {sorted(targets)}")
+        if keep_good:
+            return good
     if problems:
         raise ValueError("; ".join(problems[:10]))
     return checks

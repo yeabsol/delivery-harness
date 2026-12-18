@@ -491,14 +491,12 @@ def test_an_error_settles_no_topic(tmp_path):
 
     class Scripted:
         async def complete_json(self, stage, prompt, check, **_):
-            with pytest.raises(ValueError, match="T8: Q1 got no answer that can be used"):
-                check({"topics": dict.fromkeys(TOPICS, "Q1"), "ask": [], "look": []})
-            raise KeyError("seen")
+            return check({"topics": dict.fromkeys(TOPICS, "Q1"), "ask": [], "look": []})
     _, discovery = desk(tmp_path, Busy(), Scripted(), team=1)
 
     async def go():
         await discovery.survey()
         await discovery.interview()
-    with pytest.raises(KeyError, match="seen"):
-        asyncio.run(go())
+    asyncio.run(go())
+    assert discovery.findings.topics["T8"] == "NOT SETTLED: Q1 got no answer that can be used"
 

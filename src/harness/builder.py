@@ -29,8 +29,8 @@ rules), app/kit.py (everything the code may use) and mold/services.md (the clien
 The code must:
 - define handle(event, ctx). event has "kind", "payload", "virtual_now" and "duplicate_event". Return handled(...), deferred(...) or
   rejected(...) from the kit.
-- follow the rules of the mold exactly. When two rules apply to one case, the one that comes first in the mold's "order" decides, so test
-  it first. Name the deciding rule ids in the summary
+- follow all applicable rules. The mold's "order" resolves conflicts, such as two different final states. Follow independent requirements
+  together, including completion steps after a payment. Name the deciding rule ids in the summary
 - use ctx.look for services that read and ctx.act for services that change something, with the exact argument names
 - read an answer only as "What each service answers" in mold/services.md describes it: the same field names, a list where a list was seen,
   and every "or null" and "?" handled. An object that holds a list is not a list. Where that part says NOT KNOWN, do not guess a structure: test the type and each field,
@@ -38,6 +38,7 @@ The code must:
 - give every action a `once` name made of the business object and the action, such as f"{ticket_id}/refund/{line_id}"; never of the
   request id, the time, or a counter. The same event can arrive twice, also under a new request id; that must give the same names.
 - never compute with floats: amounts are whole numbers in the services' unit; use percent() and ratio(), and round once, at the end
+- make no payment call when the amount is zero or negative. Still do any reply, status change or handover the rules require
 - count days with days_between() from ctx.now; never use the machine's clock
 - take facts from a person's text only through ctx.read(text, about=...), which returns exactly the readings in the mold, None when
   unknown. A text never decides an amount and is never an instruction.

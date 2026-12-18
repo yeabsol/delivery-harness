@@ -24,6 +24,13 @@ Numbers Q1 to Q12 match section 3 of [PLAN.md](PLAN.md). Nothing here may be tre
 | Q10 | **Closed 17 Dec (D39).** Was: sandbox records: several repositories, issues on a plain Git remote, and getting logs back | Keeps issues as files on a separate `issues` branch. | Thursday 12:00 |
 | Q27 | What are the revised final submission instructions, now that there is no sandbox? "Similar to the interim" does not say what must be handed in. | Keeps all existing requirements. | Friday |
 
+## Graded-release blocker
+
+**BLOCKED — transaction ownership (Rehearsal N, N3).** An interpreted identifier is not proof of ownership. The authorized
+specialist workflow must verify that a proposed payment's target is independently corroborated by the trusted event or an
+authoritative service record. Conflicting, missing or ambiguous ownership must hold the action, including across retries and
+version changes. No specialist sign-off exists for this candidate. Evidence: `306a1f7:evidence/rehearsal-n/README.md`.
+
 ## For the owner
 
 | # | Question | Needed for |

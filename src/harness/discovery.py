@@ -17,7 +17,7 @@ from typing import Any
 
 from .approvals import CONFIRMED, hold, name_proof, note_units, paying, settle_routes
 from .gateway import refusal_code, takes_key
-from .mold import SHAPE, check_approvals, check_mold, check_order, speaks_of_approval
+from .mold import SHAPE, check_approvals, check_mold, check_order, preserve_transitions, speaks_of_approval
 from .routing import For, Router
 from .store import RunStopped, Store, digest
 from .world import CONTROL_ONCE, CONTROL_REPEATABLE, OperationLog, WorldClient, WorldError, WorldOutcomeUnknown, WorldUnavailable
@@ -75,6 +75,8 @@ TOPICS = {
 MOLD = """You write the mold: the exact specification that a product is built from and checked against. Use only the material
 below. The people's answers and documents are the truth; do not add rules from your own knowledge of such businesses.
 - One rule per statement that can be checked separately. Keep the client's own rule names if there are any.
+- Preserve explicit required actions, state changes and their conditions as rules with their source references. An entry under
+  "decisions", a service description, or an interview topic summary is not a rule the builder and examiner can enforce.
 - Write amounts in the unit that the services use, and say so. State each limit exactly, including whether the limit itself counts.
 - Where the material is silent but the product needs a decision, choose the careful option and mark it: source.type "default".
 - "readings" are the facts that the product must take from a person's free text. Everything else comes from services and code. Give
@@ -96,7 +98,7 @@ below. The people's answers and documents are the truth; do not add rules from y
 - "events": use the exact kinds. A decision on an approval arrives as kind "approval.decided" with payload
   {"approval_id", "subject", "amount", "decision": "approved" or "rejected", "by"}, possibly twice.
 - "precedence": what the material says about which rule wins, with the reason.
-- "order": all rule ids in one list. When two rules apply to the same case, the earlier one decides. Go through the pairs that can
+- "order": all rule ids in one list. When two applicable rules conflict, the earlier one decides. Preserve independent steps. Go through the pairs that can
   meet in one case. Where nobody said which one decides, put the careful rule first (no payment, a person decides) and add the pair to
   "order_defaults" with the reason. Never hide such a choice.
 Return only JSON in this shape:
@@ -310,7 +312,7 @@ def topic_problem(where: Any, rows: list[dict[str, Any]], documents: set[str]) -
     cited = {int(n) for n in re.findall(r"\bQ(\d+)\b", text)}
     if missing := cited - {r["seq"] for r in rows}:
         return f"there is no {', '.join(f'Q{n}' for n in sorted(missing))}"
-    if silent := cited - usable(rows):
+    if silent := cited - {r["seq"] for r in rows if not unanswered(r) and not _SAYS_NOTHING.search(str(r["answer"]))}:
         return f"{', '.join(f'Q{n}' for n in sorted(silent))} got no answer that can be used"
     if not cited and not any(d and d in text for d in documents) and not MATERIAL.search(text):
         return NAMELESS
@@ -587,33 +589,30 @@ class Discovery:
         known = {p["id"] for p in people(self.findings.view)}
         topics = "\n".join(f"{name}: {text}" for name, text in TOPICS.items())
 
-        tried = 0
-
         def check(plan: Any) -> Any:
-            nonlocal tried
-            tried += 1
+            if not isinstance(plan, dict) or not isinstance(plan.get("topics"), dict) or not all(
+                isinstance(plan.get(key), list) for key in ("ask", "look")
+            ):
+                raise ValueError("the plan needs a topics object and ask and look lists")
+            for entry, fields in (("ask", ("person", "question")), ("look", ("tool", "arguments"))):
+                if any(not isinstance(item, dict) or any(key not in item for key in fields) for item in plan[entry]):
+                    raise ValueError(f"{entry} entries need {', '.join(fields)}")
             if unknown := [q["person"] for q in plan["ask"] if q["person"] not in known]:
                 raise ValueError(f"there is nobody called {unknown}; the people are {sorted(known)}")
             rows, documents = self.store.conversation(self.order["order_id"]), set(map(str, self.findings.documents))
-            for topic, where in plan["topics"].items():  # the model calls it settled and only forgot the numbers: they are known from the reasons for asking
-                if topic_problem(where, rows, documents) == NAMELESS and (asked := [r["seq"] for r in rows if r["seq"] in usable(rows) and re.search(
-                        rf"\b{re.escape(str(topic))}\b", str(r["why"])) and _SAYS_NOTHING.search(str(r["answer"])) is None]):
-                    plan["topics"][topic] = ", ".join(f"Q{n}" for n in asked) + " (asked about this topic)"
-            wrong = {t: why for t in TOPICS if (why := topic_problem(plan["topics"][t], rows, documents) if t in plan["topics"] else "it is missing")}
-            if wrong and tried < 3:
-                raise ValueError("these topics are not settled: " + "; ".join(f"{t}: {why}" for t, why in wrong.items())
-                                 + ". Name a usable answer, a document or a part of the material, or write ASK and ask somebody")
-            # After the last try the plan is used, but what nothing settles stays open, and the mold has to say so.
-            plan["topics"] |= {t: f"NOT SETTLED: {why}" for t, why in wrong.items()}
-            open_topics = [t for t in TOPICS if "ASK" in str(plan["topics"][t])]
-            if open_topics and not plan["ask"] and not plan["look"]:
-                raise ValueError(f"topics {open_topics} are open, so ask about them")
-            [(q["question"], x) for q in plan["ask"] for x in [q["person"]]], [(x["tool"], x["arguments"]) for x in plan["look"]]
-            return plan
+            # Keep usable actions and citations. A missing citation stays open instead of making the model regenerate the whole plan.
+            topics = {}
+            for topic in TOPICS:
+                where = plan["topics"].get(topic)
+                problem = topic_problem(where, rows, documents) if isinstance(where, str) else "no citation was supplied"
+                if not problem and where == "ASK" and not (plan["ask"] or plan["look"]):
+                    problem = "the plan asks for evidence without a follow-up"
+                topics[topic] = f"NOT SETTLED: {problem}" if problem else where
+            return plan | {"topics": topics}
 
         self._recover()
         while not self.findings.finished:
-            left, tried = MAX_QUESTIONS - self.reserve - self.store.questions_used(self.order["order_id"]), 0
+            left = MAX_QUESTIONS - self.reserve - self.store.questions_used(self.order["order_id"])
             if self.findings.rounds >= self.max_rounds or left <= 0:
                 break
             plan = await self.router.complete_json(
@@ -692,6 +691,7 @@ class Discovery:
             if "T8" in topics and approvals and not found["guards"] and (pay := paying(self.findings.tools)):
                 raise ValueError("the material speaks of approvals, but nobody settled from which amount one is needed. Add a default rule that "
                                  f"every payment waits for an approval, and a guard with limit null for each of these tools: {pay}")
+            found = preserve_transitions(found, self.findings.tools, texts, set(self.findings.documents))
             return note_units(found, self.findings.tools, texts)
 
         mold = await self.router.complete_json("mold", f"{MOLD}\n\nMATERIAL\n\n{material}", check,
@@ -761,8 +761,12 @@ class Discovery:
                 new |= {k: complete[k] for k in ("guards", "no_approval", "open_points") if k in complete}
             if wrong := check_order(complete) or check_approvals(complete, tools, *proof):
                 raise ValueError("; ".join(wrong))
+            fresh = self._texts(self.store.conversation(order_id))
+            fresh = {ref: text for ref, text in fresh.items() if ref not in self.findings.documents}
+            complete = preserve_transitions(complete, tools, fresh, set())
             older = older_terms(old, value.get("older_cases"), {str(r["id"]): r for r in complete["rules"]})
-            return note_units(old | new | older | {"rules": complete["rules"], "changed_rules": changed, "removed_rules": sorted(removed),
+            changed += [r for r in complete["order"] if r not in new["order"]]
+            return note_units(old | new | older | {"rules": complete["rules"], "order": complete["order"], "changed_rules": changed, "removed_rules": sorted(removed),
                                                    "change": " ".join(str(value["summary"]).split())[:300]}, tools, proof[0])
 
         for last in (False, True):

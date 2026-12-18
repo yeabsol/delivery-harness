@@ -7,6 +7,7 @@ with a final status that belongs to it. A completed order, a "request received",
 from __future__ import annotations
 
 import json
+import math
 import re
 from collections.abc import Iterator
 from typing import Any, Literal
@@ -42,6 +43,22 @@ def makes_payment(name: str, tool: dict[str, Any] | None) -> bool:
     amount down, such as a new price, pays nothing."""
     fields = _changes(name, tool)
     return fields is not None and (bool(_PAYS.search(name) or _TOP_UPS.search(name)) or any(AMOUNT.search(f) for f in fields) and not _WRITES.search(name))
+
+
+def payment_amount_fields(name: str, tool: dict[str, Any] | None, declared: set[str]) -> set[str]:
+    """A guard names the principal. For an unguarded payment use the service's numeric amount argument."""
+    if declared or not makes_payment(name, tool):
+        return declared
+    fields = _changes(name, tool) or {}
+    amounts = [field for field, schema in fields.items() if (AMOUNT.search(field) or _MONEY_FIELD.search(field))
+               and isinstance(schema, dict) and schema.get("type") in ("integer", "number")]
+    if "amount" in amounts:
+        return {"amount"}
+    return set(amounts[:1])
+
+
+def positive_amount(value: Any) -> bool:
+    return type(value) in (int, float) and value > 0 and (type(value) is int or math.isfinite(value))
 
 
 def moves_money(name: str, tool: dict[str, Any] | None) -> bool:

@@ -313,9 +313,7 @@ def test_an_unanswered_question_settles_no_topic_and_open_topics_reach_the_mold(
             prompts.append(prompt)
             settled = dict.fromkeys(TOPICS, "Q2")
             if "You prepare the specification" in prompt:
-                with pytest.raises(ValueError, match="T5: Q1 got no answer that can be used"):
-                    check({"topics": settled | {"T5": "Q1"}, "ask": [], "look": []})
-                return check({"topics": settled | {"T9": "NOBODY KNOWS"}, "ask": [], "look": []})
+                return check({"topics": settled | {"T5": "Q1", "T9": "NOBODY KNOWS"}, "ask": [], "look": []})
             return {"rules": []} if stage == "mold" else []
     store, discovery = desk(tmp_path, Talk({"a": WorldError("no")}), Scripted(), team=1)
 
@@ -325,6 +323,8 @@ def test_an_unanswered_question_settles_no_topic_and_open_topics_reach_the_mold(
         return await discovery.make_mold("1.0.0")
     mold = asyncio.run(go())
     assert [unanswered(r) for r in store.conversation("o")] == [True, False]
-    assert mold["unsettled_topics"] == [TOPICS["T9"]]
-    assert re.search(r"NOT SETTLED WHEN THE QUESTIONS ENDED.*\n- " + re.escape(TOPICS["T9"]), next(p for p in prompts if "You write the mold" in p))
+    assert mold["unsettled_topics"] == [TOPICS["T5"], TOPICS["T9"]]
+    assert discovery.findings.topics["T5"] == "NOT SETTLED: Q1 got no answer that can be used"
+    open_topics = next(p for p in prompts if "You write the mold" in p).partition("NOT SETTLED WHEN THE QUESTIONS ENDED")[2]
+    assert all("\n- " + TOPICS[t] in open_topics for t in ("T5", "T9"))
     assert unsettled({"T1": "ASK", "T2": "Q4", "T3": "page TASKS", "x": "ASK"}) == ["T1"]

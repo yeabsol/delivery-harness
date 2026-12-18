@@ -37,7 +37,10 @@ How it works:
   that decides the situation: amounts, dates, flags, states. A service without a record here finds nothing. A changing service works
   by itself; name it in "world" only to refuse: {"tool": "...", "args": {}, "error": "out_of_stock"}.
 - The ids must agree: between the payload, the args, the records and the reading.
-- "expect.calls": every changing call with an amount must be listed, or the check fails. Do not list calls that the rules leave open.
+- "expect.calls": list each change the cited rules require for this situation. Quote the applicable rule in "demanded_by" when the
+  timing or action would otherwise be ambiguous. A calculated amount of zero or less means no payment call, including after rejection.
+- "never" and "never_at": cite a rule that actually forbids the action at those deliveries. Silence about an action does not forbid it.
+  If a positive payment and a completion rule both apply, include both rules, even when testing a boundary of the payment rule.
 - Write amounts as a sum, in the services' unit: "=18000-800". The result is rounded half up at the end.
 - A rule about how messages look does not demand a message. Expect a message only where a rule says that the person is told, asked or answered.
 - An approval: the first requested one is "$approval_1". To decide it, add a delivery of kind "approval.decided" with payload
@@ -83,8 +86,9 @@ class Examiner:
         tools = {n: t for n, t in self.tools.items() if n in used} or self.tools
         reads = [s for n, s in base_records(self.samples).items() if n in tools and not takes_key(self.tools[n])]
         return "\n\n".join([
-            "RULES\n" + "\n".join(f"{r['id']}: {r['text']}" for r in self.mold["rules"]),
-            "ORDER OF THE RULES\nWhen two rules apply to one case, the earlier one decides: " + ", ".join(self.mold.get("order") or [])
+            "RULES\n" + "\n".join(f"{r['id']}: {r['text']} [source: {r.get('source', {}).get('type', 'unknown')} "
+                                    f"{r.get('source', {}).get('ref', '')}]" for r in self.mold["rules"]),
+            "ORDER OF THE RULES\nWhen applicable rules conflict, the earlier one decides. Independent requirements still apply: " + ", ".join(self.mold.get("order") or [])
             + "\n" + "\n".join(map(str, self.mold.get("precedence") or [])),
             "READINGS\n" + "\n".join(
                 f"{r['name']}: {'|'.join(map(str, r['choices'])) if r['type'] == 'choice' else r['type']} - {r['question']}"
@@ -102,16 +106,17 @@ class Examiner:
         def check(value: Any) -> list[dict[str, Any]]:
             nonlocal tried
             tried += 1
-            return self._check(value, rule["id"], others, keep_good=tried == 3)
+            return self._check(value, rule["id"], others, keep_good=tried == 3, require_state_coverage=True)
 
         return await self.router.complete_json(
             "examine", f"{TASK}\n\n{self._background()}\n\nWrite {amount} for rule {rule['id']}: {rule['text']}",
             check, call=call, max_tokens=3600)
 
-    def _check(self, value: Any, about: str, others: list[dict[str, Any]] = (), keep_good: bool = False) -> list[dict[str, Any]]:
+    def _check(self, value: Any, about: str, others: list[dict[str, Any]] = (), keep_good: bool = False,
+               require_state_coverage: bool = False) -> list[dict[str, Any]]:
         return check_checks(value, rule_ids={r["id"] for r in self.mold["rules"]}, about=about, mold=self.mold,
                             tools=self.tools, samples=self.samples, keep_good=keep_good,
-                            others=others, refused=self.refused)
+                            others=others, refused=self.refused, require_state_coverage=require_state_coverage)
 
     async def look_again(self, check: dict[str, Any], results: list[Result],
                          call: For, second: bool = False, others: list[dict[str, Any]] = ()) -> tuple[bool, str, dict[str, Any] | None]:

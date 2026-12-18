@@ -31,7 +31,7 @@ from starlette.routing import Route
 from .consent import Denied, case_of, covers, exempt, make_record, payment_records, reserve, shown, terms, unknown_to, within_limit
 from .mold import Guard
 from .models import ModelError
-from .payments import confirm, makes_payment, moves_money, proof
+from .payments import confirm, makes_payment, moves_money, payment_amount_fields, positive_amount, proof
 from .redact import register_secret
 from .routing import For, Router
 from .store import KeyReuseError, RunStopped, Store, digest
@@ -302,10 +302,15 @@ class Gateway:
                     raise Refusal("deadline_passed", "No action was sent on this attempt")
                 if reason := store.stopped(instance.run_id):
                     raise NotNow(f"the run is stopped: {reason}")
+                schemas = await instance.world.schemas()
+                declared = {g.amount_field for g in instance.guards if g.tool == tool and g.amount_field}
+                for field in sorted(payment_amount_fields(tool, schemas.get(tool), declared)):
+                    if not positive_amount(arguments.get(field)):
+                        raise Refusal("invalid_arguments", f"{tool} requires a positive amount in {field}")
                 await self._approved(instance, tool, arguments, body.get("approval_id"), key, request_id)
-                record = self._record(instance, tool, arguments, body.get("approves"), request_id, await instance.world.schemas())
+                record = self._record(instance, tool, arguments, body.get("approves"), request_id, schemas)
                 try:
-                    told = shown(arguments, record, tool, await instance.world.schemas()) if record else arguments
+                    told = shown(arguments, record, tool, schemas) if record else arguments
                 except Denied as error:
                     raise Refusal(error.code, error.message) from None
                 if reason := store.stopped(instance.run_id):  # again: checking the approval can ask other services and take time

@@ -48,7 +48,7 @@ SHAPE = """{
             "text": "one exact rule: limits with their unit and whether the limit itself is included, rounding, order of steps",
             "source": {"type": "person|document|request|default", "ref": "Q4 | document name | request", "reason": "why this rule is in the product"}}],
  "precedence": ["R11 before every other rule, because ..."],
- "order": ["every rule id exactly once; when two rules apply to one case, the earlier one decides"],
+ "order": ["every rule id exactly once; when applicable rules conflict, the earlier one decides"],
  "order_defaults": [{"first": "R11", "then": "R3", "reason": "nobody said which of the two decides; this is the careful order"}],
  "readings": [{"name": "snake_case", "type": "choice|yes_no|text|number|list", "choices": ["only for choice"],
                "question": "the exact question that a reader answers from the person's free text"}],
@@ -145,6 +145,51 @@ def check_mold(mold: Any, tools: dict[str, dict[str, Any]], answers: int | Set[i
     return mold
 
 
+_TRANSITION = re.compile(
+    r"(?:^|[,;:.!?]\s*|\b(?:and|then|must|should)\s+)"
+    r"(?P<negative>(?:never|not|do not|don't)\s+)?(?:set|mark|move|put|leave|keep|change)\b"
+    r"[^.;!?]{1,100}?\b(?:to|as|in|at)\s+[\"'`]?(?P<state>[\w-]+)", re.I)
+
+
+def state_values(tools: dict[str, Any]) -> set[str]:
+    return {value.casefold() for tool in tools.values()
+            if "idempotency_key" in (fields := (tool.get("input_schema") or {}).get("properties") or {})
+            for name, schema in fields.items() if re.search(r"status|state|stage", name, re.I) and isinstance(schema, dict)
+            for value in schema.get("enum") or [] if isinstance(value, str)}
+
+
+def stated_states(text: str, *, positive_only: bool = False) -> set[str]:
+    return {match["state"].casefold() for sentence in re.split(r"(?<=[.!?])\s+|\n+", text)
+            if not sentence.rstrip().endswith("?") for match in _TRANSITION.finditer(sentence)
+            if not positive_only or match["negative"] is None}
+
+
+def preserve_transitions(mold: dict[str, Any], tools: dict[str, Any], texts: dict[str, str], documents: set[str]) -> dict[str, Any]:
+    """Carry explicit, schema-recognized state instructions verbatim, with their source and condition."""
+    states = state_values(tools)
+    if not states:
+        return mold
+    rules, order = list(mold["rules"]), list(mold["order"])
+    known = [" ".join(rule["text"].casefold().split()) for rule in rules if rule["source"]["type"] != "default"]
+    for ref, text in texts.items():
+        for sentence in re.split(r"(?<=[.!?])\s+|\n+", text):
+            quote = " ".join(sentence.split())
+            wording = quote.casefold().rstrip(".!?")
+            if not (stated_states(quote) & states):
+                continue
+            if any(wording in existing for existing in known):
+                continue
+            index = len(order) + 1
+            while (rule_id := f"R_STATE_{index}") in order:
+                index += 1
+            source = "request" if ref == "request" else "document" if ref in documents else "person"
+            rules.append({"id": rule_id, "kind": "operation", "text": quote,
+                          "source": {"type": source, "ref": ref, "reason": "Explicit client instruction for a service state"}})
+            order.append(rule_id)
+            known.append(wording)
+    return mold | {"rules": rules, "order": order}
+
+
 def guards(mold: dict[str, Any]) -> list[Guard]:
     return [Guard(g["tool"], g.get("amount_field"), g.get("limit"), g.get("approval_tool"), g.get("approval_amount_field"),
                   g.get("currency"), g.get("per"), tuple(g.get("unless") or ()), g.get("unit"),
@@ -183,7 +228,7 @@ def render(mold: dict[str, Any]) -> str:
     if mold.get("precedence"):
         lines += ["", "## Order of the rules", "", *(f"{i}. {p}" for i, p in enumerate(mold["precedence"], 1))]
     if mold.get("order"):
-        lines += ["", "When two rules apply to one case, the earlier one decides: " + ", ".join(mold["order"]) + "."]
+        lines += ["", "When applicable rules conflict, the earlier one decides. Independent requirements still apply: " + ", ".join(mold["order"]) + "."]
     lines += table("Order chosen by the harness, not confirmed by the client", ["First", "Then", "Reason"],
                    [[d["first"], d["then"], d["reason"]] for d in mold.get("order_defaults") or []])
     lines += table("What is read from free text", ["Fact", "Type", "Question"],

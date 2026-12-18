@@ -277,10 +277,9 @@ def test_what_the_interview_never_settled_is_carried_into_the_mold(tmp_path):
         async def complete_json(self, stage, prompt, check, **_):
             if "You prepare the specification" in prompt:
                 plan = {"topics": dict.fromkeys(TOPICS, "Q1") | {"T3": "Q77"}, "ask": [], "look": []}
-                for _ in range(2):
-                    with pytest.raises(ValueError, match="T3: there is no Q77"):
-                        check(plan)
-                return check(plan)
+                found = check(plan)
+                assert found["topics"]["T3"] == "NOT SETTLED: there is no Q77"
+                return found
             assert "- " + TOPICS["T3"] in prompt.partition("NOT SETTLED WHEN THE QUESTIONS ENDED")[2]
             return {"rules": []} if stage == "mold" else []
     _, discovery = desk(tmp_path, Talk(), Scripted(), team=1)
