@@ -117,8 +117,8 @@ def base_for(item: dict[str, Any], samples: list[dict[str, Any]], bases: dict[st
     """What the fields that the examiner left out are taken from: the real answer about this very record. If nobody has seen it, it is like the base
     record, but under its own number. Another record's deposit would turn a right check into a wrong one."""
     tool, args = item.get("tool"), item.get("args") if isinstance(item.get("args"), dict) else {}
-    if same := next((s["result"] for s in real_answers(samples) if s["tool"] == tool and args and s.get("arguments") == args), None):
-        return json.loads(json.dumps(same))
+    if same := next((s for s in real_answers(samples) if s["tool"] == tool and s.get("arguments") == args), None):
+        return json.loads(json.dumps(same["result"]))
     if tool not in bases:
         return None
     base = json.loads(json.dumps(bases[tool]["result"]))
@@ -134,19 +134,19 @@ def example_event(mold: dict[str, Any]) -> dict[str, Any]:
             "payload": {k: f"{k}-1" for k in payload} if isinstance(payload, dict) else {}}
 
 
-def add_event_records(check: dict[str, Any], tools: dict[str, dict[str, Any]], bases: dict[str, dict[str, Any]]) -> None:
-    """The record that an event is about always exists. If the check does not mention it, it is like the base record."""
+def add_event_records(check: dict[str, Any], tools: dict[str, dict[str, Any]], samples: list[dict[str, Any]],
+                      bases: dict[str, dict[str, Any]]) -> None:
+    """Complete omitted event records using the same discovery answers as explicit fixtures."""
     world = check.setdefault("world", [])
     for delivery in check["deliveries"]:
         payload = delivery["payload"]
-        for tool, base in bases.items():
+        for tool in bases:
             needed = tools[tool]["input_schema"].get("required") or []
-            if needed and not takes_key(tools[tool]) and all(n in payload for n in needed) and not any(i["tool"] == tool for i in world):
-                args = {n: payload[n] for n in needed}
-                result = json.loads(json.dumps(base["result"]))
-                if isinstance(result, dict):
-                    result |= {k: v for k, v in args.items() if k in result}
-                world.append({"tool": tool, "args": args, "result": result})
+            if not needed or takes_key(tools[tool]) or not all(n in payload for n in needed):
+                continue
+            item = {"tool": tool, "args": {n: payload[n] for n in needed}}
+            if not any(i["tool"] == tool and _matches(i["args"], item["args"]) for i in world):
+                world.append(item | {"result": base_for(item, samples, bases)})
 
 
 def same_shape(sample: Any, given: Any, where: str = "") -> list[str]:
@@ -643,7 +643,7 @@ def check_checks(value: Any, *, rule_ids: set[str], about: str, mold: dict[str, 
             problems += [f"{at}: {p}" for p in [*impossible(check, mold), *two_final_states(check, own_texts, mold), *invented_states(check, vocabulary, tools),
                                                   *pretended_approval(check, mold)]]
         if len(problems) == before:
-            add_event_records(check, tools, bases)
+            add_event_records(check, tools, samples, bases)
             accepted = [*others, *(c for n, c in enumerate(checks[:number - 1], 1) if n not in bad)]
             if clash := next(filter(None, (conflict(check, other, mold, money) for other in accepted)), None):
                 problems.append(f"{at}: {clash}. One of the two is wrong: work the situation out again from the rules and their order")

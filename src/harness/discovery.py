@@ -256,11 +256,14 @@ def did_reset(answer: Any) -> bool:
                 if value not in (None, False, 0, "", [], {}) and not (isinstance(value, str) and re.fullmatch(r"(?:none|no|0|false|null)", value.strip(), re.I)):
                     return False
             elif _RESULT.search(key) and not isinstance(value, (dict, list)):
-                number = type(value) in (int, float)
-                if value is False or value is None and not re.search(r"result|code", key, re.I) or number and not (
-                        value == 0 and re.search(r"code|status$|result", key, re.I) or value == 1 or 200 <= value < 300):
-                    return False
-                if isinstance(value, str) and not did_reset(value):
+                # A zero diagnostic code can accompany an explicit success, as in {"status": "reset", "code": 0}.
+                if key.lower() == "code" and type(value) in (int, float) and value == 0 and (
+                        answer.get("status") == "reset" or any(answer.get(k) is True for k in ("reset", "ok", "success"))):
+                    continue
+                if value is None:
+                    if not re.search(r"result|code", key, re.I):
+                        return False
+                elif not did_reset(value):
                     return False
             elif _CARRIER.search(key) and value not in (None, "") and not did_reset(value):  # the answer itself in an envelope
                 return False
@@ -270,10 +273,15 @@ def did_reset(answer: Any) -> bool:
                 return False
         return service_error(answer) is None
     if isinstance(answer, list):
-        return all(not 400 <= v < 600 if type(v) in (int, float) else did_reset(v) for v in answer)
+        return all(did_reset(v) for v in answer)
     if type(answer) in (int, float):  # 503 alone is an error, and 0 alone says nothing good
         return answer == 1 or 200 <= answer < 300
-    return answer is not False and not (isinstance(answer, str) and (_NOT_DONE.search(re.sub(r"\b(?:no|0|without(?: any)?) (?:errors?|failures?|problems?)\b", "", answer.strip(), flags=re.I))))
+    if isinstance(answer, str):
+        reply = answer.strip()
+        if re.fullmatch(r"[+-]?\d+(?:\.\d+)?", reply):
+            return did_reset(float(reply))
+        return not _NOT_DONE.search(re.sub(r"\b(?:no|0|without(?: any)?) (?:errors?|failures?|problems?)\b", "", reply, flags=re.I))
+    return answer is not False
 
 
 _PASSING = re.compile(r"unavailable|time[d_ -]*out|too[_ ]many|rate[_ ]limit|try[_ ]again|temporar|overload|internal|\b(?:429|50[0234])\b|retry", re.I)

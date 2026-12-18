@@ -672,7 +672,9 @@ def test_one_order_goes_from_discovery_to_a_running_version_and_serves_a_shift(t
     # The shift: the right payments, nothing twice, everything answered.
     report = run["report"]
     assert report["payments_right"] and report["states_right"] == report["states"], report
-    assert report["effects_of_repeats"] == 0 and not report["unsigned_replies"]
+    assert report["result"] == "PASS" and report["effects_of_repeats"] == 0
+    assert not report["unsigned_replies"] and not report["unanswered"] and not report["late_deliveries"]
+    assert set(report["same_id_retries"]) == {"M-1", "M-2", "M-3", "M-4"}
     assert {a["status"] for a in report["answers"].values()} <= {"handled", "deferred"}
     assert all(a["served_by_version"] == "1.0.0" for a in report["answers"].values())
     # The gate and the ledger.
@@ -707,6 +709,10 @@ def test_a_change_goes_live_beside_the_old_version_without_losing_a_request(tmp_
     assert [(r["version"], r["state"]) for r in run["releases"]] == [("1.0.0", "retired"), ("1.1.0", "live")] and run["running"] == ["1.1.0"]
     assert world.change_live["commit_sha"] == run["releases"][1]["commit_sha"] != run["releases"][0]["commit_sha"]
     assert changed["answers"]["M-13"]["served_by_version"] == changed["answers"]["M-14 during the change, 0"]["served_by_version"] == "1.0.0"
+    assert set(changed["same_id_retries"]) == {"M-13", "M-14 during the change, 0", "M-15"}
+    for label, retry in changed["same_id_retries"].items():
+        assert changed["answers"][label] == changed["answers"][retry]
+    assert changed["answers"]["M-15"]["served_by_version"] == "1.1.0"
     second = [e for e in run["ledger"] if e["order_id"] == run["orders"][1]["order_id"]]
     assert sorted(e["note"][:7] for e in second if e["stage"] == "examine") == ["rule R2", "rule R4"]
     assert {e["stage"] for e in second} == {"mold", "scaffold", "implement", "examine", "evaluate", "deploy"}

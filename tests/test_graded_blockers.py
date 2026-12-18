@@ -281,6 +281,13 @@ def test_a_reset_that_agrees_with_itself_counts(answer):
     assert did_reset(answer)
 
 
+@pytest.mark.parametrize(("number", "expected"), [(0, False), (1, True), (204, True), (302, False), (503, False)])
+def test_reset_status_is_consistent_inside_envelopes_and_arrays(number, expected):
+    for status in (number, str(number)):
+        for answer in (status, [status], {"reset": True, "data": [status]}, {"result": {"http_status": status}}):
+            assert did_reset(answer) is expected
+
+
 # --- 5. The stop of a model request -----------------------------------------------------------------------------------------------
 async def provider_that(on_connect, received):
     """A real HTTP server, because the last moment before dispatch lies between the open connection and the first byte."""

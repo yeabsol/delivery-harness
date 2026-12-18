@@ -1,8 +1,13 @@
 """What rehearsal M showed. Its gate refused a product that was right, because the harness had spoiled three checks."""
 
+import asyncio
+
+import pytest
 from test_pipeline import ASK, MOLD, PAY, TOOLS, fresh, rule
 
+import rehearsal_world
 from harness.checks import base_records, check_checks
+from rehearsal_world import DeliveryTraffic, RehearsalWorld
 
 L900 = {"loan_id": "L-900", "member_email": "ana@example.test", "tool": "hand saw", "deposit": 4000, "due_on": "2027-03-01", "returned_on": "2027-03-01", "damaged": False, "refunded": 0}
 L901 = L900 | {"loan_id": "L-901", "member_email": "bo@example.test", "tool": "tile cutter", "deposit": 18000, "returned_on": "2027-03-04"}
@@ -25,6 +30,18 @@ def test_a_field_that_the_check_leaves_out_comes_from_the_same_record():
     pay = {"calls": [{"tool": PAY, "args": {"loan_id": "L-900", "amount": 4000}, "event": 1}]}
     found = looked(pay, world=[{"tool": "loans_get", "args": {"loan_id": "L-900"}, "result": {"returned_on": "2027-02-28"}}])
     assert next(w for w in found["world"] if w["tool"] == "loans_get")["result"] == L900 | {"returned_on": "2027-02-28"}
+
+
+def test_event_fixtures_reuse_the_discovered_record_without_overwriting_explicit_fixtures():
+    deliveries = [{"kind": "message.created", "now": "2027-03-01T12:00:00Z",
+                   "payload": {"message_id": "P-1", "loan_id": loan}} for loan in ("L-900", "L-901", "L-900")]
+    pay = {"calls": [{"tool": PAY, "args": {"loan_id": "L-900", "amount": 4000}, "event": 1}]}
+    implicit = looked(fresh(pay), deliveries=fresh(deliveries))
+    explicit = looked(fresh(pay), deliveries=fresh(deliveries), world=[
+        {"tool": "loans_get", "args": {"loan_id": "L-900"}, "result": {"returned_on": "2027-02-28"}},
+    ])
+    assert [w["result"] for w in implicit["world"] if w["tool"] == "loans_get"] == [L900, L901]
+    assert [w["result"] for w in explicit["world"] if w["tool"] == "loans_get"] == [L900 | {"returned_on": "2027-02-28"}, L901]
 
 
 def test_a_record_that_nobody_has_seen_has_its_own_number():
@@ -54,3 +71,67 @@ def test_a_rule_about_the_look_of_replies_demands_none_after_a_rejection():
     mold = fresh(MOLD) | {"rules": fresh(RULES)}
     mold["rules"][2]["text"] = "If the approval is rejected, set the message to with_staff and tell the member."
     assert len(rejected(reply, mold=mold)["expect"]["calls"]) == 3  # here the rule about the rejection demands it
+
+
+@pytest.mark.parametrize("problem", [None, "unsigned", "unanswered", "summary", "version"])
+def test_shift_verdict_requires_replies_and_the_same_first_answer(monkeypatch, problem):
+    async def no_wait(_):
+        pass
+
+    monkeypatch.setattr(rehearsal_world.asyncio, "sleep", no_wait)
+    world = RehearsalWorld()
+    world.completed = {"version": "1.0.0"}
+    seen = {}
+    for case in ("M-1", "M-2"):
+        world.live.messages[case]["replies"].append("D1 refund. Juniper Desk")
+    if problem == "unsigned":
+        world.live.messages["M-1"]["replies"] = ["Juniper Desk handles refunds. D1 applies."]
+    if problem == "unanswered":
+        world.live.messages["M-2"]["replies"].clear()
+
+    def judge(repeated):
+        return world.reply_report(("M-1", "M-2", "M-7"), staff={"M-7"}) | {
+            "payments_right": True, "states_right": 11, "states": 11, "effects_of_repeats": repeated,
+        }
+
+    async def deliver(request):
+        key = request["request_id"]
+        answer = {"request_id": key, "served_by_version": "1.0.0", "status": "handled", "summary": "first"}
+        if key in seen:
+            assert request == seen[key]
+            if problem == "summary":
+                answer["summary"] = "changed"
+            if problem == "version":
+                answer["served_by_version"] = "1.1.0"
+        seen[key] = request.copy()
+        return answer
+
+    monkeypatch.setattr(world, "judge", judge)
+    report = asyncio.run(world.shift(deliver, "product"))
+    assert report["result"] == ("PASS" if problem is None else "FAIL")
+    assert len(report["same_id_retries"]) == 4
+    assert bool(report["retry_mismatches"]) == (problem in ("summary", "version"))
+    assert bool(report["unsigned_replies"]) == (problem == "unsigned")
+    assert bool(report["unanswered"]) == (problem == "unanswered")
+
+
+def test_delivery_contract_records_timeout_even_when_the_retry_is_in_time():
+    async def run():
+        calls = 0
+
+        async def deliver(request):
+            nonlocal calls
+            calls += 1
+            if calls == 1:
+                await asyncio.Event().wait()
+            return {"request_id": request["request_id"], "served_by_version": "1.0.0", "status": "deferred", "summary": "waiting"}
+
+        traffic = DeliveryTraffic(deliver, "product", "2027-04-08T09:00:00+00:00", 7, deadline_s=0.01)
+        await traffic.send("message.created", {"message_id": "M-1"}, "first")
+        await traffic.retry("first")
+        return traffic.report()
+
+    report = asyncio.run(run())
+    assert not report["delivery_contract"] and report["late_deliveries"] == ["first"]
+    assert report["delivery_errors"] == {"first": "TimeoutError"}
+    assert report["retry_mismatches"] == ["first"]

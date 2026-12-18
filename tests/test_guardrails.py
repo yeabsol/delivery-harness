@@ -421,7 +421,7 @@ def test_no_retry_leaves_after_the_stop(tmp_path):
 
 # --- the reset -------------------------------------------------------------------------------------------------------------------
 @pytest.mark.parametrize("answer", [{"http_status": 503}, {"http_status": 503, "reset": True}, {"code": 503, "reset": True}, {"data": {"http_status": "503"}}, {"reset": {"status": "failed"}},
-                                    {"status": "unavailable", "service": "practice", "id": "x"}, {"done": False}, {"statusCode": 500, "message": "x"}, "HTTP 503", False, [{"status": 503}]])
+                                    {"status": "unavailable", "service": "practice", "id": "x"}, {"done": False}, {"statusCode": 500, "message": "x"}, "HTTP 503", False, [{"status": 503}], {"reset": True, "data": [302]}])
 def test_a_reset_that_shows_any_failure_does_not_complete_discovery(tmp_path, monkeypatch, answer):
     client = Client({"practice_reset": answer})
     with pytest.raises(WorldUnavailable):

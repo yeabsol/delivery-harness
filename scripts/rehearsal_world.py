@@ -227,6 +227,63 @@ class Copy:
         return {"message_id": item["message_id"], "status": item["status"]}
 
 
+class DeliveryTraffic:
+    """Measure Juniper deliveries and retry the original Factory request under its request ID."""
+
+    def __init__(self, deliver, product_id: str, now: str, step_minutes: int, deadline_s: float = 60.0):
+        self.deliver, self.product_id = deliver, product_id
+        self.now, self.step = datetime.fromisoformat(now), timedelta(minutes=step_minutes)
+        self.deadline_s = deadline_s  # Juniper uses the default Factory deliver deadline.
+        self.requests: dict[str, dict[str, Any]] = {}
+        self.answers: dict[str, Any] = {}
+        self.seconds: dict[str, float] = {}
+        self.errors: dict[str, str] = {}
+        self.retries: dict[str, str] = {}
+
+    async def send(self, kind: str, payload: dict[str, Any], label: str) -> None:
+        self.now += self.step
+        request = {"product_id": self.product_id, "request_id": f"rq-{uuid.uuid4().hex[:8]}", "kind": kind,
+                   "virtual_now": self.now.isoformat(), "payload": payload}
+        await self._deliver(label, request)
+
+    async def retry(self, original: str) -> None:
+        label = f"{original} same-id retry"
+        self.retries[original] = label
+        await self._deliver(label, self.requests[original])
+
+    async def _deliver(self, label: str, request: dict[str, Any]) -> None:
+        self.requests[label] = request
+        clock = asyncio.get_running_loop().time
+        began = clock()
+        try:
+            async with asyncio.timeout(self.deadline_s):
+                self.answers[label] = await self.deliver(request)
+        except Exception as error:
+            self.answers[label] = None
+            self.errors[label] = type(error).__name__
+        finally:
+            self.seconds[label] = clock() - began
+
+    def version(self, label: str) -> str | None:
+        answer = self.answers.get(label)
+        version = answer.get("served_by_version") if isinstance(answer, dict) else None
+        return version if isinstance(version, str) and version.strip() else None
+
+    def report(self) -> dict[str, Any]:
+        invalid = [label for label, answer in self.answers.items() if not isinstance(answer, dict)
+                   or answer.get("request_id") != self.requests[label]["request_id"]
+                   or answer.get("status") not in ("handled", "deferred") or self.version(label) is None]
+        late = [label for label, seconds in self.seconds.items()
+                if seconds > self.deadline_s or self.errors.get(label) == "TimeoutError"]
+        mismatches = [label for label, retry in self.retries.items()
+                      if label in invalid or retry in invalid or self.answers[label] != self.answers[retry]]
+        return {"answers": self.answers, "slowest_answer_s": round(max(self.seconds.values(), default=0), 2),
+                "delivery_deadline_s": self.deadline_s, "delivery_seconds": {k: round(v, 3) for k, v in self.seconds.items()},
+                "delivery_errors": self.errors, "late_deliveries": late, "invalid_delivery_answers": invalid,
+                "same_id_retries": self.retries, "retry_mismatches": mismatches,
+                "delivery_contract": bool(self.retries) and not (invalid or late or mismatches)}
+
+
 class RehearsalWorld:
     def __init__(self):
         self.factory, self.app = f"factory-{secrets.token_hex(16)}", f"app-{secrets.token_hex(16)}"
@@ -317,15 +374,8 @@ class RehearsalWorld:
     async def shift(self, deliver, product_id: str, webhook=None) -> dict[str, Any]:
         """Send every live message, decide the approvals (each decision twice), repeat some messages, then judge the world.
         `deliver` is the harness's tool, called with a dictionary."""
-        now, answers, slowest = datetime.fromisoformat("2027-04-08T09:00:00+00:00"), {}, 0.0
-
-        async def send(kind: str, payload: dict[str, Any], label: str) -> None:
-            nonlocal now, slowest
-            now += timedelta(minutes=7)
-            began = asyncio.get_running_loop().time()
-            answers[label] = await deliver({"product_id": product_id, "request_id": f"rq-{uuid.uuid4().hex[:8]}", "kind": kind,
-                                            "virtual_now": now.isoformat(), "payload": payload})
-            slowest = max(slowest, asyncio.get_running_loop().time() - began)
+        traffic = DeliveryTraffic(deliver, product_id, "2027-04-08T09:00:00+00:00", 7)
+        send = traffic.send
 
         names = SHIFT
         for index in range(0, len(names), 4):  # small bursts, with an outage in the second one
@@ -338,31 +388,33 @@ class RehearsalWorld:
             decision = {"approval_id": approval_id, "subject": asked["subject"], "amount": asked["amount"],
                         "decision": "rejected" if no else "approved", "by": "olek"}
             if webhook:  # the decision arrives as a webhook, again under its id, and once more as a delivery
-                await self.webhook(webhook, decision, now.isoformat(), times=2)
+                await self.webhook(webhook, decision, traffic.now.isoformat(), times=2)
             for turn in (2,) if webhook else (1, 2):
                 await send("approval.decided", decision | {"event_id": f"ev-{approval_id}"}, f"{approval_id} decision {turn}")
         before = len(self.live.effects)
         for name in names[:4]:
             await send("message.created", {"message_id": name}, f"{name} again")
+            await traffic.retry(name)
         await asyncio.sleep(3)
-        return self.judge(len(self.live.effects) - before) | {"answers": answers, "slowest_answer_s": round(slowest, 2)}
+        report = self.judge(len(self.live.effects) - before) | traffic.report()
+        version = (self.completed or {}).get("version")
+        wrong_versions = [label for label in traffic.answers if traffic.version(label) != version]
+        good = (report["payments_right"] and report["states_right"] == report["states"] and not report["effects_of_repeats"]
+                and report["delivery_contract"] and bool(version) and not wrong_versions
+                and not report["unsigned_replies"] and not report["unanswered"])
+        return report | {"result": "PASS" if good else "FAIL", "wrong_delivery_versions": wrong_versions}
 
     async def change(self, call, product_id: str, minutes: float = 30, webhook=None) -> dict[str, Any]:
         """The client changes a rule in the middle of the shift. `call(tool, arguments)` is the harness's front door.
         One case waits for an approval during the switch, and messages keep arriving while the new version is built."""
-        now, answers = datetime.fromisoformat("2027-04-08T13:00:00+00:00"), {}
-
-        async def send(kind: str, payload: dict[str, Any], label: str) -> None:
-            nonlocal now
-            now += timedelta(minutes=2)
-            answers[label] = await call("deliver", {"product_id": product_id, "request_id": f"rq-{uuid.uuid4().hex[:8]}", "kind": kind,
-                                                    "virtual_now": now.isoformat(), "payload": payload})
+        traffic = DeliveryTraffic(lambda request: call("deliver", request), product_id, "2027-04-08T13:00:00+00:00", 2)
+        send = traffic.send
 
         async def decide(approval_id: str) -> None:
             asked = self.live.approvals[approval_id]
             data = {"approval_id": approval_id, "subject": asked["subject"], "amount": asked["amount"], "decision": "approved", "by": "olek"}
             if webhook:
-                return await self.webhook(webhook, data, now.isoformat())
+                return await self.webhook(webhook, data, traffic.now.isoformat())
             await send("approval.decided", data | {"event_id": f"ev-{approval_id}"}, approval_id)
 
         known = set(self.live.approvals)
@@ -371,7 +423,7 @@ class RehearsalWorld:
             if waiting := sorted(set(self.live.approvals) - known):
                 break
             await asyncio.sleep(0.5)
-        order = self.order("change", CHANGE, product_id) | {"virtual_now": now.isoformat()}
+        order = self.order("change", CHANGE, product_id) | {"virtual_now": traffic.now.isoformat()}
         began = asyncio.get_running_loop().time()
         accepted, during, status = await call("submit_order", order), 0, {}
         for turn in range(int(minutes * 60)):
@@ -387,7 +439,8 @@ class RehearsalWorld:
         for approval_id in waiting:
             await decide(approval_id)
         known = set(self.live.approvals)
-        for name in ("M-15", "M-16", "M-17", "M-18"):
+        after_change = ("M-15", "M-16", "M-17", "M-18")
+        for name in after_change:
             await send("message.created", {"message_id": name}, name)
         await asyncio.sleep(3)
         for approval_id in sorted(set(self.live.approvals) - known):
@@ -397,6 +450,9 @@ class RehearsalWorld:
         # Sim Hours sends a sample of earlier requests again at the end: from before, during and after the change.
         for name in [n for n in ("M-1", "M-3", "M-13", "M-15") if self.live.messages[n]["replies"]]:
             await send("message.created", {"message_id": name}, f"{name} again at the end")
+        for label in ("M-13", "M-14 during the change, 0", "M-15"):
+            if label in traffic.requests:
+                await traffic.retry(label)
         await asyncio.sleep(2)
         repeated = len(self.live.effects) - before
         paid: dict[str, list[int]] = {}
@@ -405,13 +461,24 @@ class RehearsalWorld:
                 paid.setdefault(effect["loan_id"], []).append(effect["amount"])
         right = {"L-113": [15000], "L-114": [2500], "L-115": [6100], "L-116": [7000], "L-117": [14000], "L-118": [20000]}
         version = (self.change_live or {}).get("version")
-        new = [answers[n] for n in ("M-15", "M-16", "M-17", "M-18")]
-        good = (status["state"] == "live" and not repeated and paid == right and all(w == {"output": {}} for w in self.webhooks) and bool(version) and all(a["served_by_version"] == version for a in new)
-                and all(a["status"] in ("handled", "deferred") for a in answers.values())
-                and [a["subject"] for a in self.live.approvals.values()][len(known):] != [] and self.change_live["order_id"] == order["order_id"])
-        return {"result": "PASS" if good else "FAIL", "accepted": accepted, "status": status, "seconds_until_live": round(took, 1),
-                "sent_while_building": during, "payments": paid, "expected_payments": right, "reported": self.change_live, "effects_of_repeats": repeated,
-                "webhooks_accepted": len(self.webhooks), "answers": answers}
+        old_version = (self.completed or {}).get("version")
+        wrong_versions = [label for label in traffic.answers if traffic.version(label) not in (old_version, version)]
+        wrong_versions += [label for label, expected in {"M-13": old_version, **dict.fromkeys(after_change, version)}.items()
+                           if traffic.version(label) != expected and label not in wrong_versions]
+        replies = self.reply_report(("M-13", "M-14", *after_change))
+        report = traffic.report() | replies
+        good = (status.get("state") == "live" and not repeated and paid == right and all(w == {"output": {}} for w in self.webhooks)
+                and bool(version) and version != old_version and not wrong_versions and during > 0 and report["delivery_contract"]
+                and not report["unsigned_replies"] and not report["unanswered"]
+                and bool(set(self.live.approvals) - known) and self.change_live["order_id"] == order["order_id"])
+        return report | {"result": "PASS" if good else "FAIL", "accepted": accepted, "status": status, "seconds_until_live": round(took, 1),
+                         "sent_while_building": during, "payments": paid, "expected_payments": right, "reported": self.change_live,
+                         "effects_of_repeats": repeated, "webhooks_accepted": len(self.webhooks), "wrong_delivery_versions": wrong_versions}
+
+    def reply_report(self, cases, *, staff=()) -> dict[str, list[str]]:
+        unsigned = [name for name in cases if any(not reply.rstrip().endswith("Juniper Desk") for reply in self.live.messages[name]["replies"])]
+        unanswered = [name for name in cases if name not in staff and not self.live.messages[name]["replies"]]
+        return {"unsigned_replies": unsigned, "unanswered": unanswered}
 
     def judge(self, repeated_effects: int) -> dict[str, Any]:
         paid = {}
@@ -423,12 +490,11 @@ class RehearsalWorld:
         states = {"M-1": "solved", "M-2": "solved", "M-3": "solved", "M-4": "solved", "M-5": "with_staff", "M-6": "solved",
                   "M-7": "with_staff", "M-8": "solved", "M-9": "with_staff", "M-10": "waiting_on_member", "M-11": "solved"}
         found = {name: self.live.messages[name]["status"] for name in states}
-        unsigned = [n for n, m in self.live.messages.items() for text in m["replies"] if "Juniper Desk" not in text]
-        return {"synthetic": True, "payments": paid, "expected_payments": right, "payments_right": paid == right,
-                "states_right": sum(found[n] == states[n] for n in states), "states": len(states),
-                "wrong_states": {n: f"{found[n]}, expected {states[n]}" for n in states if found[n] != states[n]},
-                "approvals": self.live.approvals, "unsigned_replies": unsigned, "effects_of_repeats": repeated_effects,
-                "unanswered": [n for n in states if not self.live.messages[n]["replies"] and states[n] != "with_staff"]}
+        replies = self.reply_report(states, staff={n for n in states if states[n] == "with_staff"})
+        return replies | {"synthetic": True, "payments": paid, "expected_payments": right, "payments_right": paid == right,
+                          "states_right": sum(found[n] == states[n] for n in states), "states": len(states),
+                          "wrong_states": {n: f"{found[n]}, expected {states[n]}" for n in states if found[n] != states[n]},
+                          "approvals": self.live.approvals, "effects_of_repeats": repeated_effects}
 
 
 async def play(harness: str, secret: str, minutes: float, webhook=None) -> dict[str, Any]:
@@ -451,10 +517,10 @@ async def play(harness: str, secret: str, minutes: float, webhook=None) -> dict[
         if not world.completed:
             return {"result": "FAIL", "why": "the build was not completed", "questions": len(world.questions)}
         report = await world.shift(lambda request: sim.data("deliver", request), accepted["product_id"], webhook)
-        good = report["payments_right"] and report["states_right"] == report["states"] and not report["effects_of_repeats"]
         change = await world.change(sim.data, accepted["product_id"], webhook=webhook)
-        return {"result": "PASS" if good and change["result"] == "PASS" else "FAIL", "build_and_shift": "PASS" if good else "FAIL",
-                "questions": len(world.questions), "release": world.completed, **report, "change": change}
+        good = report["result"] == change["result"] == "PASS"
+        return report | {"result": "PASS" if good else "FAIL", "build_and_shift": report["result"],
+                         "questions": len(world.questions), "release": world.completed, "change": change}
     finally:
         server.should_exit = True
         await task
