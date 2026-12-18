@@ -9,8 +9,8 @@ from __future__ import annotations
 import json
 from typing import Any
 
-from .checks import Result, base_records, check_checks, example_event
-from .discovery import describe_tools
+from .checks import Result, check_checks, example_event
+from .discovery import describe_tools, real_answers
 from .gateway import takes_key
 from .routing import For, Router
 
@@ -33,10 +33,12 @@ How it works:
 - The person's free text is already understood: "reading" is what the product learns from it. State every yes_no fact as true
   or false, also when it plays no part; a check without one is refused. Leave out other facts that the text does not say.
 - "deliveries" is never empty: the first event starts the situation. Its payload names the record that it is about.
-- "world": the records of this situation. A field that you leave out keeps the value of the BASE RECORD below, so state every field
-  that decides the situation: amounts, dates, flags, states. A service without a record here finds nothing. A changing service works
-  by itself; name it in "world" only to refuse: {"tool": "...", "args": {}, "error": "out_of_stock"}.
-- The ids must agree: between the payload, the args, the records and the reading.
+- "world": provide the records needed for this situation. An omitted field can only come from discovery of the same lookup or record.
+  BASE RECORDS illustrate shape, not defaults for other records. Give complete results for new records, including text, sender,
+  ownership fields, amounts, dates, flags and states where present. State a missing event record as an explicit lookup error.
+  A changing service works by itself; name it in "world" only to refuse: {"tool": "...", "args": {}, "error": "out_of_stock"}.
+- The identities must agree between the payload, lookup, result, message, reading and expected actions. Establish ownership in the
+  fixture when expecting a payment or its approval. To test a mismatch, show the mismatched facts explicitly and expect no payment or approval.
 - "expect.calls": list each change the cited rules require for this situation. Quote the applicable rule in "demanded_by" when the
   timing or action would otherwise be ambiguous. A calculated amount of zero or less means no payment call, including after rejection.
 - "never" and "never_at": cite a rule that actually forbids the action at those deliveries. Silence about an action does not forbid it.
@@ -83,8 +85,9 @@ class Examiner:
 
     def _background(self) -> str:
         used = {s["tool"] for s in self.mold["services"]} | {g.get(k) for g in self.mold["guards"] for k in ("tool", "approval_tool")}
+        reads = [s for s in real_answers(self.samples) if s["tool"] in self.tools and not takes_key(self.tools[s["tool"]])]
+        used.update(s["tool"] for s in reads)
         tools = {n: t for n, t in self.tools.items() if n in used} or self.tools
-        reads = [s for n, s in base_records(self.samples).items() if n in tools and not takes_key(self.tools[n])]
         return "\n\n".join([
             "RULES\n" + "\n".join(f"{r['id']}: {r['text']} [source: {r.get('source', {}).get('type', 'unknown')} "
                                     f"{r.get('source', {}).get('ref', '')}]" for r in self.mold["rules"]),
@@ -95,7 +98,7 @@ class Examiner:
                 for r in self.mold["readings"]),
             "EVENTS\n" + "\n".join(f"{e.get('kind')}: {json.dumps(e.get('payload', {}))}" for e in self.mold["events"]),
             "SERVICES\n" + describe_tools(tools, text=110),
-            "BASE RECORDS\n" + "\n".join(f"{s['tool']} {json.dumps(s['arguments'])} -> {json.dumps(s['result'])[:900]}" for s in reads),
+            "BASE RECORDS (discovery samples, with their actual lookup arguments)\n" + "\n".join(f"{s['tool']} {json.dumps(s['arguments'])} -> {json.dumps(s['result'])[:900]}" for s in reads),
             "EVENT, an example\n" + json.dumps(example_event(self.mold))])
 
     async def write(self, rule: dict[str, Any], call: For, others: list[dict[str, Any]] = ()) -> list[dict[str, Any]]:

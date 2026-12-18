@@ -27,6 +27,7 @@ from .approvals import convert
 from .apps import AppFailed, AppProcess, note_decision
 from .consent import FREE_TEXT, note_event
 from .discovery import real_answers
+from .fixture_consistency import changed_parties, fixture_problems, lookup_conflicts, record_keys
 from .gateway import Gateway, Instance, NotNow, Refusal, approval_id_in, takes_key
 from .mold import free, guards, keeps, state_values, stated_states
 from .payments import makes_payment, payment_amount_fields, payment_kinds, positive_amount, proof, references
@@ -90,27 +91,39 @@ def base_records(samples: list[dict[str, Any]]) -> dict[str, dict[str, Any]]:
 
 def _is_lookup(value: Any) -> bool:
     """Records under their own ids, such as {"L1": {...}, "L2": {...}}. Like a list, it may hold other entries in another case."""
-    if not (isinstance(value, dict) and len(value) > 1 and all(isinstance(v, dict) for v in value.values())
+    if not (isinstance(value, dict) and value and all(isinstance(v, dict) for v in value.values())
             and all(re.search(r"[A-Z0-9]", str(k)) for k in value)):
         return False
+    if len(value) == 1:
+        return bool(re.search(r"\d|^[A-Z][A-Z0-9_-]+$", next(iter(value))))
     fields = [set(v) for v in value.values()]
     return 2 * len(set.intersection(*fields)) >= len(set.union(*fields)) > 0
 
 
+_LINK_FIELD = re.compile(r"(?:^|_)(?:id|number|no|key|ref|reference|uuid|email|sender|from|owner|customer|member|borrower)$", re.I)
+
+
 def fill(base: Any, given: Any) -> None:
-    """The examiner was told: a field that you leave out keeps the value of the base record."""
+    """Complete the same record only. Map keys and record IDs, rather than position, link collection entries."""
     if _is_lookup(base) and isinstance(given, dict):
-        for item in given.values():
-            fill(next(iter(base.values())), item)
+        for key, item in given.items():
+            if key in base:
+                fill(base[key], item)
     elif isinstance(base, dict) and isinstance(given, dict):
+        if changed_parties(base, given) or lookup_conflicts(base, given) or any(_LINK_FIELD.search(k) and k in base and not _matches(value, base[k])
+               for k, value in given.items() if not isinstance(value, (dict, list))):
+            return
         for key, value in base.items():
             if key not in given:
                 given[key] = json.loads(json.dumps(value))
             else:
                 fill(value, given[key])
-    elif isinstance(base, list) and base and isinstance(given, list):
+    elif isinstance(base, list) and isinstance(given, list):
         for item in given:
-            fill(base[0], item)
+            ids = record_keys(item)
+            matches = [row for row in base if ids and record_keys(row) == ids]
+            if len(matches) == 1:
+                fill(matches[0], item)
 
 
 def _records_matching(value: Any, ids: dict[str, Any]):
@@ -128,30 +141,34 @@ def _records_matching(value: Any, ids: dict[str, Any]):
             yield from _records_matching(child, ids)
 
 
+def _agreeing_record(records: list[Any]) -> Any:
+    """A missing field may use a sample only if its candidate values agree."""
+    if records and all(records[0] == result for result in records[1:]):
+        return json.loads(json.dumps(records[0]))
+    return None
+
+
 def base_for(item: dict[str, Any], samples: list[dict[str, Any]], bases: dict[str, dict[str, Any]]) -> Any:
-    """Prefer a discovery answer for these arguments or a discovered record with the same identity."""
+    """Find values for this lookup. A different record is a shape example, never a source of values."""
     tool, args = item.get("tool"), item.get("args") if isinstance(item.get("args"), dict) else {}
     answers = real_answers(samples)
     same_tool = [sample for sample in answers if sample["tool"] == tool]
-    same = next((sample for sample in same_tool if sample.get("arguments") == args), None)
-    if same is None and args:
-        same = next((sample for sample in same_tool if _matches(args, sample.get("arguments"))), None)
-    if same is not None:
-        return json.loads(json.dumps(same["result"]))
-    if tool not in bases:
-        return None
-    base = json.loads(json.dumps(bases[tool]["result"]))
-    if isinstance(base, dict):
-        ids = {key: value for key, value in args.items() if key in base and _RECORD.search(key) and value not in (None, "")}
-        if ids:
-            fields = base.keys() - ids.keys()
-            records = (record for sample in answers for record in _records_matching(sample["result"], ids) if fields & record.keys())
-            if record := max(records, key=lambda found: len(fields & found.keys()), default=None):
-                result = json.loads(json.dumps(record))
-                fill(base, result)
-                return result
-        base |= {key: value for key, value in args.items() if key in base}
-    return base
+    exact = [sample["result"] for sample in same_tool if sample.get("arguments") == args]
+    if exact:
+        return _agreeing_record(exact)
+    compatible = [sample["result"] for sample in same_tool if args and _matches(args, sample.get("arguments"))]
+    if compatible:
+        return _agreeing_record(compatible)
+    shape = bases.get(tool, {}).get("result")
+    if isinstance(shape, dict) and not _is_lookup(shape):
+        ids = {key: value for key, value in args.items() if key in shape and _RECORD.search(key) and value not in (None, "")}
+        if ids and len(ids) == len(args):
+            fields = shape.keys() - ids.keys()
+            records = [row for sample in answers for row in _records_matching(sample["result"], ids) if fields & row.keys()]
+            if records:
+                width = max(len(fields & row.keys()) for row in records)
+                return _agreeing_record([row for row in records if len(fields & row.keys()) == width])
+    return None
 
 
 def example_event(mold: dict[str, Any]) -> dict[str, Any]:
@@ -162,9 +179,9 @@ def example_event(mold: dict[str, Any]) -> dict[str, Any]:
 
 
 def add_event_records(check: dict[str, Any], tools: dict[str, dict[str, Any]], samples: list[dict[str, Any]],
-                      bases: dict[str, dict[str, Any]]) -> None:
-    """Complete omitted event records using the same discovery answers as explicit fixtures."""
-    world = check.setdefault("world", [])
+                      bases: dict[str, dict[str, Any]]) -> list[str]:
+    """An omitted event lookup must have a grounded result, or an explicit fixture or service error."""
+    world, problems = check.setdefault("world", []), []
     for delivery in check["deliveries"]:
         payload = delivery["payload"]
         for tool in bases:
@@ -172,8 +189,18 @@ def add_event_records(check: dict[str, Any], tools: dict[str, dict[str, Any]], s
             if not needed or takes_key(tools[tool]) or not all(n in payload for n in needed):
                 continue
             item = {"tool": tool, "args": {n: payload[n] for n in needed}}
-            if not any(i["tool"] == tool and _matches(i["args"], item["args"]) for i in world):
-                world.append(item | {"result": base_for(item, samples, bases)})
+            if any(i["tool"] == tool and (_matches(i["args"], item["args"]) or _matches(item["args"], i["args"]))
+                   for i in world):
+                continue
+            result = base_for(item, samples, bases)
+            if result is not None:
+                if missing := same_shape(bases[tool]["result"], result):
+                    problems.append(f"{tool}: discovery result is incomplete for this event fixture: {', '.join(missing[:6])}")
+                else:
+                    world.append(item | {"result": result})
+            elif any(_RECORD.search(n) for n in needed):
+                problems.append(f"{tool}: event record has no matching discovery result; provide a complete world fixture or an explicit lookup error")
+    return list(dict.fromkeys(problems))
 
 
 def same_shape(sample: Any, given: Any, where: str = "") -> list[str]:
@@ -186,8 +213,13 @@ def same_shape(sample: Any, given: Any, where: str = "") -> list[str]:
         return [p for key, value in sample.items() for p in
                 ([f"{where}{key} is missing"] if key not in given else
                  same_shape(value, given[key], f"{where}{key}.") if value is not None and given[key] is not None else [])]
-    if isinstance(sample, list) and sample and isinstance(given, list):
-        return [p for item in given for p in same_shape(sample[0], item, where)]
+    if isinstance(sample, list):
+        if not isinstance(given, list):
+            return [f"{where or 'the result'} must be a list"]
+        if sample:
+            return [p for item in given for p in same_shape(sample[0], item, where)]
+    elif isinstance(sample, (str, int, float, bool)) and isinstance(given, (dict, list)):
+        return [f"{where or 'the result'} must be a scalar"]
     return []
 
 
@@ -631,18 +663,35 @@ def check_checks(value: Any, *, rule_ids: set[str], about: str, mold: dict[str, 
         if unstated := [n for n, r in readings.items() if r["type"] == "yes_no" and (check.get("reading") or {}).get(n) is None]:
             # Never filled in here: the product would read a missing fact as "no", and nobody would know what was tested.
             problems.append(f"{at}: reading must state as true or false: {', '.join(unstated)}")
-        for item in check.get("world") or []:
+        world = check.get("world")
+        if world is None:
+            world = check["world"] = []
+        elif not isinstance(world, list):
+            problems.append(f"{at}: world must be a list of service fixtures")
+        for item in world if isinstance(world, list) else []:
+            if not isinstance(item, dict) or not isinstance(item.get("tool"), str):
+                problems.append(f"{at}: every world fixture needs a service tool name")
+                continue
             tool = item.get("tool")
             if tool not in tools:
                 problems.append(f"{at}: there is no tool {tool!r}")
+            elif "error" in item and "result" in item:
+                problems.append(f"{at}: {tool} world fixture must give either a result or an error")
             elif "error" not in item:
-                fill(base_for(item, samples, bases), item.get("result"))
-                if isinstance(item.get("args"), dict) and isinstance(item.get("result"), dict):  # a service never answers about another record
-                    item["result"] |= {k: v for k, v in item["args"].items() if k in item["result"] and _RECORD.search(k)}
-                if takes_key(tools[tool]):
+                base = base_for(item, samples, bases)
+                result, args = item.get("result"), item.get("args")
+                fill(base, result)
+                if "result" not in item:
+                    problems.append(f"{at}: {tool} world fixture needs a result or an explicit lookup error")
+                elif takes_key(tools[tool]):
                     problems.append(f"{at}: {tool} changes something, so the world part may only give it an error")
-                elif missing := same_shape(real.get(tool), item.get("result")):
-                    problems.append(f"{at}: result of {tool}: {', '.join(missing[:6])}")
+                elif isinstance(args, dict) and isinstance(result, dict) and (
+                    lookup_conflicts(args, result)
+                    or any(_RECORD.search(k) and k in result and not _matches(v, result[k]) for k, v in args.items())
+                ):
+                    problems.append(f"{at}: {tool} result identifies a different record than its lookup")
+                elif missing := same_shape(real.get(tool), result):
+                    problems.append(f"{at}: incomplete or invalid result of {tool}: {', '.join(missing[:6])}")
             if not isinstance(item.get("args"), dict):
                 problems.append(f"{at}: world args must be an object")
         if not check.get("deliveries"):
@@ -742,7 +791,10 @@ def check_checks(value: Any, *, rule_ids: set[str], about: str, mold: dict[str, 
         if len(problems) == before:
             problems += [f"{at}: {p}" for p in [*impossible(check, mold), *two_final_states(check, own_texts, mold), *invented_states(check, vocabulary, tools)]]
         if len(problems) == before:
-            add_event_records(check, tools, samples, bases)
+            problems += [f"{at}: {p}" for p in add_event_records(check, tools, samples, bases)]
+        if len(problems) == before:
+            problems += [f"{at}: {p}" for p in fixture_problems(check, tools, samples, money, due, _matches)]
+        if len(problems) == before:
             accepted = [*others, *(c for n, c in enumerate(checks[:number - 1], 1) if n not in bad)]
             if clash := next(filter(None, (conflict(check, other, mold, money) for other in accepted)), None):
                 problems.append(f"{at}: {clash}. One of the two is wrong: work the situation out again from the rules and their order")

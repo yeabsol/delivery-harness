@@ -9,7 +9,7 @@ from support import RecordingApp, make_live, new_delivery, new_order, running
 from test_pipeline import ASK, GOOD, MOLD, PAY, STATUS, TOOLS, Services, decided, fresh, linux, rule, situation, store_in
 from test_review_2598bf8 import checked
 from test_shared_improvements import MOLD as L_MOLD
-from test_shared_improvements import SAVED, EnvelopeWorld, Talk, desk, envelope, look, through
+from test_shared_improvements import SAVED, EnvelopeWorld, Talk, desk, envelope, look, through, with_l901_sender
 
 from harness.apps import AppFailed, AppHost, PaymentOpen
 from harness.approvals import hold, name_proof, thresholds
@@ -372,7 +372,8 @@ def test_the_dispatcher_tells_an_unproven_payment_from_another_failure(tmp_path,
 
 
 # --- 3. Rehearsal L -------------------------------------------------------------------------------------------------------------------------
-CORRECTED = json.loads((Path(__file__).parent / "fixtures" / "rehearsal_l_corrections.json").read_text(encoding="utf-8").replace("deposit-approvals", "deposit-desk"))["checks"]["R9-1"]
+_ARCHIVED_R9 = json.loads((Path(__file__).parent / "fixtures" / "rehearsal_l_corrections.json").read_text(encoding="utf-8").replace("deposit-approvals", "deposit-desk"))["checks"]["R9-1"]
+CORRECTED = with_l901_sender(_ARCHIVED_R9)
 
 
 def test_the_corrected_r9_1_asks_first_and_then_waits():

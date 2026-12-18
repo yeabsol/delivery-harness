@@ -44,11 +44,10 @@ def test_event_fixtures_reuse_the_discovered_record_without_overwriting_explicit
     assert [w["result"] for w in explicit["world"] if w["tool"] == "loans_get"] == [L900 | {"returned_on": "2027-02-28"}, L901]
 
 
-def test_a_record_that_nobody_has_seen_has_its_own_number():
+def test_a_partial_unseen_record_cannot_inherit_another_borrowers_values():
     pay = {"calls": [{"tool": PAY, "args": {"loan_id": "L-77", "amount": 500}, "event": 1}]}
-    found = looked(pay, world=[{"tool": "loans_get", "args": {"loan_id": "L-77"}, "result": {"deposit": 500}}])
-    result = next(w for w in found["world"] if w["tool"] == "loans_get")["result"]
-    assert (result["loan_id"], result["deposit"]) == ("L-77", 500)
+    with pytest.raises(ValueError, match="incomplete or invalid result of loans_get.*member_email is missing"):
+        looked(pay, world=[{"tool": "loans_get", "args": {"loan_id": "L-77"}, "result": {"deposit": 500}}])
 
 
 def rejected(*more, rules=("R3", "R4"), mold=None, status="handled"):

@@ -483,8 +483,9 @@ def test_the_examiner_states_sums_and_the_harness_does_them():
 
 
 def test_a_check_must_look_like_the_real_services():
-    samples = [{"tool": "loans_get", "arguments": {}, "result": {"loan_id": "L", "deposit": 1, "weight": 3}},
-               {"tool": "desk_get_message", "arguments": {}, "result": {"message_id": "m", "text": "a real text"}}]
+    message = {"message_id": "m1", "text": "Please refund loan L-1", "message": {"from": "a@example.test"}}
+    samples = [{"tool": "loans_get", "arguments": {"loan_id": "L-1"}, "result": {"loan_id": "L-1", "deposit": 1, "weight": 3}},
+               {"tool": "desk_get_message", "arguments": {"message_id": "m1"}, "result": message}]
 
     def look(check):
         return check_checks({"checks": [fresh(check)]}, rule_ids={"R1"}, about="R1", mold=MOLD, tools=TOOLS, samples=samples)
@@ -493,8 +494,8 @@ def test_a_check_must_look_like_the_real_services():
     assert found["expect"]["calls"][0]["args"] == {"amount": 5000}
     assert found["world"][0]["result"]["weight"] == 3 and found["world"][0]["result"]["deposit"] == 5000
     assert found["world"][1] == {"tool": "desk_get_message", "args": {"message_id": "m1"},
-                                 "result": {"message_id": "m1", "text": "a real text"}}
-    assert look(good | {"reading": {"injury": "no"}})[0]["reading"]["injury"] is False  # the text "no" would count as true in code
+                                 "result": message}
+    assert look(good | {"reading": {"injury": "no", "loan_id": "L-1"}})[0]["reading"]["injury"] is False  # the text "no" would count as true in code
     with pytest.raises(ValueError, match="R1 must decide the result of at least one"):
         check_checks({"checks": [fresh(good | {"rules": ["R2"]})]}, rule_ids={"R1", "R2"}, about="R1", mold=MOLD, tools=TOOLS, samples=samples)
     wrong = good | {"deliveries": []}

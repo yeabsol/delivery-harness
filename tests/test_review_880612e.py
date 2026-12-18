@@ -8,7 +8,7 @@ import pytest
 from support import RecordingApp, make_live, new_delivery, new_order, running
 from test_pipeline import ASK, GOOD, MOLD, PAY, STATUS, TOOLS, Services, decided, finds, fresh, linux, rule, situation, store_in
 from test_review_5f1d853 import CENTS, CORRECTED, PENDING, bench, paying_through, policy
-from test_shared_improvements import L, look, saved
+from test_shared_improvements import L, look, saved, with_l901_sender
 
 from harness.apps import AppHost, PaymentOpen, note_decision
 from harness.approvals import check_approvals, name_proof, service_unit, thresholds
@@ -389,7 +389,7 @@ def test_a_request_that_comes_only_with_the_second_event_fails(tmp_path):
     ("Keep the record in with_staff. On the next invoice-archived event, set it to solved.", False),  # an event that does not happen here
     ("Keep the record in with_staff. Never set it to solved on the next staff-completed event.", False)])
 def test_a_state_may_follow_at_the_event_that_the_rule_names(text, right):
-    data, check = deepcopy(L), saved("R8-1")
+    data, check = deepcopy(L), with_l901_sender(saved("R8-1"))
     data["mold"]["events"].append({"kind": "staff.completed", "payload": {"message_id": "P-1"}})
     check["deliveries"].append({"kind": "staff.completed", "now": "2027-03-03T12:00:00Z", "payload": {"message_id": "P-1"}})
     data["mold"]["rules"][7]["text"] = check["expect"]["calls"][1]["demanded_by"] = text

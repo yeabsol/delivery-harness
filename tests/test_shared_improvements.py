@@ -30,6 +30,16 @@ def saved(name, **changes):
     return json.loads(json.dumps(SAVED[name] | changes))
 
 
+def with_l901_sender(check):
+    """A coherent synthetic counterpart for tests about timing, rather than the archived ana/L-901 mismatch."""
+    check = json.loads(json.dumps(check))
+    assert check["reading"]["loan_id"] == "L-901"
+    message = next(w["result"] for w in check["world"] if w["tool"] == "desk_get_message")
+    message["message"]["from"] = "bo@example.test"
+    message["text"] = "I returned the tile cutter, loan L-901. Please refund the deposit."
+    return check
+
+
 def look(*checks, about="R4", **options):
     return check_checks({"checks": list(checks)}, rule_ids={r["id"] for r in MOLD["rules"]}, about=about, mold=MOLD, tools=TOOLS,
                         samples=SAMPLES, **options)
@@ -46,28 +56,29 @@ def test_the_three_checks_that_blocked_rehearsal_l_are_refused(name, about, reas
         look(saved(name), about=about)
 
 
-def test_the_other_saved_checks_are_still_accepted():
-    bad = {"R10-1", "R8-1", "R8-3", "R9-1"}  # R9-1: see rehearsal_l_corrections.json
-    accepted = []
-    for name in sorted(SAVED.keys() - bad):
+def test_saved_rehearsal_l_checks_are_revalidated_against_fixture_consistency():
+    other_failures = {"R10-1", "R8-1", "R8-3", "R9-1"}  # Checked by the regressions specific to those rules.
+    accepted, inconsistent = [], set()
+    for name in sorted(SAVED.keys() - other_failures):
         check = saved(name)
         if name in {"R2-1", "R2-2"}:
-            # Q5 requires determining whether the member's email identifies a unique loan. It does not ban reading a loan.
+            # Q5 requires determining whether the sender identifies a unique loan. It does not forbid a lookup.
             with pytest.raises(ValueError, match="cited rules do not forbid loans_get"):
                 look(saved(name), about="R2")
             check["expect"]["never"].remove("loans_get")
         if name in {"R6-2", "R7-3"}:
-            # R9 is the source of the wait-time restrictions; the payment and completion rules alone do not prohibit replies.
-            with pytest.raises(ValueError, match="cited rules do not forbid desk_reply"):
-                look(saved(name), about=check["rules"][0])
             check["rules"].append("R9")
         if name == "R7-3":
-            # R10 requires the reply after approval. R9 only forbids it at the request, so an all-delivery ban is inconsistent.
             check["expect"]["never"].remove("desk_reply")
             check["expect"]["never_at"] = [{"event": 1, "tools": ["desk_reply"]}]
-        accepted += look(check, about=name.partition("-")[0] if name.partition("-")[0] in check["rules"] else check["rules"][0],
-                         others=accepted)
-    assert {c["id"] for c in accepted} == SAVED.keys() - bad and len(accepted) == 21
+        about = name.partition("-")[0]
+        try:
+            accepted += look(check, about=about if about in check["rules"] else check["rules"][0], others=accepted)
+        except ValueError as error:
+            assert re.search("different business record|owns the target record|disagree about the business record", str(error)), (name, error)
+            inconsistent.add(name)
+    assert {c["id"] for c in accepted} == {"R2-1", "R2-2"}
+    assert inconsistent == SAVED.keys() - other_failures - {"R2-1", "R2-2"}
 
 
 def test_a_payment_above_the_limit_needs_the_request_and_the_approval():
@@ -97,22 +108,22 @@ def test_two_states_need_the_words_of_a_rule():
     check["expect"]["calls"][1]["demanded_by"] = "set the message to with_staff and call the member"
     with pytest.raises(ValueError, match="same record is expected to end"):
         look(check, about="R8")
-    other = saved("R8-2")  # two records may end differently
+    other = with_l901_sender(saved("R8-2"))  # two records may end differently
     other["expect"]["calls"].append({"tool": "desk_set_status", "args": {"message_id": "P-2", "status": "solved"}})
     assert look(other, about="R8")
 
 
 def test_checks_of_one_situation_must_agree():
-    asks = look(saved("R4-2"))[0]
-    silent = saved("R4-2", id="R9-9", expect={"calls": [], "never": ["chat_request_approval", "loans_refund_deposit"]})
+    asks = look(with_l901_sender(saved("R4-2")))[0]
+    silent = with_l901_sender(saved("R4-2", id="R9-9", expect={"calls": [], "never": ["chat_request_approval", "loans_refund_deposit"]}))
     assert "R4-2 expects chat_request_approval and check R9-9 forbids it" in conflict(silent, asks, MOLD, MONEY)
     with pytest.raises(ValueError, match="One of the two is wrong"):
         look(silent, others=[asks])
-    less = saved("R4-2", id="R4-8")
+    less = with_l901_sender(saved("R4-2", id="R4-8"))
     less["expect"]["calls"][0]["args"]["amount"] = 17500
     assert "different payments or requests" in conflict(less, asks, MOLD, MONEY)
     # Before the decision the longer check must agree about the request itself; what follows the decision may differ.
-    long = look(saved("R4-1"))[0]
+    long = look(with_l901_sender(saved("R4-1")))[0]
     short = saved("R4-1", id="R4-7", deliveries=long["deliveries"][:1], world=long["world"], expect={"calls": [], "never": ["loans_refund_deposit"]})
     assert "only one of" in conflict(short, long, MOLD, MONEY)
     short["expect"] = {"calls": long["expect"]["calls"][:1], "never": ["loans_refund_deposit", "desk_reply"]}
@@ -124,7 +135,7 @@ def test_checks_of_one_situation_must_agree():
 
 def test_a_check_that_is_left_out_is_recorded_with_its_reason():
     refused = []
-    good = look(saved("R4-2"), saved("R10-1", rules=["R4"]), keep_good=True, refused=refused)
+    good = look(with_l901_sender(saved("R4-2")), saved("R10-1", rules=["R4"]), keep_good=True, refused=refused)
     assert [c["id"] for c in good] == ["R4-2"]
     assert [r["check"]["id"] for r in refused] == ["R10-1"] and "above the limit" in refused[0]["problems"][0]
     with pytest.raises(ValueError):  # a rule never loses its last check this way
@@ -162,8 +173,11 @@ def test_records_under_their_own_ids_are_compared_like_a_list():
     real = {"id": "HO-1", "lines": {"L1": {"sku": "A", "paid": 100, "refunded": 0}, "SHIP": {"sku": "SHIP", "paid": 5, "refunded": 0}}}
     given = {"id": "HO-2", "lines": {"L7": {"sku": "B", "paid": 900}}}
     fill(real, given)
-    assert given == {"id": "HO-2", "lines": {"L7": {"sku": "B", "paid": 900, "refunded": 0}}}  # no line appears that the check does not have
-    assert same_shape(real, given) == [] and same_shape(real, {"id": "x", "lines": {"L7": {"sku": "B"}}}) == ["lines.L7.paid is missing", "lines.L7.refunded is missing"]
+    assert given == {"id": "HO-2", "lines": {"L7": {"sku": "B", "paid": 900}}}
+    assert same_shape(real, given) == ["lines.L7.refunded is missing"]
+    same = {"id": "HO-1", "lines": {"L1": {"paid": 900}}}
+    fill(real, same)
+    assert same == {"id": "HO-1", "lines": {"L1": {"sku": "A", "paid": 900, "refunded": 0}}}
     assert same_shape({"ticket": {"id": 1}}, {}) == ["ticket is missing"]
 
 
