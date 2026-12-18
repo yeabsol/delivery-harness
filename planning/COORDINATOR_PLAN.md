@@ -8,7 +8,7 @@ Claude, Friday 18 December 2026, 17:00 EAT. All times EAT. Official deadline: Sa
 |---|---|
 | Interim (Halden, 94 in Sim Hours) | Submitted |
 | Friday run on Larkspur Pantry, marked with "Submit this run to tenx" | Not started, 0 attempts used |
-| Sandbox | Dropped (D39, D43) |
+| Sandbox | Dropped (D39, D48) |
 | Code: README, DESIGN, CLAIMS, RESULTS, RELEASES, ledger, conversations, deliveries, product repositories | README only |
 | Interview | Needs confirmation in the portal |
 
@@ -40,7 +40,7 @@ answer and has to be disclosed in CLAIMS.
 
 ## Open points
 
-1. Attempts left: 5 or 3 (D45).
+1. Attempts left: 5 or 3 (D50).
 2. Is a direct-answer fallback allowed for the final?
 3. Q27: the revised written instructions for the final submission.
 4. Specialist security review: no access confirmed and no review found in the repository.
