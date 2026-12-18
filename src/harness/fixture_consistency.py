@@ -9,6 +9,7 @@ from typing import Any
 from .approvals import snake
 from .identity import _mentions, distinctive, identities, named_in_payment
 
+_TEXT_FIELDS = ("text", "body", "content")
 _ACTOR = re.compile(r"^(?:from|sender|author|requester)(?:_(?:id|email|address))?$")
 _OWNER = re.compile(r"^(?:owner|customer|member|borrower|account|client|buyer|claimant|user|recipient|email)(?:_(?:id|email|address))?$")
 _READ_SUFFIX = re.compile(r"_(?:provided|mentioned|given|stated|extracted|from_text)$")
@@ -91,9 +92,31 @@ def _nodes(value: Any) -> Iterator[dict[str, Any]]:
             yield from _nodes(child)
 
 
+def message_defaults(base: Any, supplied: Any) -> Any:
+    """Keep discovery metadata, but do not add stale aliases for a message the examiner rewrote."""
+    if not (isinstance(base, dict) and isinstance(supplied, dict)
+            and (_has_contact(base, _ACTOR) or _has_contact(supplied, _ACTOR))):
+        return base
+
+    explicit = {value for node in _nodes(supplied) for key in _TEXT_FIELDS
+                if isinstance(value := node.get(key), str)}
+    if not explicit:
+        return base
+
+    def without_stale_words(value):
+        if isinstance(value, list):
+            return [without_stale_words(item) for item in value]
+        if isinstance(value, dict):
+            return {key: without_stale_words(item) for key, item in value.items()
+                    if not (key in _TEXT_FIELDS and isinstance(item, str) and item.strip() and item not in explicit)}
+        return value
+
+    return without_stale_words(base)
+
+
 def _text(record: dict[str, Any]) -> str:
     for node in _nodes(record):
-        for key in ("text", "body", "content"):
+        for key in _TEXT_FIELDS:
             if isinstance(text := node.get(key), str) and text.strip():
                 return text
     return ""

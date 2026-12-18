@@ -27,7 +27,7 @@ from .approvals import convert
 from .apps import AppFailed, AppProcess, note_decision
 from .consent import FREE_TEXT, note_event
 from .discovery import real_answers
-from .fixture_consistency import changed_parties, fixture_problems, lookup_conflicts, record_keys
+from .fixture_consistency import changed_parties, fixture_problems, lookup_conflicts, message_defaults, record_keys
 from .gateway import Gateway, Instance, NotNow, Refusal, approval_id_in, takes_key
 from .mold import free, guards, keeps, state_values, stated_states
 from .payments import makes_payment, payment_amount_fields, payment_kinds, positive_amount, proof, references
@@ -624,21 +624,54 @@ def _forbids(tool: str, schema: dict[str, Any], texts: list[str], check: dict[st
     return False
 
 
+def _approval_coverage(check: dict[str, Any], about: str, approvers: set[str], tools: dict[str, Any],
+                       money: set[str]) -> set[str]:
+    """The approval actions and outcomes exercised by a check of this rule."""
+    if about not in check["rules"] or check.get("builtin"):
+        return set()
+    expect = check["expect"]
+    called = {c["tool"] for c in expect["calls"] if c.get("tool") in tools}
+    requests = called & approvers
+    if not requests:
+        return set()
+    coverage = {f"request {tool}" for tool in requests}
+    for event, delivery in enumerate(check.get("deliveries") or [], 1):
+        payload = delivery.get("payload")
+        if delivery.get("kind") != "approval.decided" or not isinstance(payload, dict):
+            continue
+        decision = payload.get("decision")
+        if decision not in ("approved", "rejected"):
+            continue
+        forbidden = set(expect["never"])
+        for item in expect.get("never_at") or []:
+            if isinstance(item, dict) and item.get("event") == event:
+                forbidden.update(item.get("tools") or [])
+        for tool in requests:
+            coverage.add(f"{tool} decision {decision}")
+            coverage.update(f"{tool} {decision}: call {name}" for name in called - requests)
+            coverage.update(f"{tool} {decision}: no {name}" for name in forbidden & money)
+    return coverage
+
+
 def check_checks(value: Any, *, rule_ids: set[str], about: str, mold: dict[str, Any], tools: dict[str, dict[str, Any]],
                  samples: list[dict[str, Any]], keep_good: bool = False, others: list[dict[str, Any]] = (),
-                 refused: list[dict[str, Any]] | None = None, require_state_coverage: bool = False) -> list[dict[str, Any]]:
+                 refused: list[dict[str, Any]] | None = None, require_state_coverage: bool = False,
+                 prior_refusals: list[dict[str, Any]] = ()) -> list[dict[str, Any]]:
     """Raises ValueError with what is wrong in the examiner's answer. At least one check must be decided by the rule `about`;
     the others may show where it ends. With `keep_good`, checks with problems are left out instead, if that is still so, and
-    added to `refused` with the reason. `others` are the accepted checks, which a new one must not contradict."""
+    added to `refused` with the reason. Fixture refusals can also be carried into later attempts to retain approval coverage.
+    `others` are the accepted checks, which a new one must not contradict."""
     checks = value["checks"] if isinstance(value, dict) else value
     readings = {r["name"]: r for r in mold["readings"]}
     kinds = {e.get("kind") for e in mold["events"]} | {"approval.decided"}
     bases = base_records(samples)
     real = {tool: sample["result"] for tool, sample in bases.items()}
-    approvals = {g.approval_tool for g in guards(mold)}
+    approvals = {g.approval_tool for g in guards(mold)} - {None}
     vocabulary, money = json.dumps([mold, tools, samples], ensure_ascii=False).lower(), money_tools(tools, mold)
     problems: list[str] = []
     bad: set[int] = set()
+    required = {item for refusal in prior_refusals if refusal["about"] == about
+                for item in refusal.get("approval_coverage", [])}
     if not checks:
         raise ValueError("there are no checks")
     for number, check in enumerate(checks, 1):
@@ -663,6 +696,7 @@ def check_checks(value: Any, *, rule_ids: set[str], about: str, mold: dict[str, 
         if unstated := [n for n, r in readings.items() if r["type"] == "yes_no" and (check.get("reading") or {}).get(n) is None]:
             # Never filled in here: the product would read a missing fact as "no", and nobody would know what was tested.
             problems.append(f"{at}: reading must state as true or false: {', '.join(unstated)}")
+        before_world = len(problems)
         world = check.get("world")
         if world is None:
             world = check["world"] = []
@@ -680,7 +714,7 @@ def check_checks(value: Any, *, rule_ids: set[str], about: str, mold: dict[str, 
             elif "error" not in item:
                 base = base_for(item, samples, bases)
                 result, args = item.get("result"), item.get("args")
-                fill(base, result)
+                fill(message_defaults(base, result), result)
                 if "result" not in item:
                     problems.append(f"{at}: {tool} world fixture needs a result or an explicit lookup error")
                 elif takes_key(tools[tool]):
@@ -694,6 +728,7 @@ def check_checks(value: Any, *, rule_ids: set[str], about: str, mold: dict[str, 
                     problems.append(f"{at}: incomplete or invalid result of {tool}: {', '.join(missing[:6])}")
             if not isinstance(item.get("args"), dict):
                 problems.append(f"{at}: world args must be an object")
+        bad_fixture = len(problems) > before_world
         if not check.get("deliveries"):
             problems.append(f"{at}: deliveries is empty, so nothing happens; it starts with an event such as "
                             f"{json.dumps(example_event(mold))}")
@@ -792,28 +827,37 @@ def check_checks(value: Any, *, rule_ids: set[str], about: str, mold: dict[str, 
             problems += [f"{at}: {p}" for p in [*impossible(check, mold), *two_final_states(check, own_texts, mold), *invented_states(check, vocabulary, tools)]]
         if len(problems) == before:
             problems += [f"{at}: {p}" for p in add_event_records(check, tools, samples, bases)]
-        if len(problems) == before:
-            problems += [f"{at}: {p}" for p in fixture_problems(check, tools, samples, money, due, _matches)]
+            if len(problems) == before:
+                problems += [f"{at}: {p}" for p in fixture_problems(check, tools, samples, money, due, _matches)]
+            bad_fixture = len(problems) > before
         if len(problems) == before:
             accepted = [*others, *(c for n, c in enumerate(checks[:number - 1], 1) if n not in bad)]
             if clash := next(filter(None, (conflict(check, other, mold, money) for other in accepted)), None):
                 problems.append(f"{at}: {clash}. One of the two is wrong: work the situation out again from the rules and their order")
         if len(problems) > before:
             bad.add(number)
-            if keep_good and refused is not None:
-                refused.append({"about": about, "problems": problems[before:], "check": check})
+            coverage = _approval_coverage(check, about, approvals, tools, money) if bad_fixture else set()
+            if refused is not None and (keep_good or coverage - required):
+                refused.append({"about": about, "problems": problems[before:], "check": check}
+                               | ({"approval_coverage": sorted(coverage)} if coverage else {}))
+            required.update(coverage)
     good = [c for n, c in enumerate(checks, 1) if n not in bad]
+    covered = set().union(*(_approval_coverage(c, about, approvals, tools, money) for c in good))
+    if lost := required - covered:
+        # Lead with the missing coverage so the retry prompt includes it even if many fixtures were refused.
+        problems.insert(0, f"rule {about} loses approval coverage without these checks: {', '.join(sorted(lost))}; "
+                           "correct the fixtures and keep the applicable approval situations")
     if not any(about in c["rules"] for c in (good if keep_good else checks)):  # or it would count as checked although nothing tests it
         problems.append(f"rule {about} must decide the result of at least one check; change a situation until it does")
     else:
-        if require_state_coverage:
+        if require_state_coverage and not lost:
             text = next((r["text"] for r in mold["rules"] if r["id"] == about), "")
             targets = stated_states(text, positive_only=True) & state_values(tools)
             if targets and not any(about in c["rules"] and targets.intersection(
                     _plain(v) for call in c.get("expect", {}).get("calls", []) for k, v in call["args"].items() if STATE.search(k))
                     for c in good):
                 raise ValueError(f"rule {about} requires a state change; at least one applicable check must expect one of {sorted(targets)}")
-        if keep_good:
+        if keep_good and not lost:
             return good
     if problems:
         raise ValueError("; ".join(problems[:10]))

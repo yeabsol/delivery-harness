@@ -701,6 +701,43 @@ def test_one_order_goes_from_discovery_to_a_running_version_and_serves_a_shift(t
 
 
 @linux
+@pytest.mark.parametrize("repair", [False, True])
+def test_invalid_approval_fixtures_cannot_leave_only_the_at_limit_check(tmp_path, repair):
+    class ApprovalFixtures(ScriptedModels):
+        approval_answers = 0
+
+        def answer(self, prompt):
+            if "You test a software product" not in prompt or "for rule R2:" not in prompt:
+                return super().answer(prompt)
+            self.approval_answers += 1
+            checks = fresh(CHECKS["R2"])
+            if self.approval_answers == 1:
+                for case in checks[1:]:
+                    case["world"][0]["result"]["message"]["from"] = "someone.else@example.test"
+                return {"checks": checks}
+            # The later answer must restore the missing coverage, including on the gate's second examination.
+            return {"checks": checks if repair else checks[:1]}
+
+    bypass = GOOD.replace('    if amount > 12000:\n', '    if amount > 12000:\n'
+                          '        return finish(ctx, message_id, "with_staff", "", "R2")\n', 1)
+    assert bypass != GOOD
+    models, world = ApprovalFixtures(), RehearsalWorld()
+    run = asyncio.run(build(tmp_path, ScriptedBuilder(GOOD if repair else bypass), models, world))
+    gates = json.loads((run["folder"] / "gates.json").read_text())
+    refused = json.loads((run["folder"] / "refused-checks.json").read_text())
+    assert {r["check"]["title"] for r in refused if r["about"] == "R2"} == {"approved", "rejected"}
+    assert any("loses approval coverage" in prompt and "decision approved" in prompt and
+               "decision rejected" in prompt for _, prompt in models.seen)
+    if repair:
+        assert models.approval_answers == 2 and run["status"]["state"] == "live"
+        assert gates[-1]["released"] and len(run["releases"]) == 1
+    else:
+        assert models.approval_answers == 6 and run["status"]["state"] == "failed"
+        assert not run["releases"] and world.completed is None
+        assert all(not gate["released"] and gate["rules_without_check"] == ["R2"] for gate in gates)
+
+
+@linux
 def test_a_change_goes_live_beside_the_old_version_without_losing_a_request(tmp_path):
     """The old version serves during the build, a case that it opened is finished by the new one, and only changed rules get new checks."""
     builder, models, world = ScriptedBuilder(GOOD, CHANGED), ScriptedModels(), RehearsalWorld()

@@ -129,6 +129,35 @@ def test_changing_the_sender_does_not_import_the_old_records_text():
         checked(scenario(invoice=OTHER, notice=notice))
 
 
+@pytest.mark.parametrize(("container", "missing", "words"), [
+    ("message", "body", "Please refund invoice I-100 today."),
+    ("message", "body", ""),
+    ("message", "body", "Please refund invoice I-100."),
+    ("outer", "message.content", "Please refund invoice I-100 today."),
+])
+def test_a_changed_message_does_not_copy_stale_text_aliases(container, missing, words):
+    sample = NOTICE | {"body": "An old message.", "message": {"content": NOTICE["body"]}}
+    samples = [fixture(READ, {"notice_id": "N-100"}, sample), *SAMPLES[1:]]
+    notice = {"notice_id": "N-100", "message": {"content": words}} if container == "message" else {
+        "notice_id": "N-100", "body": words}
+    options = dict(rule_ids={"R1"}, about="R1", mold=MOLD, tools=TOOLS, samples=samples)
+    with pytest.raises(ValueError, match=f"incomplete or invalid result of {READ}: ") as error:
+        check_checks({"checks": [scenario(notice=notice)]}, **options)
+    assert f"{missing} is missing" in str(error.value)
+    assert "identifier was provided" not in str(error.value)
+    assert sample["body"] == "An old message." and sample["message"]["content"] == NOTICE["body"]
+
+
+def test_the_examiner_can_complete_both_aliases_after_the_fixture_feedback():
+    sample = NOTICE | {"message": {"content": NOTICE["body"]}}
+    samples = [fixture(READ, {"notice_id": "N-100"}, sample), *SAMPLES[1:]]
+    words = "Please refund invoice I-100 today."
+    notice = {"notice_id": "N-100", "body": words, "message": {"content": words}}
+    result = check_checks({"checks": [scenario(notice=notice)]}, rule_ids={"R1"}, about="R1",
+                          mold=MOLD, tools=TOOLS, samples=samples)[0]["world"][1]["result"]
+    assert result == notice | {"sender": NOTICE["sender"]}
+
+
 def test_explicitly_missing_ownership_cannot_support_a_positive_check():
     notice = NOTICE | {"body": "Please refund I-200.", "sender": {"email": "other@example.test"}}
     with pytest.raises(ValueError, match="does not establish that the message sender owns"):

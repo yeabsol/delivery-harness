@@ -389,7 +389,7 @@ class Pipeline:
             async with self._stage(order, "examine", route="examine") as entry:
                 entry["note"] = f"rule {rule['id']}"
                 try:
-                    written = await examiner.write(rule, entry["call"], _settled(checks, mold, new))
+                    written = await examiner.write(rule, entry["call"], _settled(checks, mold, new), prior_refusals=refused)
                 except ModelError as error:
                     # The rule stays without a check, which the gate does not accept. It is tried once more there.
                     log.warning("no check for rule %s: %s", rule["id"], error)

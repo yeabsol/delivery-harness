@@ -35,7 +35,8 @@ How it works:
 - "deliveries" is never empty: the first event starts the situation. Its payload names the record that it is about.
 - "world": provide the records needed for this situation. An omitted field can only come from discovery of the same lookup or record.
   BASE RECORDS illustrate shape, not defaults for other records. Give complete results for new records, including text, sender,
-  ownership fields, amounts, dates, flags and states where present. State a missing event record as an explicit lookup error.
+  ownership fields, amounts, dates, flags and states where present. When you change the message, supply its text in every
+  field where the service returns that text. State a missing event record as an explicit lookup error.
   A changing service works by itself; name it in "world" only to refuse: {"tool": "...", "args": {}, "error": "out_of_stock"}.
 - The identities must agree between the payload, lookup, result, message, reading and expected actions. Establish ownership in the
   fixture when expecting a payment or its approval. To test a mismatch, show the mismatched facts explicitly and expect no payment or approval.
@@ -101,7 +102,8 @@ class Examiner:
             "BASE RECORDS (discovery samples, with their actual lookup arguments)\n" + "\n".join(f"{s['tool']} {json.dumps(s['arguments'])} -> {json.dumps(s['result'])[:900]}" for s in reads),
             "EVENT, an example\n" + json.dumps(example_event(self.mold))])
 
-    async def write(self, rule: dict[str, Any], call: For, others: list[dict[str, Any]] = ()) -> list[dict[str, Any]]:
+    async def write(self, rule: dict[str, Any], call: For, others: list[dict[str, Any]] = (),
+                    prior_refusals: list[dict[str, Any]] = ()) -> list[dict[str, Any]]:
         amount = ("three checks: one where the rule applies, one exactly at its limit, one just beyond the limit"
                   if rule["kind"] in ("decision", "money", "safety") else "one or two checks")
         tried = 0
@@ -109,17 +111,19 @@ class Examiner:
         def check(value: Any) -> list[dict[str, Any]]:
             nonlocal tried
             tried += 1
-            return self._check(value, rule["id"], others, keep_good=tried == 3, require_state_coverage=True)
+            return self._check(value, rule["id"], others, keep_good=tried == 3, require_state_coverage=True,
+                               prior_refusals=[*prior_refusals, *self.refused])
 
         return await self.router.complete_json(
             "examine", f"{TASK}\n\n{self._background()}\n\nWrite {amount} for rule {rule['id']}: {rule['text']}",
             check, call=call, max_tokens=3600)
 
     def _check(self, value: Any, about: str, others: list[dict[str, Any]] = (), keep_good: bool = False,
-               require_state_coverage: bool = False) -> list[dict[str, Any]]:
+               require_state_coverage: bool = False, prior_refusals: list[dict[str, Any]] = ()) -> list[dict[str, Any]]:
         return check_checks(value, rule_ids={r["id"] for r in self.mold["rules"]}, about=about, mold=self.mold,
                             tools=self.tools, samples=self.samples, keep_good=keep_good,
-                            others=others, refused=self.refused, require_state_coverage=require_state_coverage)
+                            others=others, refused=self.refused, require_state_coverage=require_state_coverage,
+                            prior_refusals=prior_refusals)
 
     async def look_again(self, check: dict[str, Any], results: list[Result],
                          call: For, second: bool = False, others: list[dict[str, Any]] = ()) -> tuple[bool, str, dict[str, Any] | None]:
