@@ -4,5 +4,5 @@
 
 ## Only for Claude Code
 
-- Since 16 December 2026 Codex implements and you review its new work when asked. Do not change code unless asked. Do not declare a milestone complete: the coordinator does that.
+- Since 18 December 2026, 16:29 EAT, you coordinate and implement, and Codex reviews your new work independently. Never approve your own code. Rehearsals, deployments, pushes and graded runs need the owner's authorization.
 - End every milestone report with a short interview preparation section: what was built, why it matters, how it works, and which official requirements it meets.
