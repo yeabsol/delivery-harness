@@ -50,7 +50,22 @@ def test_the_other_saved_checks_are_still_accepted():
     bad = {"R10-1", "R8-1", "R8-3", "R9-1"}  # R9-1: see rehearsal_l_corrections.json
     accepted = []
     for name in sorted(SAVED.keys() - bad):
-        accepted += look(saved(name), about=name.partition("-")[0] if name.partition("-")[0] in SAVED[name]["rules"] else SAVED[name]["rules"][0],
+        check = saved(name)
+        if name in {"R2-1", "R2-2"}:
+            # Q5 requires determining whether the member's email identifies a unique loan. It does not ban reading a loan.
+            with pytest.raises(ValueError, match="cited rules do not forbid loans_get"):
+                look(saved(name), about="R2")
+            check["expect"]["never"].remove("loans_get")
+        if name in {"R6-2", "R7-3"}:
+            # R9 is the source of the wait-time restrictions; the payment and completion rules alone do not prohibit replies.
+            with pytest.raises(ValueError, match="cited rules do not forbid desk_reply"):
+                look(saved(name), about=check["rules"][0])
+            check["rules"].append("R9")
+        if name == "R7-3":
+            # R10 requires the reply after approval. R9 only forbids it at the request, so an all-delivery ban is inconsistent.
+            check["expect"]["never"].remove("desk_reply")
+            check["expect"]["never_at"] = [{"event": 1, "tools": ["desk_reply"]}]
+        accepted += look(check, about=name.partition("-")[0] if name.partition("-")[0] in check["rules"] else check["rules"][0],
                          others=accepted)
     assert {c["id"] for c in accepted} == SAVED.keys() - bad and len(accepted) == 21
 

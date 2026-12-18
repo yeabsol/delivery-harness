@@ -3,7 +3,7 @@
 import asyncio
 
 import pytest
-from test_pipeline import MOLD, PAY, STATUS, TOOLS, desk, fresh, rule, situation
+from test_pipeline import ASK, MOLD, PAY, STATUS, TOOLS, decided, desk, fresh, rule, situation
 from test_shared_improvements import Talk, desk as discovery_desk
 
 from harness.checks import check_checks
@@ -123,3 +123,52 @@ def test_missing_citations_do_not_retry_the_plan_or_become_evidence(tmp_path):
     assert router.calls == 1 and set(topics) == set(TOPICS) and topics["T1"] == "Q1"
     assert all(topics[t].startswith("NOT SETTLED") for t in TOPICS if t != "T1")
     assert topic_problem("Q1", [{"seq": 1, "answer": "Ask a colleague."}], set()) is not None
+
+
+@pytest.mark.parametrize("wording", [
+    "While you wait for an approval leave it as it is.",
+    "While you wait for an approval, leave the message status as it is and do not answer further.",
+    "Until the approval decision arrives, keep the status untouched.",
+    "While the approval is pending, never touch the case status.",
+    "While waiting for approval, do not change it.",
+    "Keep the status unchanged pending approval.",
+])
+@pytest.mark.parametrize("decision", ["approved", "rejected"])
+def test_pending_status_prohibition_applies_on_request_but_not_on_decision(wording, decision):
+    mold = fresh(MOLD)
+    mold["rules"].append(rule("R7", wording))
+    check = situation("approval wait", ["R2", "R7"], {"deposit": 20000}, [(ASK, {"amount": 20000})],
+                      more=[decided(decision)])
+    check["expect"]["never_at"] = [{"event": 1, "tools": [STATUS]}]
+    assert checked(check, mold, about="R7")["expect"]["never_at"] == check["expect"]["never_at"]
+    check["expect"]["never_at"][0]["event"] = 2
+    with pytest.raises(ValueError, match="do not forbid desk_set_status at delivery 2"):
+        checked(check, mold, about="R7")
+
+
+def test_pending_status_prohibition_starts_at_the_actual_request_and_survives_another_delivery():
+    mold = fresh(MOLD)
+    mold["events"].append({"kind": "document.received"})
+    mold["rules"].append(rule("R7", "While an approval is pending, keep the message status unchanged."))
+    document = {"kind": "document.received", "now": "2027-01-12T13:00:00Z", "payload": {"message_id": "m1"}}
+    later = document | {"now": "2027-01-12T14:00:00Z"}
+    check = situation("evidence triggers a request", ["R2", "R7"], {"deposit": 20000}, [(ASK, {"amount": 20000})],
+                      more=[document, later])
+    check["expect"]["calls"][0]["event"] = 2
+    check["expect"]["never_at"] = [{"event": event, "tools": [STATUS]} for event in (2, 3)]
+    assert checked(check, mold, about="R7")["expect"]["never_at"] == check["expect"]["never_at"]
+    check["expect"]["never_at"].append({"event": 1, "tools": [STATUS]})
+    with pytest.raises(ValueError, match="do not forbid desk_set_status at delivery 1"):
+        checked(check, mold, about="R7")
+
+
+@pytest.mark.parametrize("wording", [
+    "While waiting for approval, leave the refund amount unchanged.",
+    "While waiting for approval, do not keep the status unchanged.",
+])
+def test_unrelated_or_negated_preservation_does_not_authorize_status_prohibition(wording):
+    mold = fresh(MOLD)
+    mold["rules"].append(rule("R7", wording))
+    check = situation("approval wait", ["R2", "R7"], {"deposit": 20000}, [(ASK, {"amount": 20000})], never=[STATUS])
+    with pytest.raises(ValueError, match="do not forbid desk_set_status"):
+        checked(check, mold, about="R7")

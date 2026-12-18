@@ -537,23 +537,58 @@ def _number(value: Any) -> bool:
     return isinstance(value, (int, float)) and not isinstance(value, bool)
 
 
-def _forbids(tool: str, schema: dict[str, Any], texts: list[str], check: dict[str, Any], mold: dict[str, Any], event: int) -> bool:
+_KEEP_STATE = re.compile(r"\b(?:leave|keep)\s+(?P<subject>[^.;,]{1,40}?)\s+"
+                         r"(?:as it is|as is|unchanged|untouched|where it is|as before)\b", re.I)
+_DO_NOT_CHANGE_IT = re.compile(r"\b(?:not|never)\s+(?:\w+\s+){0,3}?(?:change|touch|alter|update)\s+it\b", re.I)
+
+
+def _approval_pending(check: dict[str, Any], approvals: set[str], due: list[tuple[int, int] | None], event: int) -> bool:
+    """Only a request due by this delivery can put its case in the approval wait."""
+    awaiting = [window[1] for call, window in zip(check["expect"]["calls"], due)
+                if call["tool"] in approvals and window is not None and window[1] <= event - 1]
+    decided = set()
+    for place, delivery in enumerate(check["deliveries"][:event]):
+        payload = delivery["payload"]
+        if delivery["kind"] != "approval.decided" or payload.get("decision") not in ("approved", "rejected"):
+            continue
+        existing = sum(at < place for at in awaiting)
+        if existing:
+            reference = str(payload.get("approval_id") or "")
+            numbered = re.fullmatch(r"\$approval_(\d+)", reference)
+            if not numbered or 1 <= int(numbered[1]) <= existing:
+                decided.add(reference)
+    return len(awaiting) > len(decided)
+
+
+def _forbids(tool: str, schema: dict[str, Any], texts: list[str], check: dict[str, Any], mold: dict[str, Any],
+             event: int, pending: bool) -> bool:
     """A non-financial prohibition needs a rule that actually forbids the action at this delivery."""
     names = [re.escape(word) for word in re.split(r"[_ -]+", tool) if len(word) > 2]
     actions = [re.escape(tool), r"\s+".join(names[-2:])] if names else [re.escape(tool)]
     fields = schema["input_schema"].get("properties") or {}
-    if any(STATE.search(name) for name in fields):
-        actions.append(r"(?:set|change|update|move|mark|alter)\b[^.;,]{0,35}\b(?:status|state|stage)")
-    if re.search(r"reply|answer|notify|message|email", tool, re.I) and not any(STATE.search(name) for name in fields):
+    changes_state = any(STATE.search(name) for name in fields)
+    if changes_state:
+        actions.append(r"(?:set|change|update|move|mark|alter|touch)\b[^.;,]{0,35}\b(?:status|state|stage)")
+    elif re.search(r"reply|answer|notify|message|email", tool, re.I):
         actions.append(r"(?:reply|respond|answer|notify|email|send\s+(?:a\s+)?message)")
     forbidden = re.compile(r"\b(?:not|never|do not|don't|must not|no)\s+(?:\w+\s+){0,4}?(?:" + "|".join(actions) + r")\b", re.I)
     here = check | {"deliveries": [check["deliveries"][event - 1]]}
     for text in texts:
         for sentence in re.split(r"[.;!?](?:\s+|$)", text):
-            if misplaced(sentence, here, mold):
+            waiting = bool(_WHILE_OPEN.search(sentence) or re.search(r"\b(?:pending|awaiting) (?:an? |the )?(?:approval|decision)\b", sentence))
+            if misplaced(sentence, here, mold) or waiting and not pending:
                 continue
-            if any(forbidden.search(clause) for clause in re.split(r"[,;]|\b(?:and|but|then)\b", sentence)):
-                return True
+            for clause in re.split(r"[,;]|\b(?:and|but|then)\b", sentence):
+                if forbidden.search(clause):
+                    return True
+                if changes_state:
+                    if waiting and _DO_NOT_CHANGE_IT.search(clause):
+                        return True
+                    keep = _KEEP_STATE.search(clause)
+                    if keep and not _NEGATION.search(clause[:keep.start()]) and (
+                        STATE.search(keep["subject"]) or waiting and re.fullmatch(r"(?:the )?(?:it|case|record|message|ticket)", keep["subject"], re.I)
+                    ):
+                        return True
     return False
 
 
@@ -688,18 +723,24 @@ def check_checks(value: Any, *, rule_ids: set[str], about: str, mold: dict[str, 
                 problems.append(f'{at}: each entry of never_at needs "event", the number of a delivery, and "tools"')
         check["expect"] |= {"never_at": expect["never_at"]} if expect.get("never_at") else {}
         if len(problems) == before:
-            prohibited = [(name, event) for name in check["expect"]["never"] for event in range(1, len(check["deliveries"]) + 1)]
-            prohibited += [(name, item["event"]) for item in check["expect"].get("never_at") or [] for name in item["tools"]]
-            for name, event in dict.fromkeys(prohibited):
-                if name not in money and not _forbids(name, tools[name], own_texts, check, mold, event):
-                    problems.append(f"{at}: the cited rules do not forbid {name} at delivery {event}; cite an applicable rule that explicitly "
-                                    "forbids it, or leave this prohibition out")
-        if len(problems) == before and None in (due := when_due(check, mold)):
-            unclear = sorted({c["tool"] for c, d in zip(check["expect"]["calls"], due) if d is None})
-            problems.append(f'{at}: there are several deliveries, so say in "event" of each expected call at which one it has to happen, counted from 1: {unclear}')
+            problems += [f"{at}: {p}" for p in pretended_approval(check, mold)]
         if len(problems) == before:
-            problems += [f"{at}: {p}" for p in [*impossible(check, mold), *two_final_states(check, own_texts, mold), *invented_states(check, vocabulary, tools),
-                                                  *pretended_approval(check, mold)]]
+            due = when_due(check, mold)
+            if None in due:
+                unclear = sorted({c["tool"] for c, d in zip(check["expect"]["calls"], due) if d is None})
+                problems.append(f'{at}: there are several deliveries, so say in "event" of each expected call at which one it has to happen, counted from 1: {unclear}')
+            else:
+                prohibited = [(name, event) for name in check["expect"]["never"] for event in range(1, len(check["deliveries"]) + 1)]
+                prohibited += [(name, item["event"]) for item in check["expect"].get("never_at") or [] for name in item["tools"]]
+                for name, event in dict.fromkeys(prohibited):
+                    if name in money:
+                        continue
+                    pending = _approval_pending(check, approvals - {None}, due, event)
+                    if not _forbids(name, tools[name], own_texts, check, mold, event, pending):
+                        problems.append(f"{at}: the cited rules do not forbid {name} at delivery {event}; cite an applicable rule that explicitly "
+                                        "forbids it, or leave this prohibition out")
+        if len(problems) == before:
+            problems += [f"{at}: {p}" for p in [*impossible(check, mold), *two_final_states(check, own_texts, mold), *invented_states(check, vocabulary, tools)]]
         if len(problems) == before:
             add_event_records(check, tools, samples, bases)
             accepted = [*others, *(c for n, c in enumerate(checks[:number - 1], 1) if n not in bad)]

@@ -139,6 +139,8 @@ def due(rule, event=None, quoted=True):
     mold["events"].append({"kind": "document.received"})
     mold["rules"][6]["text"] = rule
     check = deepcopy(CORRECTED)
+    # This fixture replaces R9 with an approval-request timing rule. It no longer cites a rule that forbids replies or state changes.
+    check["expect"]["never"] = ["loans_refund_deposit"]
     check["deliveries"][1]["kind"] = "document.received"
     call = check["expect"]["calls"][0]
     call.pop("demanded_by", None)
