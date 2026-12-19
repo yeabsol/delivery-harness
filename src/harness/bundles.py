@@ -98,6 +98,48 @@ class BundleSet:
         return next((b for b in self.bundles if b.id == name), None)
 
 
+def projected_lookups(bundle: Bundle, tools: dict[str, dict[str, Any]], samples: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """Fill a sampled owner-list lookup from independently read records of this bundle."""
+    if len(bundle.party) != 1:
+        return []
+    email, = bundle.party
+    shapes: dict[str, set[tuple[str, str | None, str, frozenset[str]] | None]] = {}
+    for sample in real_answers(samples):
+        name, args, result = sample["tool"], sample["arguments"], sample["result"]
+        schema = tools.get(name)
+        if not schema or takes_key(schema) or len(args) != 1:
+            continue
+        key, value = next(iter(args.items()))
+        if schema["input_schema"].get("required") != [key] or not isinstance(value, str) or not EMAIL.fullmatch(value):
+            continue
+        examples = shapes.setdefault(name, set())
+        wrapper = next(iter(result)) if isinstance(result, dict) and len(result) == 1 else None
+        rows = result[wrapper] if wrapper else result
+        if not isinstance(rows, list) or not rows or not all(isinstance(row, dict) and row.keys() == rows[0].keys() for row in rows):
+            examples.add(None)
+            continue
+        owners = [column for column in rows[0] if "email" in snake(column).split("_")
+                  and all(isinstance(row[column], str) and row[column].casefold() == value.casefold() for row in rows)]
+        examples.add((key, wrapper, owners[0], frozenset(rows[0])) if len(owners) == 1 else None)
+
+    projected = []
+    for name, examples in shapes.items():
+        if len(examples) != 1 or None in examples:
+            continue
+        key, wrapper, owner, columns = next(iter(examples))
+        if any(u.tool == name and str(u.args.get(key, "")).casefold() == email for u in bundle.units):
+            continue
+        records = [u.result for u in bundle.mine if u.role == "owned" and u.tool != name and u.args
+                   and isinstance(u.result, dict) and u.result.keys() == columns
+                   and isinstance(u.result[owner], str) and u.result[owner].casefold() == email
+                   and all(u.result.get(k) == v for k, v in u.args.items())]
+        if records:
+            records = list({json.dumps(row, sort_keys=True): row for row in records}.values())
+            projected.append({"tool": name, "args": {key: records[0][owner]},
+                              "result": copy.deepcopy({wrapper: records} if wrapper else records)})
+    return projected
+
+
 def _short(value: Any, limit: int) -> Any:
     text = json.dumps(value, ensure_ascii=False)
     return value if len(text) <= limit else text[:limit] + "..."

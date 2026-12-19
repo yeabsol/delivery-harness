@@ -10,10 +10,11 @@ exist. The reason it gives is exact, because the examiner gets it back to correc
 from __future__ import annotations
 
 import copy
+import math
 import re
 from typing import Any
 
-from .bundles import PLACEHOLDER, Bundle, BundleError, BundleSet, id_names, literal_values, nodes, paid, render, scalars, vary
+from .bundles import PLACEHOLDER, Bundle, BundleError, BundleSet, id_names, literal_values, nodes, paid, projected_lookups, render, scalars, vary
 from .checks import AMOUNT, STATE, _approval_coverage, calculate, money_tools
 from .gateway import takes_key
 from .mold import guards, state_values, stated_states
@@ -81,6 +82,7 @@ def make_check(template: Any, *, bundles: BundleSet, mold: dict[str, Any], tools
         if not isinstance(message, str) or not message.strip():
             raise BundleError("message must be text")
         _replace_text(world[varied.units.index(anchor)]["result"], old, message)
+    world.extend(projected_lookups(varied, tools, samples))
     deliveries = _deliveries(template.get("deliveries"), bundle, varied, used)
     reading = render(template.get("reading") or {}, varied, used)
     expect = _calculated(render(template.get("expect") or {}, varied, used), "expect")
@@ -127,19 +129,22 @@ def _deliveries(given: Any, bundle: Bundle, varied: Bundle, used: set[str]) -> l
 def _amounts(check: dict[str, Any], varied: Bundle) -> None:
     """Amounts are positive, and no payment is above what the sender paid."""
     ceiling = paid(varied)
-    places = [(f"{c.get('tool')}.{k}", v) for c in check["expect"].get("calls") or [] if isinstance(c, dict)
-              for k, v in (c.get("args") or {}).items() if AMOUNT.search(k)]
-    places += [(f"decision {k}", v) for d in check["deliveries"][1:] if d.get("kind") == APPROVAL
-               for k, v in d["payload"].items() if AMOUNT.search(k)]
-    for where, value in places:
+    places = [(f"{c.get('tool')}.{k}", c["args"], k)
+              for c in check["expect"].get("calls") or [] if isinstance(c, dict)
+              for k in (c.get("args") or {}) if AMOUNT.search(k)]
+    places += [(f"decision {k}", d["payload"], k) for d in check["deliveries"][1:]
+               if d.get("kind") == APPROVAL for k in d["payload"] if AMOUNT.search(k)]
+    for where, container, key in places:
+        value = container[key]
         if isinstance(value, str) and re.fullmatch(r"\s*-?\d+(?:\.\d+)?\s*", value):
             value = float(value) if "." in value else int(value)
-        if isinstance(value, bool) or not isinstance(value, (int, float)):
+        if type(value) not in (int, float) or isinstance(value, float) and not math.isfinite(value):
             raise BundleError(f"{where} must be a number or a sum over placeholders, not {value!r}")
         if value <= 0:
             raise BundleError(f"{where} = {value} is not positive; a result of zero or less means that no payment is made")
         if ceiling is not None and value > ceiling:
             raise BundleError(f"{where} = {value} is above the {ceiling} that the sender paid, according to their records")
+        container[key] = value
 
 
 def _allowed(check: dict[str, Any], mold: dict[str, Any], tools: dict[str, dict[str, Any]]) -> None:

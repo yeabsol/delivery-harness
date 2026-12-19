@@ -4,13 +4,14 @@ The shop below sells coffee. Its customers have tickets, orders, a payment id an
 these names: the bundles come from the tool schemas, the events of the mold and the values that records share.
 """
 
+import asyncio
 import json
 from copy import deepcopy
 
 import pytest
 
 from harness.bundles import BundleError, build_bundles, id_names, paid, render, resolve, scalars, vary
-from harness.checks import check_checks
+from harness.checks import StandIn, check_checks
 from harness.templates import essential, make_check, uncovered
 
 READ, REFUND, ASK, STATUS = "shop_get_ticket", "shop_refund_payment", "shop_request_approval", "shop_set_ticket_status"
@@ -307,3 +308,30 @@ def test_a_rule_is_uncovered_until_a_valid_test_shows_each_essential_behaviour(f
     one = make(tpl(rules=["M1", "M3"]), found)
     assert uncovered(MOLD, TOOLS, {"M1": [one]}) == {
         "M2": ["applies", f"request {ASK}", f"{ASK} decision approved", f"{ASK} decision rejected"]}
+
+def test_owner_lookup_is_projected_only_from_that_bundles_records(found):
+    check = make(tpl(bundle="B2", vary=[{"record": "shop_get_order", "field": "total", "op": "shift_amount", "by": -500}]), found)
+    lookup = StandIn(check, TOOLS, SAMPLES, MOLD)
+    projected = asyncio.run(lookup.look("shop_find_orders", {"customer_email": "eli@example.test"}))
+    assert projected == {"orders": [O3 | {"total": 8500}]}
+    assert not lookup.missing
+    assert O3["total"] == 9000
+
+
+def test_owner_lookup_with_conflicting_shape_is_not_projected():
+    samples = [*SAMPLES, sample("shop_find_orders", {"customer_email": "nobody@example.test"}, {"order": O1})]
+    bundles = build_bundles(TOOLS, samples, MOLD)
+    check = make_check(tpl(bundle="B2"), bundles=bundles, mold=MOLD, tools=TOOLS, samples=samples, about="M1")
+    assert not any(item["tool"] == "shop_find_orders" and item["args"] == {"customer_email": "eli@example.test"}
+                   for item in check["world"])
+
+
+def test_template_keeps_numeric_amounts_in_calls_and_approval_deliveries(found):
+    events = [{}, {"kind": "approval.decided", "payload": {
+        "approval_id": "$approval_1", "decision": "approved", "amount": " 4001 ", "by": "reviewer",
+    }}]
+    calls = {"calls": [{"tool": REFUND, "args": {"payment_id": "{shop_get_order.payment_id}", "amount": "4001"}, "event": 2}]}
+    check = make(tpl(deliveries=events, expect=calls), found)
+    assert type(check["deliveries"][1]["payload"]["amount"]) is int
+    assert type(check["expect"]["calls"][0]["args"]["amount"]) is int
+    assert check["deliveries"][1]["payload"]["amount"] == check["expect"]["calls"][0]["args"]["amount"] == 4001
