@@ -17,7 +17,7 @@ from typing import Any
 
 from .approvals import convert
 from .bundles import PLACEHOLDER, Bundle, BundleError, BundleSet, id_names, literal_values, nodes, paid, projected_lookups, render, scalars, vary
-from .checks import AMOUNT, STATE, _approval_coverage, calculate, missing_required_states, money_tools, refuses
+from .checks import AMOUNT, STATE, _approval_coverage, calculate, missing_required_states, money_tools
 from .gateway import takes_key
 from .identity import FREE_TEXT
 from .mold import guards, state_values, stated_states
@@ -237,8 +237,6 @@ def tidy(check: Any, mold: dict[str, Any], tools: dict[str, dict[str, Any]]) -> 
             args = {k: v for k, v in (call.get("args") or {}).items() if not (FREE_TEXT.search(k) and isinstance(v, str) and "enum" not in fields.get(k, {}))}
             calls.append(call | {"args": args | {k: v for k, v in routes.get(call.get("tool"), {}).items() if k in args}})
         world = [w for w in check.get("world") or [] if not (w.get("tool") in tools and takes_key(tools[w["tool"]]) and "error" not in w)]
-        if calls:  # the examiner refuses the very call that it wants last: nothing is expected after the refusal, so the refusal is the slip
-            world = [w for w in world if not (refuses(w, calls[-1]) and not any(refuses(w, c) for c in calls[:-1]))]
         return complete_approval(check | {"world": world, "expect": expect | {"calls": calls}}, mold)
     except (KeyError, TypeError, AttributeError):
         return check
@@ -255,23 +253,6 @@ def state_calls(mold: dict[str, Any], tools: dict[str, dict[str, Any]], rule: st
             if field and takes_key(tool):
                 found.append({"tool": name, "args": {f: f"<{f}>" for f in schema.get("required") or [] if f not in (field, "idempotency_key")} | {field: state}})
     return found
-
-
-def show_state(check: Any, mold: dict[str, Any], tools: dict[str, dict[str, Any]], rule: str) -> Any:
-    """The last resort for a rule that demands a state: a check in which a yes_no fact is true and that names this rule first also expects that state. The
-    rule's own words demand it, so this asks more of the product, never less, and the result passes the same validation."""
-    try:
-        wanted = state_calls(mold, tools, rule, [check])
-        yes = {r["name"] for r in mold["readings"] if r.get("type") == "yes_no"}
-        payload = check["deliveries"][0]["payload"]
-        if len(wanted) != 1 or check["rules"][0] != rule or not any((check.get("reading") or {}).get(n) is True for n in yes):
-            return check
-        args = {k: payload[k] if v == f"<{k}>" else v for k, v in wanted[0]["args"].items()}
-        text = next(r["text"] for r in mold["rules"] if r["id"] == rule)
-        return check | {"expect": check["expect"] | {"calls": [*(check["expect"].get("calls") or []), {
-            "tool": wanted[0]["tool"], "args": args, "event": 1, "demanded_by": text}]}, "state_step": "added by the harness"}
-    except (KeyError, TypeError, IndexError, AttributeError, StopIteration):
-        return check
 
 
 def _place(check: dict[str, Any], mold: dict[str, Any]) -> dict[str, set[str]]:

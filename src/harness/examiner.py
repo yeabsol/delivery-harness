@@ -21,7 +21,7 @@ from .models import ModelError
 from .mold import guards
 from .records import amounts_text
 from .routing import For, Router
-from .templates import approval_siblings, drift, essential, make_check, show_state, state_calls, tidy, uncovered
+from .templates import approval_siblings, drift, essential, make_check, state_calls, tidy, uncovered
 
 log = logging.getLogger(__name__)
 TRIES = 4  # regenerations are bounded: the examiner gets the exact reasons this many times
@@ -142,11 +142,6 @@ request or a message that the rules require here, or if it demands words or a me
 _SAME = """ The corrected check must test the same situation: an amount below, at or above a limit stays on that side, and an event before or after a
 cutoff stays there."""
 AGAIN, AGAIN_BUNDLE = AGAIN + _SAME, AGAIN_BUNDLE + _SAME
-
-
-def _readable(check: Any) -> bool:
-    return isinstance(check, dict) and isinstance(check.get("rules"), list) and isinstance(check.get("expect"), dict) and all(
-        isinstance(c, dict) and isinstance(c.get("args"), dict) for c in check["expect"].get("calls") or [])
 
 
 class CheckDoubted(ModelError):
@@ -311,8 +306,6 @@ class Examiner:
             tried += 1
             found = value["checks"] if isinstance(value, dict) else value
             value = {"checks": [tidy(c, self.mold, self.tools) for c in found]} if isinstance(found, list) else value
-            if tried == TRIES and isinstance(found, list) and state_calls(self.mold, self.tools, rule["id"], [*pool, *(c for c in value["checks"] if _readable(c))]):
-                value = {"checks": [show_state(c, self.mold, self.tools, rule["id"]) for c in value["checks"]]}
             earlier = [*prior_refusals, *self.refused]
             try:
                 good = self._check(deepcopy(value), rule["id"], pool, require_state_coverage=True, prior_refusals=earlier)
@@ -321,8 +314,10 @@ class Examiner:
                     raise ValueError(f"rule {rule['id']} still has no valid check for: {', '.join(lost)}; write complete checks with deliveries and expected "
                                      "calls that show them. A builtin alone shows no approval")
                 return good
-            except ValueError:  # the answer with the most valid checks is kept, whatever becomes of the next one
+            except ValueError as error:  # the answer with the most valid checks is kept, whatever becomes of the next one
                 kept = max(kept, self._valid(value, rule["id"], pool), key=len)
+                if "requires a state change" in str(error):  # the exact call once more, for a situation in which the rule itself applies
+                    raise ValueError(f"{error}.{self._state_duty(rule['id'], pool)}") from None
                 raise
 
         try:

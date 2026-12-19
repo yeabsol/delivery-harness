@@ -5,12 +5,15 @@ import asyncio
 import json
 from types import SimpleNamespace
 
+import pytest
+
 from harness.checks import impossible, missing_required_states
 from harness.discovery import DIRECT_MONEY, DIRECT_WORDS, MOLD as MOLD_PROMPT, WHY_DIRECT
 from harness.examiner import TRIES, Examiner
+from harness.models import ModelError
 from harness.records import amounts_text, drop_harness_notes
 from harness.routing import For
-from harness.templates import drift, show_state, state_calls, tidy, uncovered
+from harness.templates import drift, state_calls, tidy, uncovered
 from test_shared_improvements import Talk, desk
 
 TEXT = {"type": "string"}
@@ -81,14 +84,6 @@ def test_the_examiner_is_told_the_exact_call_for_a_state_that_a_rule_demands():
     assert state_calls(SAFETY, DESK, "R7", [done]) == []
 
 
-def test_at_last_the_harness_adds_the_state_only_where_the_rule_applies():
-    made = show_state(unsafe(), SAFETY, DESK, "R7")
-    assert made["expect"]["calls"][0]["args"] == {"ticket_id": "T1", "status": "open"} and not missing_required_states(SAFETY, DESK, "R7", [made])
-    assert show_state(unsafe(False), SAFETY, DESK, "R7") == unsafe(False)
-    other = unsafe() | {"rules": ["R1", "R7"]}
-    assert show_state(other, SAFETY, DESK, "R7") == other
-
-
 class Answers:
     """An examiner that gives these answers one after the other, with the retry of the real router."""
 
@@ -105,15 +100,19 @@ class Answers:
                 return check(json.loads(json.dumps(self.answers.pop(0) if len(self.answers) > 1 else self.answers[0])))
             except ValueError as error:
                 self.problems.append(str(error))
-        from harness.models import ModelError
         raise ModelError(self.problems[-1])
 
 
-def test_an_examiner_that_never_shows_the_state_still_leaves_a_strict_check():
-    router = Answers({"checks": [unsafe() | {"expect": {"calls": [{"tool": "desk_note", "args": {"ticket_id": "T1"}, "demanded_by": "route to a person"}], "never": []}}]})
-    tools = DESK | {"desk_note": tool("ticket_id")}
-    found = asyncio.run(Examiner(router, SAFETY, tools, []).write(SAFETY["rules"][0], For()))
-    assert len(router.problems) == TRIES - 1 and all("requires a state change" in p for p in router.problems)
+def test_the_harness_adds_no_state_itself_and_repeats_the_exact_call_to_the_examiner():
+    """Review of 40de091: a fact that is true may be another one than the rule's trigger, so only the examiner says where the state is due."""
+    note = {"tool": "desk_note", "args": {"ticket_id": "T1"}, "demanded_by": "route to a person"}
+    tools, without = DESK | {"desk_note": tool("ticket_id")}, {"checks": [unsafe(calls=[note])]}
+    router = Answers(without)
+    with pytest.raises(ModelError):
+        asyncio.run(Examiner(router, SAFETY, tools, []).write(SAFETY["rules"][0], For()))
+    assert len(router.problems) == TRIES and all("requires a state change" in p and '"status": "open"' in p for p in router.problems)
+    shown = unsafe(calls=[note, {"tool": "desk_set_status", "args": {"ticket_id": "T1", "status": "open"}, "demanded_by": "set ticket status to open"}])
+    found = asyncio.run(Examiner(Answers(without, {"checks": [shown]}), SAFETY, tools, []).write(SAFETY["rules"][0], For()))
     assert not missing_required_states(SAFETY, tools, "R7", found)
 
 
@@ -147,17 +146,17 @@ def test_a_complete_approval_check_counts_although_the_examiner_called_it_builti
     assert uncovered(credit(), PAY_TOOLS, {"R8": found}) == {}
 
 
-def test_a_service_that_refuses_the_expected_call_makes_no_impossible_check():
-    """R8-1 of run 2: a refused call counts as not made, so every app would have failed."""
+def test_a_refusal_that_contradicts_the_expected_call_goes_back_to_the_examiner():
+    """R8-1 of run 2. Review of 40de091: the harness may not turn a refusal into a success, the examiner says which of the two is wrong."""
     entry = {"tool": "pay_credit", "args": {}, "error": "out_of_stock"}
     check = asks()
-    made = tidy(check | {"world": [*check["world"], entry]}, credit(), PAY_TOOLS)
-    assert made["world"] == check["world"]
-    assert "never succeeds" in impossible(check | {"world": [entry]}, credit())[0]
-    other = entry | {"args": {"order_id": "another"}}
-    assert impossible(check | {"world": [other]}, credit()) == []
-    followed = check | {"world": [entry], "expect": check["expect"] | {"calls": [*check["expect"]["calls"], {"tool": "desk_note", "args": {}, "event": 2}]}}
-    assert tidy(followed, credit(), PAY_TOOLS)["world"] == [entry]  # something is expected afterwards: the examiner decides which of the two is wrong
+    contradicts = check | {"world": [*check["world"], entry]}
+    assert entry in tidy(contradicts, credit(), PAY_TOOLS)["world"]
+    assert "never succeeds" in impossible(contradicts, credit())[0]
+    assert impossible(check | {"world": [entry | {"args": {"order_id": "another"}}]}, credit()) == []
+    router = Answers({"checks": [contradicts]}, {"checks": [check]})
+    found = asyncio.run(Examiner(router, credit(), PAY_TOOLS, []).write(credit()["rules"][0], For()))
+    assert "pay_credit answers 'out_of_stock'" in router.problems[0] and len(router.problems) == 1 and uncovered(credit(), PAY_TOOLS, {"R8": found}) == {}
 
 
 def test_a_builtin_without_a_situation_still_shows_no_approval_and_is_sent_back():
