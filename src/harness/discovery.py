@@ -677,7 +677,7 @@ class Discovery:
 
         async def open_them() -> None:
             # First what a record names under the same field, then every id that somebody mentioned. A wrong guess is only "unknown".
-            await self.complete_samples(limit)
+            await self.complete_samples(limit, strict=False)  # after the interview the same look is strict
             calls = 0
             for tool in unopened():
                 for value in ids_in(words()):
@@ -685,7 +685,7 @@ class Discovery:
                         break
                     calls += 1
                     await self._look(tool, {readers[tool]: value})
-            await self.complete_samples(limit)
+            await self.complete_samples(limit, strict=False)
 
         await open_them()
         team = [p["id"] for p in people(found.view)]
@@ -698,7 +698,7 @@ class Discovery:
         self._save(found)
         return unopened()
 
-    async def complete_samples(self, limit: int = 12) -> list[str]:
+    async def complete_samples(self, limit: int = 12, *, strict: bool = True) -> list[str]:
         """Call each reading service of the practice copy that nobody has called with success yet, so that its real answer is known.
         Needs no model. The arguments are values that earlier real answers already contained; nothing is invented, and a service
         that changes something is never called. Returns the services whose answer is still unknown."""
@@ -715,7 +715,7 @@ class Discovery:
                         continue
                     calls += 1
                     try:
-                        found = await self._look(name, arguments, strict=True)
+                        found = await self._look(name, arguments, strict=strict)
                     except (WorldUnavailable, WorldOutcomeUnknown, RunStopped):
                         self._save(self.findings)  # what was found is kept; discovery is not complete and goes on here
                         raise

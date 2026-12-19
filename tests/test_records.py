@@ -12,7 +12,7 @@ from harness.checks import check_checks
 from harness.discovery import Discovery, Findings
 from harness.records import PRICE_QUESTION, action_facts, add_readings, amounts_text, ids_in
 from harness.routing import For
-from harness.world import WorldError
+from harness.world import WorldError, WorldUnavailable
 from test_attempt_3_gate import MOLD, PAY, situation
 from test_pipeline import store_in
 
@@ -81,6 +81,16 @@ def test_a_record_without_an_item_price_says_so_and_the_people_are_asked(tmp_pat
 def test_when_nobody_knows_an_id_the_unopened_services_are_named(tmp_path):
     closed, found = look_for_records(tmp_path, Practice({}))
     assert set(closed) == {"helpdesk_get_ticket", "orders_get", "orders_search"} and not found.samples
+
+
+def test_an_outage_while_looking_for_records_does_not_hold_up_the_interview(tmp_path):
+    class Down(Practice):
+        async def call(self, name, arguments=None, idempotency_key=None):
+            if name == "orders_get":
+                raise WorldUnavailable("503")
+            return await super().call(name, arguments, idempotency_key)
+    closed, found = look_for_records(tmp_path, Down({"rosa": "tic-9"}))
+    assert closed == ["orders_get"] and any(s["tool"] == "helpdesk_get_ticket" and "result" in s for s in found.samples)
 
 
 def test_times_dates_and_amounts_are_no_ids():

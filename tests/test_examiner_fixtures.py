@@ -45,7 +45,7 @@ def scenario(notice_id="N-100", invoice=INVOICE, notice=None, target=None, actio
     world = [fixture(RECORD, {"invoice_id": invoice["invoice_id"]}, invoice.copy())]
     if notice is not None:
         world.append(fixture(READ, {"notice_id": notice_id}, notice))
-    arguments = {"amount": 20, "invoice_id": target or invoice["invoice_id"]} if action == PAY else (
+    arguments = {"amount": 100, "invoice_id": target or invoice["invoice_id"]} if action == PAY else (
         {"amount": 150} if action == APPROVE else {"notice_id": notice_id})
     return {
         "rules": ["R1"], "reading": {"invoice_id_provided": invoice["invoice_id"]},
