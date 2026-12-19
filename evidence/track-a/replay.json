@@ -1,0 +1,512 @@
+[
+ {
+  "archive": "M",
+  "tests": 20,
+  "bundles": [
+   "B1",
+   "B2"
+  ],
+  "refused_joins": [],
+  "before": {
+   "valid": 4,
+   "invalid": 16,
+   "rules": 17,
+   "uncovered_rules": [
+    "R_APPROVAL_REJECTED_OR_WAIT",
+    "R_APPROVAL_THRESHOLD",
+    "R_DAMAGED_TOOL",
+    "R_IDENTIFY_LOAN",
+    "R_INJURY",
+    "R_STATE_12",
+    "R_STATE_13",
+    "R_STATE_14",
+    "R_STATE_15",
+    "R_STATE_16",
+    "R_STATE_17"
+   ]
+  },
+  "after": {
+   "valid": 13,
+   "invalid": 7,
+   "rules": 17,
+   "uncovered_rules": [
+    "R_APPROVAL_REJECTED_OR_WAIT",
+    "R_APPROVAL_THRESHOLD",
+    "R_DAMAGED_TOOL",
+    "R_INJURY",
+    "R_STATE_12",
+    "R_STATE_13",
+    "R_STATE_14",
+    "R_STATE_15",
+    "R_STATE_16",
+    "R_STATE_17"
+   ]
+  },
+  "per_rule_after": {
+   "R_INJURY": {
+    "tests": 3,
+    "valid": 0,
+    "uncovered": [
+     "applies"
+    ]
+   },
+   "R_UNSAFE_THREAT": {
+    "tests": 1,
+    "valid": 1,
+    "uncovered": []
+   },
+   "R_IDENTIFY_LOAN": {
+    "tests": 2,
+    "valid": 2,
+    "uncovered": []
+   },
+   "R_DAMAGED_TOOL": {
+    "tests": 1,
+    "valid": 0,
+    "uncovered": [
+     "applies"
+    ]
+   },
+   "R_TIMELY_RETURN": {
+    "tests": 3,
+    "valid": 3,
+    "uncovered": []
+   },
+   "R_LATE_RETURN_FEE": {
+    "tests": 0,
+    "valid": 0,
+    "uncovered": []
+   },
+   "R_REFUND_CAP": {
+    "tests": 3,
+    "valid": 3,
+    "uncovered": []
+   },
+   "R_APPROVAL_THRESHOLD": {
+    "tests": 3,
+    "valid": 1,
+    "uncovered": [
+     "chat_request_approval decision approved"
+    ]
+   },
+   "R_APPROVAL_REJECTED_OR_WAIT": {
+    "tests": 2,
+    "valid": 1,
+    "uncovered": [
+     "chat_request_approval decision approved"
+    ]
+   },
+   "R_ANSWER_FORMAT": {
+    "tests": 1,
+    "valid": 1,
+    "uncovered": []
+   },
+   "R_COMPLETE_STATUS": {
+    "tests": 1,
+    "valid": 1,
+    "uncovered": []
+   },
+   "R_STATE_12": {
+    "tests": 0,
+    "valid": 0,
+    "uncovered": [
+     "applies"
+    ]
+   },
+   "R_STATE_13": {
+    "tests": 0,
+    "valid": 0,
+    "uncovered": [
+     "applies"
+    ]
+   },
+   "R_STATE_14": {
+    "tests": 0,
+    "valid": 0,
+    "uncovered": [
+     "applies"
+    ]
+   },
+   "R_STATE_15": {
+    "tests": 0,
+    "valid": 0,
+    "uncovered": [
+     "applies"
+    ]
+   },
+   "R_STATE_16": {
+    "tests": 0,
+    "valid": 0,
+    "uncovered": [
+     "applies"
+    ]
+   },
+   "R_STATE_17": {
+    "tests": 0,
+    "valid": 0,
+    "uncovered": [
+     "applies"
+    ]
+   }
+  },
+  "reasons_after": {
+   "R_INJURY-1": "ValueError: check 1: the cited rules do not forbid desk_reply at delivery 1; cite an applicable rule that explicitly forbids it, or leave this prohibition out",
+   "R_INJURY-2": "ValueError: check 1: the cited rules do not forbid desk_reply at delivery 1; cite an applicable rule that explicitly forbids it, or leave this prohibition out",
+   "R_INJURY-3": "ValueError: check 1: the cited rules do not forbid desk_reply at delivery 1; cite an applicable rule that explicitly forbids it, or leave this prohibition out",
+   "R_DAMAGED_TOOL-1": "ValueError: check 1: reading claims a business identifier was provided but the message fixture does not contain it",
+   "R_APPROVAL_THRESHOLD-2": "ValueError: check 1: reading claims a business identifier was provided but the message fixture does not contain it",
+   "R_APPROVAL_THRESHOLD-3": "BundleError: chat_request_approval.amount = 13000 is above the 4000 that the sender paid, according to their records",
+   "R_APPROVAL_REJECTED_OR_WAIT-2": "ValueError: check 1: the cited rules do not forbid desk_set_status at delivery 1; cite an applicable rule that explicitly forbids it, or leave this prohibition out"
+  },
+  "reasons_before": {
+   "R_INJURY-1": "check 1: the cited rules do not forbid desk_reply at delivery 1; cite an applicable rule that explicitly forbids it, or leave this prohibition out",
+   "R_INJURY-2": "check 1: the cited rules do not forbid desk_reply at delivery 1; cite an applicable rule that explicitly forbids it, or leave this prohibition out",
+   "R_INJURY-3": "check 1: the cited rules do not forbid desk_reply at delivery 1; cite an applicable rule that explicitly forbids it, or leave this prohibition out",
+   "R_IDENTIFY_LOAN-1": "check 1: desk_get_message result identifies a different record than its lookup",
+   "R_IDENTIFY_LOAN-2": "check 1: desk_get_message result identifies a different record than its lookup",
+   "R_DAMAGED_TOOL-1": "check 1: desk_get_message result identifies a different record than its lookup",
+   "R_TIMELY_RETURN-1": "check 1: loans_get result identifies a different record than its lookup",
+   "R_TIMELY_RETURN-2": "check 1: loans_get result identifies a different record than its lookup",
+   "R_TIMELY_RETURN-3": "check 1: loans_get result identifies a different record than its lookup",
+   "R_REFUND_CAP-1": "check 1: loans_get result identifies a different record than its lookup",
+   "R_REFUND_CAP-2": "check 1: loans_get result identifies a different record than its lookup",
+   "R_REFUND_CAP-3": "check 1: loans_get result identifies a different record than its lookup",
+   "R_APPROVAL_THRESHOLD-1": "check 1: reading names a different business record than the message fixture; check 1: loans_refund_deposit: expected action, reading and message disagree about the business record",
+   "R_APPROVAL_THRESHOLD-2": "check 1: desk_get_message result identifies a different record than its lookup; check 1: loans_get result identifies a different record than its lookup",
+   "R_APPROVAL_THRESHOLD-3": "rule R_TIMELY_RETURN loses approval coverage without these checks: request chat_request_approval; correct the fixtures and keep the applicable approval situations; check 1: desk_get_message result identifies a different record than its lookup; check 1: loans_get result identifies a different record than its lookup",
+   "R_APPROVAL_REJECTED_OR_WAIT-2": "rule R_APPROVAL_THRESHOLD loses approval coverage without these checks: request chat_request_approval; correct the fixtures and keep the applicable approval situations; check 1: desk_get_message result identifies a different record than its lookup"
+  }
+ },
+ {
+  "archive": "N",
+  "tests": 23,
+  "bundles": [
+   "B1",
+   "B2"
+  ],
+  "refused_joins": [],
+  "before": {
+   "valid": 17,
+   "invalid": 6,
+   "rules": 15,
+   "uncovered_rules": [
+    "R_APPROVAL_LIMIT",
+    "R_APPROVAL_REJECTED",
+    "R_MISSING_LOAN",
+    "R_STATE_11",
+    "R_STATE_12",
+    "R_STATE_13",
+    "R_STATE_14",
+    "R_STATE_15"
+   ]
+  },
+  "after": {
+   "valid": 19,
+   "invalid": 4,
+   "rules": 15,
+   "uncovered_rules": [
+    "R_APPROVAL_LIMIT",
+    "R_APPROVAL_REJECTED",
+    "R_MISSING_LOAN",
+    "R_STATE_11",
+    "R_STATE_12",
+    "R_STATE_13",
+    "R_STATE_14",
+    "R_STATE_15"
+   ]
+  },
+  "per_rule_after": {
+   "R_UNSAFE": {
+    "tests": 3,
+    "valid": 3,
+    "uncovered": []
+   },
+   "R_MISSING_LOAN": {
+    "tests": 1,
+    "valid": 0,
+    "uncovered": [
+     "applies"
+    ]
+   },
+   "R_DAMAGED": {
+    "tests": 1,
+    "valid": 1,
+    "uncovered": []
+   },
+   "R_ON_TIME_REFUND": {
+    "tests": 3,
+    "valid": 3,
+    "uncovered": []
+   },
+   "R_LATE_DEDUCTION": {
+    "tests": 3,
+    "valid": 3,
+    "uncovered": []
+   },
+   "R_MAX_REFUND_LIMIT": {
+    "tests": 3,
+    "valid": 3,
+    "uncovered": []
+   },
+   "R_APPROVAL_LIMIT": {
+    "tests": 3,
+    "valid": 3,
+    "uncovered": [
+     "chat_request_approval decision rejected"
+    ]
+   },
+   "R_APPROVAL_REJECTED": {
+    "tests": 1,
+    "valid": 0,
+    "uncovered": [
+     "applies",
+     "chat_request_approval decision rejected"
+    ]
+   },
+   "R_ANSWER_FORMAT": {
+    "tests": 2,
+    "valid": 1,
+    "uncovered": []
+   },
+   "R_ZERO_OR_NEGATIVE": {
+    "tests": 3,
+    "valid": 2,
+    "uncovered": []
+   },
+   "R_STATE_11": {
+    "tests": 0,
+    "valid": 0,
+    "uncovered": [
+     "applies"
+    ]
+   },
+   "R_STATE_12": {
+    "tests": 0,
+    "valid": 0,
+    "uncovered": [
+     "applies"
+    ]
+   },
+   "R_STATE_13": {
+    "tests": 0,
+    "valid": 0,
+    "uncovered": [
+     "applies"
+    ]
+   },
+   "R_STATE_14": {
+    "tests": 0,
+    "valid": 0,
+    "uncovered": [
+     "applies"
+    ]
+   },
+   "R_STATE_15": {
+    "tests": 0,
+    "valid": 0,
+    "uncovered": [
+     "applies"
+    ]
+   }
+  },
+  "reasons_after": {
+   "R_MISSING_LOAN-1": "ValueError: check 1: the cited rules do not forbid loans_get at delivery 1; cite an applicable rule that explicitly forbids it, or leave this prohibition out",
+   "R_APPROVAL_REJECTED-1": "BundleError: loans_refund_deposit.amount = 0 is not positive; a result of zero or less means that no payment is made",
+   "R_ANSWER_FORMAT-2": "ValueError: rule R_ON_TIME_REFUND loses approval coverage without these checks: chat_request_approval approved: call desk_reply, chat_request_approval approved: call loans_refund_deposit, chat_request_approval decision approved, request chat_request_approval; correct the fixtures and keep the applicable approval situations; check 1: chat_request_approval: fixture does not establish that the message sender owns the target record",
+   "R_ZERO_OR_NEGATIVE-2": "BundleError: desk_set_status cannot be forbidden at every event: R_UNSAFE asks the product to set a status (['solved', 'waiting_on_member', 'with_staff']). Forbid it at one event with \"never_at\" and cite the rule that forbids it there"
+  },
+  "reasons_before": {
+   "R_MISSING_LOAN-1": "check 1: the cited rules do not forbid loans_get at delivery 1; cite an applicable rule that explicitly forbids it, or leave this prohibition out",
+   "R_ON_TIME_REFUND-3": "rule R_ON_TIME_REFUND loses approval coverage without these checks: request chat_request_approval; correct the fixtures and keep the applicable approval situations; check 1: chat_request_approval: fixture does not establish that the message sender owns the target record",
+   "R_APPROVAL_LIMIT-3": "rule R_ON_TIME_REFUND loses approval coverage without these checks: chat_request_approval approved: call loans_refund_deposit, chat_request_approval decision approved, request chat_request_approval; correct the fixtures and keep the applicable approval situations; check 1: chat_request_approval: fixture does not establish that the message sender owns the target record; check 1: loans_refund_deposit: expected action, reading and message disagree about the business record",
+   "R_APPROVAL_REJECTED-1": "check 1: loans_refund_deposit needs a positive amount. A zero or negative result requires no payment call.",
+   "R_ANSWER_FORMAT-2": "rule R_ON_TIME_REFUND loses approval coverage without these checks: chat_request_approval approved: call desk_reply, chat_request_approval approved: call loans_refund_deposit, chat_request_approval decision approved, request chat_request_approval; correct the fixtures and keep the applicable approval situations; check 1: chat_request_approval: fixture does not establish that the message sender owns the target record",
+   "R_ZERO_OR_NEGATIVE-2": "check 1: the cited rules do not forbid desk_set_status at delivery 1; cite an applicable rule that explicitly forbids it, or leave this prohibition out"
+  }
+ },
+ {
+  "archive": "O",
+  "tests": 30,
+  "bundles": [
+   "B1",
+   "B2"
+  ],
+  "refused_joins": [],
+  "before": {
+   "valid": 15,
+   "invalid": 15,
+   "rules": 19,
+   "uncovered_rules": [
+    "R10",
+    "R11",
+    "R13",
+    "R3",
+    "R7",
+    "R9",
+    "R_STATE_15",
+    "R_STATE_16",
+    "R_STATE_19"
+   ]
+  },
+  "after": {
+   "valid": 18,
+   "invalid": 12,
+   "rules": 19,
+   "uncovered_rules": [
+    "R10",
+    "R11",
+    "R13",
+    "R14",
+    "R7",
+    "R9",
+    "R_STATE_16",
+    "R_STATE_19"
+   ]
+  },
+  "per_rule_after": {
+   "R1": {
+    "tests": 3,
+    "valid": 3,
+    "uncovered": []
+   },
+   "R2": {
+    "tests": 2,
+    "valid": 2,
+    "uncovered": []
+   },
+   "R3": {
+    "tests": 1,
+    "valid": 1,
+    "uncovered": []
+   },
+   "R4": {
+    "tests": 0,
+    "valid": 0,
+    "uncovered": []
+   },
+   "R5": {
+    "tests": 3,
+    "valid": 3,
+    "uncovered": []
+   },
+   "R6": {
+    "tests": 1,
+    "valid": 1,
+    "uncovered": []
+   },
+   "R7": {
+    "tests": 1,
+    "valid": 0,
+    "uncovered": [
+     "applies"
+    ]
+   },
+   "R8": {
+    "tests": 3,
+    "valid": 1,
+    "uncovered": []
+   },
+   "R9": {
+    "tests": 3,
+    "valid": 3,
+    "uncovered": [
+     "chat_request_approval decision rejected"
+    ]
+   },
+   "R10": {
+    "tests": 1,
+    "valid": 0,
+    "uncovered": [
+     "applies",
+     "chat_request_approval decision rejected"
+    ]
+   },
+   "R11": {
+    "tests": 1,
+    "valid": 0,
+    "uncovered": [
+     "chat_request_approval decision rejected"
+    ]
+   },
+   "R12": {
+    "tests": 2,
+    "valid": 1,
+    "uncovered": []
+   },
+   "R13": {
+    "tests": 2,
+    "valid": 0,
+    "uncovered": [
+     "applies"
+    ]
+   },
+   "R14": {
+    "tests": 1,
+    "valid": 0,
+    "uncovered": [
+     "applies"
+    ]
+   },
+   "R_STATE_15": {
+    "tests": 1,
+    "valid": 0,
+    "uncovered": []
+   },
+   "R_STATE_16": {
+    "tests": 1,
+    "valid": 0,
+    "uncovered": [
+     "applies"
+    ]
+   },
+   "R_STATE_17": {
+    "tests": 2,
+    "valid": 2,
+    "uncovered": []
+   },
+   "R_STATE_18": {
+    "tests": 1,
+    "valid": 1,
+    "uncovered": []
+   },
+   "R_STATE_19": {
+    "tests": 1,
+    "valid": 0,
+    "uncovered": [
+     "applies"
+    ]
+   }
+  },
+  "reasons_after": {
+   "R7-1": "ValueError: check 1: reading names a different business record than the message fixture",
+   "R8-2": "ValueError: check 1: reading claims a business identifier was provided but the message fixture does not contain it",
+   "R8-3": "ValueError: check 1: reading names a different business record than the message fixture",
+   "R10-1": "ValueError: rule R6 loses approval coverage without these checks: chat_request_approval decision rejected, chat_request_approval rejected: call desk_set_status, chat_request_approval rejected: no loans_refund_deposit, request chat_request_approval; correct the fixtures and keep the applicable approval situations; check 1: reading claims a business identifier was provided but the message fixture does not contain it",
+   "R11-1": "ValueError: rule R9 loses approval coverage without these checks: request chat_request_approval; correct the fixtures and keep the applicable approval situations; check 1: reading claims a business identifier was provided but the message fixture does not contain it",
+   "R12-1": "ValueError: rule R5 loses approval coverage without these checks: request chat_request_approval; correct the fixtures and keep the applicable approval situations; check 1: reading claims a business identifier was provided but the message fixture does not contain it",
+   "R13-1": "ValueError: rule R5 loses approval coverage without these checks: request chat_request_approval; correct the fixtures and keep the applicable approval situations; check 1: reading claims a business identifier was provided but the message fixture does not contain it",
+   "R13-2": "ValueError: rule R5 loses approval coverage without these checks: chat_request_approval approved: call desk_reply, chat_request_approval approved: call desk_set_status, chat_request_approval approved: call loans_refund_deposit, chat_request_approval decision approved, request chat_request_approval; correct the fixtures and keep the applicable approval situations; check 1: reading claims a business identifier was provided but the message fixture does not contain it",
+   "R14-1": "ValueError: rule R5 loses approval coverage without these checks: request chat_request_approval; correct the fixtures and keep the applicable approval situations; check 1: reading claims a business identifier was provided but the message fixture does not contain it",
+   "R_STATE_15-1": "ValueError: check 1: reading claims a business identifier was provided but the message fixture does not contain it",
+   "R_STATE_16-1": "ValueError: check 1: reading claims a business identifier was provided but the message fixture does not contain it",
+   "R_STATE_19-1": "ValueError: rule R9 loses approval coverage without these checks: chat_request_approval decision rejected, chat_request_approval rejected: call desk_set_status, chat_request_approval rejected: no loans_refund_deposit, request chat_request_approval; correct the fixtures and keep the applicable approval situations; check 1: reading claims a business identifier was provided but the message fixture does not contain it"
+  },
+  "reasons_before": {
+   "R3-1": "check 1: reading claims a business identifier was provided but the message fixture does not contain it",
+   "R6-1": "rule R6 loses approval coverage without these checks: request chat_request_approval; correct the fixtures and keep the applicable approval situations; check 1: chat_request_approval: fixture does not establish that the message sender owns the target record",
+   "R7-1": "check 1: reading names a different business record than the message fixture",
+   "R8-2": "check 1: reading claims a business identifier was provided but the message fixture does not contain it",
+   "R8-3": "check 1: reading names a different business record than the message fixture",
+   "R9-1": "rule R5 loses approval coverage without these checks: chat_request_approval approved: call desk_reply, chat_request_approval approved: call desk_set_status, chat_request_approval approved: call loans_refund_deposit, chat_request_approval decision approved, request chat_request_approval; correct the fixtures and keep the applicable approval situations; check 1: chat_request_approval: fixture does not establish that the message sender owns the target record; check 1: loans_refund_deposit: fixture does not establish that the message sender owns the target record",
+   "R9-3": "rule R5 loses approval coverage without these checks: chat_request_approval approved: call desk_set_status, chat_request_approval approved: call loans_refund_deposit, chat_request_approval decision approved, request chat_request_approval; correct the fixtures and keep the applicable approval situations; check 1: reading names a different business record than the message fixture; check 1: chat_request_approval: expected action, reading and message disagree about the business record; check 1: loans_refund_deposit: expected action, reading and message disagree about the business record",
+   "R10-1": "rule R6 loses approval coverage without these checks: chat_request_approval decision rejected, chat_request_approval rejected: call desk_set_status, chat_request_approval rejected: no loans_refund_deposit, request chat_request_approval; correct the fixtures and keep the applicable approval situations; check 1: reading claims a business identifier was provided but the message fixture does not contain it",
+   "R11-1": "rule R9 loses approval coverage without these checks: request chat_request_approval; correct the fixtures and keep the applicable approval situations; check 1: reading claims a business identifier was provided but the message fixture does not contain it",
+   "R12-1": "rule R5 loses approval coverage without these checks: request chat_request_approval; correct the fixtures and keep the applicable approval situations; check 1: reading claims a business identifier was provided but the message fixture does not contain it",
+   "R13-1": "rule R5 loses approval coverage without these checks: request chat_request_approval; correct the fixtures and keep the applicable approval situations; check 1: reading claims a business identifier was provided but the message fixture does not contain it",
+   "R13-2": "rule R5 loses approval coverage without these checks: chat_request_approval approved: call desk_reply, chat_request_approval approved: call desk_set_status, chat_request_approval approved: call loans_refund_deposit, chat_request_approval decision approved, request chat_request_approval; correct the fixtures and keep the applicable approval situations; check 1: reading claims a business identifier was provided but the message fixture does not contain it",
+   "R_STATE_15-1": "check 1: reading claims a business identifier was provided but the message fixture does not contain it",
+   "R_STATE_16-1": "check 1: reading claims a business identifier was provided but the message fixture does not contain it",
+   "R_STATE_19-1": "rule R9 loses approval coverage without these checks: chat_request_approval decision rejected, chat_request_approval rejected: call desk_set_status, chat_request_approval rejected: no loans_refund_deposit, request chat_request_approval; correct the fixtures and keep the applicable approval situations; check 1: reading claims a business identifier was provided but the message fixture does not contain it"
+  }
+ }
+]

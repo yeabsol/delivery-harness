@@ -1,0 +1,218 @@
+........................................................................ [  6%]
+........................................................................ [ 12%]
+........................................................................ [ 18%]
+........................................................................ [ 24%]
+........................................................................ [ 30%]
+........................................................................ [ 36%]
+.................F...................................................... [ 42%]
+........................................................................ [ 48%]
+........................................................................ [ 54%]
+........................................................................ [ 60%]
+........................................................................ [ 66%]
+........................................................................ [ 72%]
+........................................................................ [ 78%]
+........................................................................ [ 84%]
+........................................................................ [ 90%]
+........................................................................ [ 96%]
+........................................                                 [100%]
+=================================== FAILURES ===================================
+______ test_durable_deferred_survives_more_than_five_attempts_and_restart ______
+
+    async def scene():
+        first = await service(store).deliver(request)
+        assert first.status == "deferred"
+        original_due = store.get_state(product, "interim-deadline/restart")
+        with_reopened = Store(store.path)
+        settle = with_reopened.settle_work
+        monkeypatch.setattr(with_reopened, "settle_work",
+                            lambda kind, ref, state, **opts: settle(kind, ref, state, **(opts | {"delay_s": 0.015})))
+        postpone = with_reopened.postpone_delivery
+        monkeypatch.setattr(with_reopened, "postpone_delivery", lambda product, rid, delay: postpone(product, rid, 0.015))
+        second = service(with_reopened)
+        worker = asyncio.create_task(second.run_worker(poll_s=.005))
+        try:
+            async with asyncio.timeout(3):
+                while with_reopened.delivery(product, "restart")["state"] == "processing":
+>                   await asyncio.sleep(.01)
+
+tests/test_interim.py:914: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+delay = 0.01, result = None
+
+    async def sleep(delay, result=None):
+        """Coroutine that completes after a given time (in seconds)."""
+        if delay <= 0:
+            await __sleep0()
+            return result
+    
+        loop = events.get_running_loop()
+        future = loop.create_future()
+        h = loop.call_later(delay,
+                            futures._set_result_unless_cancelled,
+                            future, result)
+        try:
+>           return await future
+                   ^^^^^^^^^^^^
+E           asyncio.exceptions.CancelledError
+
+/usr/local/lib/python3.12/asyncio/tasks.py:665: CancelledError
+
+The above exception was the direct cause of the following exception:
+
+desk = (<harness.store.Store object at 0x74bcc4306ab0>, <harness.store.CredentialStore object at 0x74bcc4307440>, 'prd-947d58cce9ae', <test_interim.World object at 0x74bcc4472330>, <test_interim.Reader object at 0x74bcc4472420>)
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x74bcc4264b60>
+
+    def test_durable_deferred_survives_more_than_five_attempts_and_restart(desk, monkeypatch):
+        store, credentials, product, world, reader = desk
+        failures = 7
+        original = world.look
+    
+        async def flaky(name, args):
+            nonlocal failures
+            if name == "helpdesk_get_ticket" and failures:
+                failures -= 1
+                raise NotNow("synthetic 503")
+            return await original(name, args)
+    
+        def service(db):
+            host = InterimHost(db, credentials, reader, Gateway(reader), store.path.parent / "releases")
+            host._world = lambda _: world
+            return FrontDoorService(Settings(interim_direct=True, workdir=store.path.parent), db, credentials, dispatcher=host)
+    
+        monkeypatch.setattr(world, "look", flaky)
+        request = DeliverInput(product_id=product, request_id="restart", kind="ticket.created",
+                               virtual_now="2030-12-14T10:00:00-05:00", payload={"ticket_id": "t", "order_id": "o"})
+    
+        async def scene():
+            first = await service(store).deliver(request)
+            assert first.status == "deferred"
+            original_due = store.get_state(product, "interim-deadline/restart")
+            with_reopened = Store(store.path)
+            settle = with_reopened.settle_work
+            monkeypatch.setattr(with_reopened, "settle_work",
+                                lambda kind, ref, state, **opts: settle(kind, ref, state, **(opts | {"delay_s": 0.015})))
+            postpone = with_reopened.postpone_delivery
+            monkeypatch.setattr(with_reopened, "postpone_delivery", lambda product, rid, delay: postpone(product, rid, 0.015))
+            second = service(with_reopened)
+            worker = asyncio.create_task(second.run_worker(poll_s=.005))
+            try:
+                async with asyncio.timeout(3):
+                    while with_reopened.delivery(product, "restart")["state"] == "processing":
+                        await asyncio.sleep(.01)
+                row = with_reopened.delivery(product, "restart")
+                assert row["attempts"] == 8 and row["state"] == "done"
+                assert first == await second.deliver(request)
+                assert with_reopened.get_state(product, "interim-deadline/restart") == original_due
+                assert len(world.by("payments_refund")) == 1
+            finally:
+                worker.cancel()
+                await asyncio.gather(worker, return_exceptions=True)
+                with_reopened.close()
+    
+>       asyncio.run(scene())
+
+tests/test_interim.py:925: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+/usr/local/lib/python3.12/asyncio/runners.py:195: in run
+    return runner.run(main)
+           ^^^^^^^^^^^^^^^^
+/usr/local/lib/python3.12/asyncio/runners.py:118: in run
+    return self._loop.run_until_complete(task)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+/usr/local/lib/python3.12/asyncio/base_events.py:691: in run_until_complete
+    return future.result()
+           ^^^^^^^^^^^^^^^
+tests/test_interim.py:912: in scene
+    async with asyncio.timeout(3):
+               ^^^^^^^^^^^^^^^^^^
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+self = <Timeout [expired]>
+exc_type = <class 'asyncio.exceptions.CancelledError'>
+exc_val = CancelledError(), exc_tb = <traceback object at 0x74bcc4e89300>
+
+    async def __aexit__(
+        self,
+        exc_type: Optional[Type[BaseException]],
+        exc_val: Optional[BaseException],
+        exc_tb: Optional[TracebackType],
+    ) -> Optional[bool]:
+        assert self._state in (_State.ENTERED, _State.EXPIRING)
+    
+        if self._timeout_handler is not None:
+            self._timeout_handler.cancel()
+            self._timeout_handler = None
+    
+        if self._state is _State.EXPIRING:
+            self._state = _State.EXPIRED
+    
+            if self._task.uncancel() <= self._cancelling and exc_type is exceptions.CancelledError:
+                # Since there are no new cancel requests, we're
+                # handling this.
+>               raise TimeoutError from exc_val
+E               TimeoutError
+
+/usr/local/lib/python3.12/asyncio/timeouts.py:115: TimeoutError
+------------------------------ Captured log call -------------------------------
+ERROR    harness.service:service.py:210 delivery restart failed on attempt 1
+Traceback (most recent call last):
+  File "/app/src/harness/service.py", line 205, in _serve
+    result = await self.dispatcher.dispatch(Delivery(request, release, duplicate_event=not first))
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/app/src/harness/interim.py", line 475, in dispatch
+    return await self._ticket(calls, ticket)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/app/src/harness/interim.py", line 511, in _ticket
+    state = await self._plan(calls, ticket)
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/app/src/harness/interim.py", line 520, in _plan
+    raw = await calls.look("helpdesk_get_ticket", ticket_id=ticket)
+          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/app/src/harness/interim.py", line 929, in look
+    return await self._look(tool, args)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/app/src/harness/interim.py", line 936, in _look
+    return await self.gateway.perform(self.instance, "look", {"tool": tool, "arguments": args},
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/app/src/harness/gateway.py", line 231, in perform
+    return await self._look(instance, tool, arguments, request_id)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/app/src/harness/gateway.py", line 265, in _look
+    return await instance.world.look(tool, arguments)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/app/tests/test_interim.py", line 887, in flaky
+    raise NotNow("synthetic 503")
+harness.gateway.NotNow: synthetic 503
+ERROR    harness.service:service.py:210 delivery restart failed on attempt 2
+Traceback (most recent call last):
+  File "/app/src/harness/service.py", line 205, in _serve
+    result = await self.dispatcher.dispatch(Delivery(request, release, duplicate_event=not first))
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/app/src/harness/interim.py", line 475, in dispatch
+    return await self._ticket(calls, ticket)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/app/src/harness/interim.py", line 511, in _ticket
+    state = await self._plan(calls, ticket)
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/app/src/harness/interim.py", line 520, in _plan
+    raw = await calls.look("helpdesk_get_ticket", ticket_id=ticket)
+          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/app/src/harness/interim.py", line 929, in look
+    return await self._look(tool, args)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/app/src/harness/interim.py", line 936, in _look
+    return await self.gateway.perform(self.instance, "look", {"tool": tool, "arguments": args},
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/app/src/harness/gateway.py", line 231, in perform
+    return await self._look(instance, tool, arguments, request_id)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/app/src/harness/gateway.py", line 265, in _look
+    return await instance.world.look(tool, arguments)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/app/tests/test_interim.py", line 887, in flaky
+    raise NotNow("synthetic 503")
+harness.gateway.NotNow: synthetic 503
+=========================== short test summary info ============================
+FAILED tests/test_interim.py::test_durable_deferred_survives_more_than_five_attempts_and_restart
+1 failed, 1191 passed in 732.56s (0:12:12)

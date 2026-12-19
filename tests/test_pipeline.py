@@ -629,12 +629,13 @@ def test_a_rule_without_a_check_stops_the_release():
 
 
 # --- the whole way ---------------------------------------------------------------------------------------------------------------
-async def build(workdir, builder, models, world, *, until=("live", "failed"), shift=False, change=None, then_change=False):
+async def build(workdir, builder, models, world, *, until=("live", "failed"), shift=False, change=None, then_change=False, bundled=False):
     """One order through the real front door, with the real pipeline, gateway, app processes and Git."""
     server, task = await world.start()
 
     def prepare(harness):
         harness.service.processor.builder, harness.service.processor.router.transport = builder, models
+        harness.service.processor.bundled = bundled  # the old tests script an examiner that writes its own records
         if change:
             change(harness)
     options = KEYS | dict(pipeline=True, local_world=True, git_remote=str(Path(workdir) / "remotes"))
