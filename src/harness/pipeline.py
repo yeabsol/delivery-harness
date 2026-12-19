@@ -24,6 +24,7 @@ from .checks import Bench, Result, impossible, money_tools
 from .discovery import Discovery, Findings, answers_text, describe_tools, never_seen, samples_text
 from .evidence import _file_name
 from .examiner import Examiner
+from .templates import uncovered
 from .forge import DirectoryForge, GitHubForge, Repository
 from .gateway import Gateway, takes_key
 from .mold import check_approvals, defaults, render
@@ -79,6 +80,8 @@ class Folder:
 class Pipeline:
     """The order processor of the front door."""
 
+    bundled = True  # tests are made from bundles of real records; False keeps the examiner's own records (only for old tests)
+
     def __init__(self, workdir: Path, store: Store, credentials: CredentialStore, router: Router, gateway: Gateway,
                  host: AppHost, open_forge: Callable[[], GitHubForge | DirectoryForge], builder: AiderBuilder, *,
                  world_options: dict[str, Any] | None = None, local_world: bool = False):
@@ -86,6 +89,7 @@ class Pipeline:
         self.gateway, self.host, self.open_forge, self.builder = gateway, host, open_forge, builder
         self.forge: GitHubForge | DirectoryForge | None = None  # opened at the first order: it calls GitHub
         self.world_options, self.local_world = world_options or {}, local_world
+        self.bundled = Pipeline.bundled
         self._one_build = asyncio.Lock()  # the free limits and the laptop do not allow two builds at a time
 
     def _may_go_on(self, order: dict[str, Any]) -> None:
@@ -381,15 +385,21 @@ class Pipeline:
 
     # --- checking -----------------------------------------------------------------------------------------
     async def _examine(self, order, folder: Folder, mold, findings: Findings) -> dict[str, list[dict[str, Any]]]:
-        """Checks for every rule, kept by rule in the order's private folder."""
+        """Checks for every rule, kept by rule in the order's private folder. A rule that has checks but lacks an essential
+        behaviour is examined again for that behaviour only; the checks that it has are kept."""
         checks = folder.read("checks") or {}
-        examiner = Examiner(self.router, mold, findings.tools, findings.samples)
+        examiner = Examiner(self.router, mold, findings.tools, findings.samples, self.bundled)
         refused, new = folder.read("refused-checks") or [], set()
-        for rule in (r for r in mold["rules"] if r["id"] not in checks):
+        testgen = folder.read("testgen") or {"rules": {}}
+        testgen |= {"mode": "bundles" if examiner.bundles.bundles else "legacy", "bundles": [b.id for b in examiner.bundles.bundles],
+                    "refused_joins": examiner.bundles.refused}
+        lacking = uncovered(mold, findings.tools, checks) if examiner.bundles.bundles else {}
+        for rule in (r for r in mold["rules"] if r["id"] not in checks or lacking.get(r["id"])):
+            have = checks.get(rule["id"], [])
             async with self._stage(order, "examine", route="examine") as entry:
                 entry["note"] = f"rule {rule['id']}"
                 try:
-                    written = await examiner.write(rule, entry["call"], _settled(checks, mold, new), prior_refusals=refused)
+                    written = await examiner.write(rule, entry["call"], _settled(checks, mold, new), prior_refusals=refused, have=have)
                 except ModelError as error:
                     # The rule stays without a check, which the gate does not accept. It is tried once more there.
                     log.warning("no check for rule %s: %s", rule["id"], error)
@@ -400,10 +410,15 @@ class Pipeline:
                         refused += examiner.refused
                         examiner.refused = []
                         folder.write("refused-checks", refused)
-                checks[rule["id"]] = [c | {"id": f"{rule['id']}-{n}"} for n, c in enumerate(written, 1)]
+                    if rule["id"] in examiner.report:
+                        testgen["rules"][rule["id"]] = _accumulate(testgen["rules"].get(rule["id"]), examiner.report[rule["id"]])
+                        folder.write("testgen", testgen)
+                start = len(have)
+                checks[rule["id"]] = [*have, *(c | {"id": f"{rule['id']}-{start + n}"} for n, c in enumerate(written, 1))]
                 new.add(rule["id"])
                 entry["note"] += f": {len(written)} checks"
                 folder.write("checks", checks)
+        folder.write("testgen", testgen)
         return checks
 
     async def run_checks(self, product: Path, mold, findings: Findings, checks: dict[str, list[dict[str, Any]]], *,
@@ -445,18 +460,18 @@ class Pipeline:
                     results = await self.run_checks(product, mold, findings, checks, live=live)
                 folder.write("corrections", corrections), folder.write("checks", checks)
                 commit = await asyncio.to_thread(self.forge.git.run, "rev-parse", "HEAD", cwd=product)
-                gate = verdict(mold, checks, results) | {"at": utc_now_iso(), "version": mold["version"], "commit": commit,
+                gate = verdict(mold, checks, results, folder.read("testgen"), findings.tools) | {"at": utc_now_iso(), "version": mold["version"], "commit": commit,
                                                                "answers_never_seen": never_seen(findings.tools, findings.samples)}
                 entry["commit"], entry["outcome"] = commit, "ok" if gate["released"] else "failed"
                 entry["note"] = (f"gate {'passed' if gate['released'] else 'refused'}: {gate['failed_runs']} of {gate['runs']} runs "
-                                 f"failed, {len(gate['rules_without_check'])} rules without a check")
+                                 f"failed, {len(gate['rules_without_check'])} rules without a check, {len(gate['rules_uncovered'])} with uncovered behaviours")
             gates.append(gate)
             folder.write("gates", gates), folder.write(f"results-{len(gates)}", [asdict(r) for r in results])
             if gate["released"]:
                 return commit
             if not gate["failed_runs"]:  # only checks are missing
                 if written_again:
-                    raise GateRefused(f"rules without a check: {gate['rules_without_check']}")
+                    raise GateRefused(f"rules without a check: {gate['rules_without_check']}; behaviours without a valid check: {gate['rules_uncovered']}")
                 written_again, checks = True, await self._examine(order, folder, mold, findings)
                 continue
             if still := _unmoved(gates, corrections):
@@ -479,7 +494,7 @@ class Pipeline:
     async def _look_again(self, mold, findings, checks, results: list[Result], corrections: list[dict[str, Any]], call: For) -> bool:
         """The examiner looks at most twice at each failed check, from the rules alone, before the builder is blamed.
         Every second look is recorded with the check before and after. Says whether a check changed."""
-        examiner = Examiner(self.router, mold, findings.tools, findings.samples)
+        examiner = Examiner(self.router, mold, findings.tools, findings.samples, self.bundled)
         changed = False
         looks = [c["check"] for c in corrections]
         doubtful = {r.check_id for r in results if not r.passed and r.way != "handover"}
@@ -537,8 +552,11 @@ class Pipeline:
             await self.host.drain(product_id, live["version"])
 
 
-def verdict(mold, checks: dict[str, list[dict[str, Any]]], results: list[Result]) -> dict[str, Any]:
-    """Release only if every check passed in every way and every rule has at least one check."""
+def verdict(mold, checks: dict[str, list[dict[str, Any]]], results: list[Result], testgen: dict[str, Any] | None = None,
+            tools: dict[str, dict[str, Any]] | None = None) -> dict[str, Any]:
+    """Release only if every check passed in every way, every rule has at least one check, and no essential behaviour of
+    any rule is left without a valid check. `rules` of the record show, for each rule, its tests, how many are valid, how
+    often they were regenerated and what stays uncovered."""
     failed = [r for r in results if not r.passed]
     ways = {r.way for r in results}
     builtin = {rule for group in checks.values() for c in group if c.get("builtin") for rule in c["rules"]
@@ -546,10 +564,24 @@ def verdict(mold, checks: dict[str, list[dict[str, Any]]], results: list[Result]
     coverage = {r["id"]: sorted({x.check_id for x in results if r["id"] in x.rules}) or
                 (["builtin"] if r["id"] in builtin else []) for r in mold["rules"]}
     missing = [rule for rule, found in coverage.items() if not found]
-    return {"released": bool(results) and not failed and not missing, "checks": len({r.check_id for r in results}),
+    lacking = {rule: items for rule, items in uncovered(mold, tools or {}, checks).items() if rule not in missing} if tools is not None else {}
+    stats = ((testgen or {}).get("rules")) or {}
+    test_data = {r["id"]: {"tests": stats.get(r["id"], {}).get("tests", 0),
+                           "valid": sum(not c.get("builtin") for c in checks.get(r["id"], [])),
+                           "regenerated": stats.get(r["id"], {}).get("regenerated", 0),
+                           "uncovered": sorted({*lacking.get(r["id"], []), *(["applies"] if r["id"] in missing else [])})}
+                 for r in mold["rules"]}
+    return {"released": bool(results) and not failed and not missing and not lacking, "checks": len({r.check_id for r in results}),
             "runs": len(results), "failed_runs": len(failed), "failed_checks": sorted({r.check_id for r in failed}),
-            "rules_without_check": missing, "coverage": coverage,
+            "rules_without_check": missing, "rules_uncovered": lacking, "test_data": test_data,
+            "test_data_mode": (testgen or {}).get("mode"), "coverage": coverage,
             "runs_of_money_rules": {r["id"]: sum(r["id"] in x.rules for x in results) for r in mold["rules"] if r["kind"] == "money"}}
+
+
+def _accumulate(before: dict[str, Any] | None, now: dict[str, Any]) -> dict[str, Any]:
+    before = before or {}
+    return {"mode": now["mode"], "tests": before.get("tests", 0) + now["tests"], "valid": before.get("valid", 0) + now["valid"],
+            "regenerated": before.get("regenerated", 0) + now["regenerated"], "uncovered": now["uncovered"]}
 
 
 def _settled(checks: dict[str, list[dict[str, Any]]], mold: dict[str, Any], new: set[str]) -> list[dict[str, Any]]:

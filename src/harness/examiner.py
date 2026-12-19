@@ -9,10 +9,18 @@ from __future__ import annotations
 import json
 from typing import Any
 
+import logging
+import re
+
+from .bundles import BundleError, BundleSet, build_bundles
 from .checks import Result, check_checks, example_event
 from .discovery import describe_tools, real_answers
 from .gateway import takes_key
 from .routing import For, Router
+from .templates import essential, guard_items, make_check, uncovered
+
+log = logging.getLogger(__name__)
+TRIES = 4  # regenerations are bounded: the examiner gets the exact reasons this many times
 
 TASK = """You test a software product that you cannot see. From the client's rules you write situations with the one correct result.
 A harness plays the client's services exactly as you describe them, sends the events, and looks at what the product does.
@@ -70,6 +78,46 @@ How it works:
 - Some rules cannot be seen in one situation. Then use {"title": "...", "rules": [...], "builtin": "repeat"} (the same event twice acts
   once), "fault" (services fail once and are tried again) or "approval_limit" (nothing above the limit without approval)."""
 
+TASK_BUNDLE = """You test a software product that you cannot see. From the client's rules you say what should happen in a situation.
+The HARNESS supplies every record of the situation: it was read from the client's own practice services during discovery and
+grouped into BUNDLES, each one customer with only their own records. You write no record values.
+
+Return only JSON: {"checks": [{
+ "title": "short",
+ "bundle": "B1",
+ "rules": ["ids of all rules that decide this situation, and no others"],
+ "vary": [{"record": "name of a record of the bundle", "field": "field.path", "op": "shift_days", "by": 3}],
+ "message": "what the person writes, with {placeholders}; leave it out to keep the message that the practice service had",
+ "reading": {"reading name": value, or a "{placeholder}"},
+ "deliveries": [{"now": "2027-03-10T12:00:00+00:00"}, later events if the situation needs them, complete with kind and payload],
+ "expect": {"calls": [{"tool": "...", "args": {only the arguments that the rules decide}, "event": number of the delivery at which it must happen, "text_contains": ["..."]}],
+            "never": ["tools that must not be used at any event"], "never_at": [{"event": 1, "tools": ["tools that must not be used at this event"]}],
+            "status": null, or only if the rules decide it: "handled" (finished), "deferred" (finished later, such as after an approval)
+                      or "rejected" (not for this product): the product's answer to the first event}
+}]}
+
+How it works:
+- Choose the bundle whose records are closest to the situation. "BUNDLES" shows its records, each with a name (such as loans_get
+  or loans_get_2). The first delivery is the event that the bundle's first record belongs to: its payload is filled in by the harness.
+- Never write an id, e-mail address, name, date or other value that a record holds. Write a placeholder: {field} if only one record
+  of the bundle has a field of that name (such as {loan_id}), otherwise {record.field} (such as {loans_get_2.loan_id}). A placeholder
+  works in "message", "reading", "args", decisions and sums. The harness refuses a placeholder that is not in the bundle or that
+  names a record of somebody else, and a record value that you wrote yourself.
+- The bundle may not show the situation that the rule needs (a late day, a flag, a missing part). Then change ONE field of ONE
+  record, in "vary"; the harness changes every copy of that record and keeps all ids. The changes: {"op": "shift_days", "by": whole number of days,
+  positive or negative} for a date; {"op": "set_flag", "value": true or false}; {"op": "clear"} for a missing part; {"op": "shift_amount",
+  "by": number} for an amount (the result must stay positive); {"op": "set_seen", "value": a value that the field really has elsewhere}.
+  Ids and e-mail addresses can never be changed. The "record" is the record's name, the "field" its path inside the answer.
+- The person's free text is already understood: "reading" is what the product learns from it. State every yes_no fact as true or false,
+  also when it plays no part. Leave out other facts that the text does not say.
+- Amounts are written as a sum over placeholders, in the services' unit: "={loans_get.deposit}-500*3". The result is rounded half up at
+  the end. An amount is positive and never more than the sender paid. A calculated amount of zero or less means no payment call.
+- The action must be one that the rules allow. A rule that asks for a status change cannot also be forbidden everywhere.
+- Count days carefully from "now" and from the dates of the records after your changes. Choose times in the middle of the day.
+- Rules that are not about money or states: expect an action only where a rule demands it.
+"""
+TASK_BUNDLE += "\n" + TASK[TASK.index('- "expect.calls"'):]
+
 AGAIN = """A product behaved differently from your check. One of the two is wrong. Work the situation out again from the rules alone,
 step by step: which rule has priority, the day count, the amount, what else has to happen. The product's behaviour is not evidence;
 it may be wrong. The check must stay a check of the rule named first below: if another rule decides the situation, correct the records
@@ -78,17 +126,33 @@ the rules require here, or if it demands words or a message that the rules do no
 "world". Return only JSON:
 {"working": "your steps", "check_is_right": true or false, "check": the corrected check if it was wrong, otherwise null}"""
 
+AGAIN_BUNDLE = """A product behaved differently from your check. One of the two is wrong. Work the situation out again from the rules alone,
+step by step: which rule has priority, the day count, the amount, what else has to happen. The product's behaviour is not evidence;
+it may be wrong. The records of the check ("data") were supplied by the harness and cannot be wrong: if your check is wrong, correct the
+template (which bundle, "vary", the message, the expected result), never a record value. Your check is also wrong if it left out a payment, a
+request or a message that the rules require here, or if it demands words or a message that the rules do not demand. Compare the sums with
+"data": the product only saw "data". Return only JSON:
+{"working": "your steps", "check_is_right": true or false, "check": the corrected template if it was wrong, otherwise null}"""
+
 
 class Examiner:
-    def __init__(self, router: Router, mold: dict[str, Any], tools: dict[str, dict[str, Any]], samples: list[dict[str, Any]]):
+    def __init__(self, router: Router, mold: dict[str, Any], tools: dict[str, dict[str, Any]], samples: list[dict[str, Any]],
+                 bundled: bool = True):
         self.router, self.mold, self.tools, self.samples = router, mold, tools, samples
         self.refused: list[dict[str, Any]] = []  # checks that were left out, with the reason
+        self.bundles = build_bundles(tools, samples, mold) if bundled else BundleSet()
+        self.report: dict[str, dict[str, Any]] = {}  # for each rule: tests proposed, valid, regenerated, uncovered
 
     def _background(self) -> str:
         used = {s["tool"] for s in self.mold["services"]} | {g.get(k) for g in self.mold["guards"] for k in ("tool", "approval_tool")}
         reads = [s for s in real_answers(self.samples) if s["tool"] in self.tools and not takes_key(self.tools[s["tool"]])]
         used.update(s["tool"] for s in reads)
         tools = {n: t for n, t in self.tools.items() if n in used} or self.tools
+        records = ("BUNDLES (records that the harness supplies; one customer each; the names are the names of your placeholders)\n"
+                   + "\n".join(json.dumps(b.show()) for b in self.bundles.bundles[:8])
+                   if self.bundles.bundles else
+                   "BASE RECORDS (discovery samples, with their actual lookup arguments)\n" + "\n".join(
+                       f"{s['tool']} {json.dumps(s['arguments'])} -> {json.dumps(s['result'])[:900]}" for s in reads))
         return "\n\n".join([
             "RULES\n" + "\n".join(f"{r['id']}: {r['text']} [source: {r.get('source', {}).get('type', 'unknown')} "
                                     f"{r.get('source', {}).get('ref', '')}]" for r in self.mold["rules"]),
@@ -98,12 +162,75 @@ class Examiner:
                 f"{r['name']}: {'|'.join(map(str, r['choices'])) if r['type'] == 'choice' else r['type']} - {r['question']}"
                 for r in self.mold["readings"]),
             "EVENTS\n" + "\n".join(f"{e.get('kind')}: {json.dumps(e.get('payload', {}))}" for e in self.mold["events"]),
-            "SERVICES\n" + describe_tools(tools, text=110),
-            "BASE RECORDS (discovery samples, with their actual lookup arguments)\n" + "\n".join(f"{s['tool']} {json.dumps(s['arguments'])} -> {json.dumps(s['result'])[:900]}" for s in reads),
+            "SERVICES\n" + describe_tools(tools, text=110), records,
             "EVENT, an example\n" + json.dumps(example_event(self.mold))])
 
     async def write(self, rule: dict[str, Any], call: For, others: list[dict[str, Any]] = (),
-                    prior_refusals: list[dict[str, Any]] = ()) -> list[dict[str, Any]]:
+                    prior_refusals: list[dict[str, Any]] = (), have: list[dict[str, Any]] = ()) -> list[dict[str, Any]]:
+        """Valid tests for this rule. `have` are valid tests that it already has: only what they do not show is asked for."""
+        if not self.bundles.bundles:  # nothing to group: the examiner writes its own records, as before
+            return await self._write_legacy(rule, call, others, prior_refusals)
+        wanted = essential(self.mold, rule["id"])
+        amount = ("three situations: one where the rule applies, one exactly at its limit, one just beyond the limit"
+                  if rule["kind"] in ("decision", "money", "safety") else "one or two situations")
+        state = {"tried": 0, "proposed": 0}
+        pool = list(others) + list(have)
+
+        def lacking(good: list[dict[str, Any]]) -> list[str]:
+            return uncovered(self.mold, self.tools, {"all": [*pool, *good]}).get(rule["id"], []) if wanted else []
+
+        def check(value: Any) -> list[dict[str, Any]]:
+            state["tried"] += 1
+            final = state["tried"] == TRIES
+            found = value["checks"] if isinstance(value, dict) else value
+            if not isinstance(found, list) or not found:
+                raise ValueError("there are no checks")
+            state["proposed"] += len(found)
+            made, problems = [], []
+            for number, template in enumerate(found, 1):
+                try:
+                    made.append((number, template, make_check(template, bundles=self.bundles, mold=self.mold, tools=self.tools,
+                                                              samples=self.samples, about=rule["id"])))
+                except BundleError as error:
+                    problems.append(f"check {number}: {error}")
+                    if final:
+                        self.refused.append({"about": rule["id"], "problems": [str(error)], "template": template})
+            good: list[dict[str, Any]] = []
+            if made:
+                numbers = [n for n, _, _ in made]
+                try:
+                    good = self._check({"checks": [c for _, _, c in made]}, rule["id"], pool, keep_good=final,
+                                       require_state_coverage=True, prior_refusals=[*prior_refusals, *self.refused])
+                except ValueError as error:
+                    problems.append(re.sub(r"check (\d+):", lambda m: f"check {numbers[int(m[1]) - 1]}:" if int(m[1]) <= len(numbers) else m[0], str(error)))
+                by_object = {id(c): (n, t) for n, t, c in made}
+                good = [c | {"template": by_object[id(c)][1]} if id(c) in by_object else c for c in good]
+            missing = lacking(good)
+            if missing and not final:
+                problems.append(f"rule {rule['id']} still has no valid check for: {', '.join(missing)}; write checks that show them")
+            if problems and (not final or not good):
+                raise ValueError("; ".join(problems)[:3000])
+            return good
+
+        try:
+            good = await self.router.complete_json(
+                "examine", f"{TASK_BUNDLE}\n\n{self._background()}\n\nWrite {amount} for rule {rule['id']}: {rule['text']}"
+                + (f"\nShow these behaviours, which are still missing: {', '.join(lacking([]))}." if have and lacking([]) else ""),
+                check, call=call, max_tokens=4200, tries=TRIES)
+        except BaseException:
+            self._note(rule["id"], state, 0, lacking([]))
+            raise
+        self._note(rule["id"], state, len(good), lacking(good))
+        return good
+
+    def _note(self, rule: str, state: dict[str, int], valid: int, missing: list[str]) -> None:
+        before = self.report.get(rule, {})
+        self.report[rule] = {"mode": "bundles", "tests": before.get("tests", 0) + state["proposed"],
+                             "valid": before.get("valid", 0) + valid,
+                             "regenerated": before.get("regenerated", 0) + max(state["tried"] - 1, 0), "uncovered": missing}
+
+    async def _write_legacy(self, rule: dict[str, Any], call: For, others: list[dict[str, Any]] = (),
+                            prior_refusals: list[dict[str, Any]] = ()) -> list[dict[str, Any]]:
         amount = ("three checks: one where the rule applies, one exactly at its limit, one just beyond the limit"
                   if rule["kind"] in ("decision", "money", "safety") else "one or two checks")
         tried = 0
@@ -114,9 +241,11 @@ class Examiner:
             return self._check(value, rule["id"], others, keep_good=tried == 3, require_state_coverage=True,
                                prior_refusals=[*prior_refusals, *self.refused])
 
-        return await self.router.complete_json(
+        found = await self.router.complete_json(
             "examine", f"{TASK}\n\n{self._background()}\n\nWrite {amount} for rule {rule['id']}: {rule['text']}",
             check, call=call, max_tokens=3600)
+        self.report[rule["id"]] = {"mode": "legacy", "tests": len(found), "valid": len(found), "regenerated": max(tried - 1, 0), "uncovered": []}
+        return found
 
     def _check(self, value: Any, about: str, others: list[dict[str, Any]] = (), keep_good: bool = False,
                require_state_coverage: bool = False, prior_refusals: list[dict[str, Any]] = ()) -> list[dict[str, Any]]:
@@ -131,7 +260,11 @@ class Examiner:
         avoid = tuple(self.router.candidates("review_check")[:1]) if second else ()
         seen = [{"actions": r.actions, "answers": r.answers, "problems": r.problems, "difference": r.private,
                  "services asked without an answer in your check": r.missing} for r in results[:1]]
-        shown = {k: check[k] for k in ("title", "rules", "reading", "world", "deliveries", "expect") if k in check}
+        template = check.get("template") if self.bundles.bundles else None
+        keys = ("title", "rules", "reading", "world", "deliveries", "expect") if template is None else ()
+        shown = {k: check[k] for k in keys if k in check}
+        if template is not None:
+            shown = {"template": template, "variants": check.get("variants"), "data": check["world"], "deliveries": check["deliveries"]}
 
         about = (check.get("id") or "").rpartition("-")[0]
         about = about if about in check["rules"] else check["rules"][0]
@@ -147,8 +280,15 @@ class Examiner:
                 better = better["checks"][0]
             if not isinstance(better, dict):
                 raise ValueError("the check was wrong, so the corrected check is needed")
+            if template is not None:
+                try:
+                    made = make_check(better, bundles=self.bundles, mold=self.mold, tools=self.tools, samples=self.samples, about=about)
+                except BundleError as error:
+                    raise ValueError(str(error)) from None
+                return False, working, self._check({"checks": [made]}, about, others)[0] | {"template": better}
             return False, working, self._check({"checks": [better]}, about, others)[0]
 
+        task, again = (TASK_BUNDLE, AGAIN_BUNDLE) if template is not None else (TASK, AGAIN)
         return await self.router.complete_json(
-            "review_check", f"{TASK}\n\n{self._background()}\n\nYOUR CHECK\n{json.dumps(shown)}\n\n"
-            f"THE PRODUCT\n{json.dumps(seen)[:3000]}\n\nNOW ANOTHER TASK, for the check of rule {about}\n{AGAIN}", verdict, call=call, max_tokens=2600, avoid=avoid)
+            "review_check", f"{task}\n\n{self._background()}\n\nYOUR CHECK\n{json.dumps(shown)}\n\n"
+            f"THE PRODUCT\n{json.dumps(seen)[:3000]}\n\nNOW ANOTHER TASK, for the check of rule {about}\n{again}", verdict, call=call, max_tokens=2600, avoid=avoid)
