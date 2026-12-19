@@ -67,6 +67,7 @@ def _event_id(request: DeliverInput) -> str | None:
     found = {"ticket.created": [payload.get("ticket_id")],
              # The same decision can come as a delivery and as a webhook, so the approval counts, not the message.
              "approval.decided": [payload.get("approval_id"), payload.get("decision")],
+             "refund.settled": [payload.get("refund_id")],
              "schedule.packing_report": [payload.get("job"), payload.get("week")]}.get(request.kind, [])
     if found and all(isinstance(part, str) and part for part in found):
         return canonical([request.kind, *found])
@@ -165,13 +166,15 @@ class FrontDoorService:
         if product_id is None:
             raise ContractError(f"no product belongs to run {run_id!r}")
         request = DeliverInput(product_id=product_id, request_id=f"webhook:{webhook_id}", kind=kind, virtual_now=at, payload=data)
-        key = (product_id, request.request_id)
+        refund_id = data.get("refund_id")
+        settlement_key = refund_id if kind == "refund.settled" and isinstance(refund_id, str) and refund_id else None
         row, _ = self.store.claim_delivery(product_id=product_id, request_id=request.request_id, kind=kind, virtual_now=at,
+                                           settlement_key=settlement_key,
                                            request=request.model_dump(), retry_after_s=self.answer_budget_s(product_id),
                                            interim_deadline=(time.time() + self.deliver_limit_s(product_id)
                                                              if self.settings.interim_direct else None))
         if row["state"] == "processing":
-            self._start_delivery(key, DeliverInput(**json.loads(row["request_json"])))
+            self._start_delivery((product_id, row["request_id"]), DeliverInput(**json.loads(row["request_json"])))
 
     def deliver_limit_s(self, product_id: str) -> float:
         row = self.store.one("SELECT deliver_deadline_s FROM products WHERE product_id=?", product_id)

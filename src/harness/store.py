@@ -383,10 +383,35 @@ class Store(_Database):
     # --- deliveries ------------------------------------------------------------------------
     def claim_delivery(self, *, product_id: str, request_id: str, kind: str, virtual_now: str,
                        request: dict[str, Any], retry_after_s: float,
-                       interim_deadline: float | None = None) -> tuple[dict[str, Any], bool]:
+                       interim_deadline: float | None = None, settlement_key: str | None = None) -> tuple[dict[str, Any], bool]:
         """Record a delivery once. The work item lets a restarted harness finish it."""
         now = utc_now_iso()
         with self.tx() as db:
+            if request_id.startswith("webhook:"):
+                # Store notification and refund aliases atomically with the first delivery.
+                wire_key = "_settlement-webhook/" + request_id
+                wire = db.execute("SELECT value_json FROM app_state WHERE product_id=? AND key=?",
+                                  (product_id, wire_key)).fetchone()
+                if wire:
+                    request_id = json.loads(wire["value_json"])
+                elif settlement_key is not None:
+                    event_key = "_settlement-event/" + settlement_key
+                    event = db.execute("SELECT value_json FROM app_state WHERE product_id=? AND key=?",
+                                       (product_id, event_key)).fetchone()
+                    existing = db.execute("SELECT 1 FROM deliveries WHERE product_id=? AND request_id=?",
+                                          (product_id, request_id)).fetchone()
+                    if not existing:
+                        if event:
+                            request_id = json.loads(event["value_json"])
+                        else:
+                            # An existing volume may have processed this refund before aliases were introduced.
+                            first = db.execute("""SELECT request_id FROM deliveries WHERE product_id=? AND kind='refund.settled'
+                                                AND request_id LIKE 'webhook:%' AND json_extract(request_json,'$.payload.refund_id')=?
+                                                ORDER BY received_at, rowid LIMIT 1""", (product_id, settlement_key)).fetchone()
+                            if first:
+                                request_id = first["request_id"]
+                            self._put_state(db, product_id, event_key, request_id, "transport")
+                    self._put_state(db, product_id, wire_key, request_id, "transport")
             created = db.execute(
                 f"""INSERT OR IGNORE INTO deliveries (product_id,request_id,run_id,kind,virtual_now,request_json,input_hash,
                    state,received_at) VALUES (?1,?3,{self._RUN},?4,?5,?6,?7,'processing',?2)""",
