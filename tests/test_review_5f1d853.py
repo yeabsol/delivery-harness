@@ -201,6 +201,7 @@ def state(store):
 
 def paying_through(tmp_path, answers, steps):
     store, world = store_in(tmp_path), EnvelopeWorld(*map(envelope, answers))
+    note_event(store, "p", "rq", "message.created", {"message_id": "M-1"}, "1")
 
     async def work(live):
         gateway, instance = Gateway(None), Instance("p", "1", live, [], store, "run")
@@ -309,7 +310,8 @@ def test_a_held_cancellation_is_confirmed_by_its_own_answer(tmp_path):
     store.add_approval("p", "ap-1", "run", {}, {"case": [], "policy": {"version": "1", "guard": snapshot(guard)}, "amount": None, "currency": None, "action": {
         "tool": "orders_cancel", "key": "p/orders_cancel/x", "arguments": {"order_id": "o-1"}}})
     store.decide_approval("p", "ap-1", "approved", {})
-    note_event(store, "p", "rq", "order.cancelled", {"order_id": "o-1"}, "1")
+    # Exercise payment confirmation from a supported case event.
+    note_event(store, "p", "rq", "message.created", {"message_id": "M-1", "order_id": "o-1"}, "1")
     instance = Instance("p", "1", services, [guard], store, "run")
     body = {"tool": "orders_cancel", "once": "x", "arguments": {"order_id": "o-1"}, "approval_id": "ap-1"}
     assert asyncio.run(Gateway(None).perform(instance, "act", body, "rq"))["status"] == "cancelled" and state(store) == "done"

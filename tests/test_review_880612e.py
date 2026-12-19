@@ -534,14 +534,11 @@ def test_a_decision_that_comes_before_the_answer_to_the_request_is_tried_again(t
     assert desk.paid == [18000]
 
 
-def test_a_request_without_a_known_case_pins_its_action(tmp_path):
-    old = Desk(tmp_path)
+def test_a_request_without_an_authorized_case_cannot_ask_for_approval(tmp_path):
+    desk = Desk(tmp_path)
     action = {"tool": PAY, "once": "x", "arguments": {"loan_id": "L", "amount": 18000}}
-    refused(lambda: old.act(ASK, "ask", "unknown", channel="c", subject="s", amount=18000, approves=action), "approval_unclear")  # nobody knows the event
-    old.event("unknown", "day.started", date="2027-01-12")  # an event of the clock has no case; the app finds the loan with a service
-    finds(old.store, "unknown", loan_id="L")
-    old.act(ASK, "ask", "unknown", channel="c", subject="s", amount=18000, approves=action)
-    new = Desk(None, HIGHER, version="2", store=old.store, services=old.services)
-    refused(lambda: new.act(PAY, "x", "unknown", loan_id="L", amount=18000))
-    new.act(PAY, "x", new.decide("ap-1", 18000), "ap-1", loan_id="L", amount=18000)
-    assert new.paid == [18000]
+    refused(lambda: desk.act(ASK, "ask", "unknown", channel="c", subject="s", amount=18000, approves=action), "approval_unclear")
+    desk.event("schedule", "day.started", date="2027-01-12")
+    finds(desk.store, "schedule", loan_id="L")
+    refused(lambda: desk.act(ASK, "ask", "schedule", channel="c", subject="s", amount=18000, approves=action), "approval_unclear")
+    assert desk.services.done == []

@@ -22,7 +22,7 @@ from .payments import AMOUNT
 
 RECORD = re.compile(r"(?:^|_)(?:id|number|no|key|ref|reference)$", re.I)
 _COUNT = re.compile(r"(?:^|_)(?:items?|count|quantity|qty|number|id|no|percent|rate|code|days)$", re.I)
-_SIGNS = {"$": "USD", "US$": "USD", "€": "EUR", "£": "GBP"}
+_SIGNS = {"$": "USD", "US$": "USD", "â‚¬": "EUR", "Â£": "GBP"}
 
 
 class Denied(Exception):
@@ -126,9 +126,34 @@ def transaction(arguments: dict[str, Any], schema: dict[str, Any] | None, known:
     return records
 
 
+_TICKET_PAYMENT_EVENTS = frozenset({"ticket.created"})
+_LEGACY_PAYMENT_EVENTS = _TICKET_PAYMENT_EVENTS | {"message.created", "loan.returned"}
+
+
+def ticket_payment_world(mold: dict[str, Any]) -> bool:
+    return any(event.get("kind") == "ticket.created" for event in mold.get("events") or [])
+
+
+def payment_event(instance, request_id: str, *, continuation: bool = True) -> None:
+    """Only case creation and the decision of a recorded case approval can authorize payment."""
+    event = instance.store.get_state(instance.product_id, f"_event/{request_id}") or {}
+    kind = event.get("kind")
+    if not kind:
+        raise Denied("approval_unclear", "nobody knows the event that this payment is for")
+    accepted = _TICKET_PAYMENT_EVENTS if instance.ticket_payments_only else _LEGACY_PAYMENT_EVENTS
+    if kind in accepted:
+        return
+    if kind == "approval.decided" and continuation and event.get("approval"):
+        approval = instance.store.approval_record(instance.product_id, str(event["approval"]))
+        if approval and approval.get("source_event") in accepted:
+            return
+    raise Denied("approval_unclear", "The event has no authority to request an approval or move money.")
+
+
 def payment_records(instance, request_id: str, arguments: dict[str, Any], schema: dict[str, Any] | None) -> tuple[dict[str, set[str]], dict[str, set[str]]]:
     """The records and people that this payment is for. Denied unless all of them belong to the case of its event: the event of one loan never pays
     for another one, however the service calls it."""
+    payment_event(instance, request_id)
     known = known_for(instance.store, instance.product_id, request_id)
     records = transaction(arguments, schema, known.seen if known else frozenset())
     people = payees({k: v for k, v in arguments.items() if not names_a_record(snake(k))})
@@ -202,6 +227,7 @@ def make_record(instance, tool: str, arguments: dict[str, Any], approves: Any, r
         raise Denied("approval_unclear", "name in `approves` the action that this request is for")
     if not isinstance(approves, dict) or not isinstance(approves.get("tool"), str) or not approves.get("once") or not isinstance(approves.get("arguments"), dict):
         raise Denied("approval_unclear", "approves must name the tool, the `once` name and the arguments of the action that needs the approval")
+    payment_event(instance, request_id, continuation=False)
     action = {k: v for k, v in approves["arguments"].items() if v is not None}
     paid, people = payment_records(instance, request_id, action, tools.get(approves["tool"]))
     named = {k: set(v) for k, v in records_of(instance.store, instance.product_id, request_id).items()}
@@ -230,7 +256,8 @@ def make_record(instance, tool: str, arguments: dict[str, Any], approves: Any, r
     said, meant = currency_in(arguments), currency_in(action) or guard.currency
     if said and meant and said != meant:
         raise Denied("approval_unclear", f"the request speaks of {said}, but the action would pay {meant}")
-    return {"case": case, "records": {k: sorted(v) for k, v in named.items()}, "people": sorted(set().union(*people.values())), "asks": asks, "units": units, "policy": {"version": "+".join(versions), "guard": snapshot(guard)}, "amount": amount, "currency": meant or said,
+    source_event = instance.store.get_state(instance.product_id, f"_event/{request_id}")["kind"]
+    return {"source_event": source_event, "case": case, "records": {k: sorted(v) for k, v in named.items()}, "people": sorted(set().union(*people.values())), "asks": asks, "units": units, "policy": {"version": "+".join(versions), "guard": snapshot(guard)}, "amount": amount, "currency": meant or said,
                      "action": {"tool": guard.tool, "key": key_of(guard.tool, approves["once"]), "arguments": action}}
 
 

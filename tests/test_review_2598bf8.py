@@ -133,6 +133,7 @@ def test_an_unconfirmed_payment_stays_open_and_is_repeated_with_its_key(tmp_path
     unclear = envelope(None)
     world = EnvelopeWorld(unclear, unclear, envelope({"refund_id": "rf-1", "status": "settled"}))
     store = store_in(tmp_path)
+    note_event(store, "p", "rq", "message.created", {"message_id": "M-1"}, "1.0.0")
 
     async def work(live):
         instance, gateway = Instance("p", "1.0.0", live, [], store, "run"), Gateway(None)
@@ -150,6 +151,7 @@ def test_an_unconfirmed_payment_stays_open_and_is_repeated_with_its_key(tmp_path
 def test_a_refusal_after_a_lost_answer_does_not_erase_the_first_attempt(tmp_path):
     world = EnvelopeWorld(envelope({}, status="unavailable"), {"ok": False, "data": None, "error": {"code": "already_refunded"}})
     store = store_in(tmp_path)
+    note_event(store, "p", "rq", "message.created", {"message_id": "M-1"}, "1.0.0")
 
     async def work(live):
         with pytest.raises(Refusal):

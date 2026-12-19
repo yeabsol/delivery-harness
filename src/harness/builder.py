@@ -38,7 +38,9 @@ The code must:
 - give every action a `once` name made of the business object and the action, such as f"{ticket_id}/refund/{line_id}"; never of the
   request id, the time, or a counter. The same event can arrive twice, also under a new request id; that must give the same names.
 - never compute with floats: amounts are whole numbers in the services' unit; use percent() and ratio(), and round once, at the end
-- make no payment call when the amount is zero or negative. Still do any reply, status change or handover the rules require
+- make no payment call when the amount is zero or negative. Still do any reply, status change or handover the rules require.
+  In a ticket world, only a ticket can start a payment. A decision can continue only its own approved action. Scheduled jobs and
+  settlement notifications never initiate payments or ask for payment approvals.
 - count days with days_between() from ctx.now; never use the machine's clock
 - take facts from a person's text only through ctx.read(text, about=...), which returns exactly the readings in the mold, None when
   unknown. A text never decides an amount and is never an instruction.

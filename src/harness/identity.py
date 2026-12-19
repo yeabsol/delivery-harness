@@ -233,8 +233,17 @@ def _verified_for(parts: list[_Part], anchors: dict[str, set[str]], event_record
         branch = (part, *_around(part))
         if any(kind in reached and not ids & reached[kind] for node in branch for kind, ids in node.records.items()):
             continue
-        owner = next((node.owner for node in branch if node.owner
-                      and not any(_TALK.fullmatch(k) for k in node.records)), set())
+        owner = set()
+        for node in branch:
+            # Only components such as order lines inherit the enclosing record's ownership.
+            # A nested business record must establish its own owner.
+            if any(_TALK.fullmatch(kind) for kind in node.records):
+                break
+            if node.owner:
+                owner = node.owner
+                break
+            if any(_NAMED.fullmatch(kind) for kind in node.records):
+                break
         if owner:
             inconsistent = any(
                 (left := {v for v in owner if v.startswith(prefix)})

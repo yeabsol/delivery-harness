@@ -25,7 +25,7 @@ from typing import Any
 
 from .approvals import convert
 from .apps import AppFailed, AppProcess, note_decision
-from .consent import FREE_TEXT, note_event
+from .consent import FREE_TEXT, note_event, ticket_payment_world
 from .discovery import real_answers
 from .fixture_consistency import changed_parties, fixture_problems, lookup_conflicts, message_defaults, record_keys
 from .gateway import Gateway, Instance, NotNow, Refusal, approval_id_in, takes_key
@@ -969,7 +969,7 @@ class Bench:
     def __init__(self, folder: Path, gateway: Gateway, mold: dict[str, Any], tools, samples, version: str):
         self.mold, self.tools, self.samples = mold, tools, samples
         self.money = money_tools(tools, mold)
-        self.instance = Instance("candidate", version, None, guards(mold), None, free=free(mold), keeps=keeps(mold))
+        self.instance = Instance("candidate", version, None, guards(mold), None, free=free(mold), keeps=keeps(mold), ticket_payments_only=ticket_payment_world(mold))
         self.app = AppProcess(folder, self.instance, gateway)
 
     async def __aenter__(self) -> Bench:

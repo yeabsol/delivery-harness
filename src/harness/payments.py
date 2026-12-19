@@ -21,6 +21,7 @@ _TOP_UPS = re.compile(r"(?:^|_)(?:top_?ups?|gift_?cards?|capture|disburse|withdr
 # What the service says that it does itself: its first word, or that money goes back.
 _MONEY_TEXT = re.compile(r"^\W*(?:refunds?|pays?|credits?|charges?|reimburses?|transfers?|sends? money)\b|\bmoney back\b|"
                          r"\band (?:refunds?|pays?|credits?|charges?)\b", re.I)
+_NOTICE = re.compile(r"^(?:helpdesk|desk|teamchat|chat)_(?:reply|note|post)$", re.I)
 _STATUS = re.compile(r"^(?:\w+_)?(?:status|state|outcome)$", re.I)
 _ID = re.compile(r"(?:^|_)(?:id|reference|ref)$", re.I)
 _OPEN_TEXT = re.compile(r"\b(?:pending|processing|in progress|queued|scheduled|not yet|will be|awaiting|on hold|under review|later)\b", re.I)
@@ -67,7 +68,7 @@ def moves_money(name: str, tool: dict[str, Any] | None) -> bool:
     fields = _changes(name, tool)
     return fields is not None and (makes_payment(name, tool) or any(AMOUNT.search(f) for f in fields) or any(
         _MONEY_FIELD.search(f) and (not isinstance(s, dict) or s.get("type") in (None, "integer", "number")) for f, s in fields.items()) or bool(
-        _MONEY_WORDS.search(name) or _MONEY_TEXT.search((tool or {}).get("description") or "")))
+        _MONEY_WORDS.search(name) or not _NOTICE.fullmatch(name) and _MONEY_TEXT.search((tool or {}).get("description") or "")))
 
 
 def _walk(value: Any, depth: int = 0) -> Iterator[tuple[int, str, Any]]:

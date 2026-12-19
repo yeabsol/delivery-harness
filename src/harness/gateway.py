@@ -135,6 +135,7 @@ class Instance:
     approval_group: ApprovalGroup | None = None
     proves_payments: bool = True  # False: the closed interim mode, which follows its approvals and settlements itself
     free: frozenset[str] | None = None  # tools that move money and that a confirmed rule lets through without an approval
+    ticket_payments_only: bool = False  # ticket worlds cannot originate payments from other events
     keeps: frozenset[str] | None = None  # versions whose open cases keep their own approval terms; None: all of them
 
 
@@ -404,7 +405,11 @@ class Gateway:
             except Refusal as error:  # no such record, so nothing shows that the condition holds
                 log.warning("%s: the condition of an exemption could not be checked: %s", tool, error)
         # From here to the reservation nothing waits, so no other payment of this case can come between.
-        for guard in (g for g in mine if g not in free and not within_limit(instance, g, case, arguments, key)):
+        event = instance.store.get_state(instance.product_id, f"_event/{request_id}") or {}
+        continuation = event.get("kind") == "approval.decided"
+        if continuation and (not approval_id or approval_id != event.get("approval") or not any(g.approval_tool for g in mine)):
+            raise Refusal("approval_required", "The decision may continue only its own approved payment.")
+        for guard in (g for g in mine if continuation or g not in free and not within_limit(instance, g, case, arguments, key)):
             if guard.approval_tool is None:
                 raise Refusal("approval_required", f"{tool} needs an approval that no service can give; a person has to take the case")
             try:
