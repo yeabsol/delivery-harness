@@ -21,7 +21,7 @@ from .models import ModelError
 from .mold import guards
 from .records import amounts_text
 from .routing import For, Router
-from .templates import approval_siblings, essential, make_check, tidy, uncovered
+from .templates import approval_siblings, drift, essential, make_check, show_state, state_calls, tidy, uncovered
 
 log = logging.getLogger(__name__)
 TRIES = 4  # regenerations are bounded: the examiner gets the exact reasons this many times
@@ -139,6 +139,16 @@ request or a message that the rules require here, or if it demands words or a me
 {"working": "your steps", "check_is_right": true or false, "check": the corrected template if it was wrong, otherwise null}"""
 
 
+_SAME = """ The corrected check must test the same situation: an amount below, at or above a limit stays on that side, and an event before or after a
+cutoff stays there."""
+AGAIN, AGAIN_BUNDLE = AGAIN + _SAME, AGAIN_BUNDLE + _SAME
+
+
+def _readable(check: Any) -> bool:
+    return isinstance(check, dict) and isinstance(check.get("rules"), list) and isinstance(check.get("expect"), dict) and all(
+        isinstance(c, dict) and isinstance(c.get("args"), dict) for c in check["expect"].get("calls") or [])
+
+
 class CheckDoubted(ModelError):
     """The examiner called its own check wrong and could not correct it. The rule needs a new check."""
 
@@ -171,7 +181,7 @@ class Examiner:
                 for r in self.mold["readings"]),
             "EVENTS\n" + "\n".join(f"{e.get('kind')}: {json.dumps(e.get('payload', {}))}" for e in self.mold["events"]),
             "SERVICES\n" + describe_tools(tools, text=110), records,
-            "WHERE AMOUNTS STAND IN REAL RECORDS\n" + amounts_text(self.samples, self.tools),
+            "WHERE AMOUNTS STAND IN REAL RECORDS (a note of the harness, not a rule)\n" + amounts_text(self.samples, self.tools),
             *self._duties(), "EVENT, an example\n" + json.dumps(example_event(self.mold))])
 
     def _duties(self) -> list[str]:
@@ -262,7 +272,7 @@ class Examiner:
             good = await self.router.complete_json(
                 "examine", f"{TASK_BUNDLE}\n\n{self._background()}\n\nWrite {amount} for rule {rule['id']}: {rule['text']}"
                 + (f"\nShow these behaviours, which are still missing: {', '.join(lacking([]))}." if have and lacking([]) else "")
-                + fixture_feedback, check, call=call, max_tokens=4200, tries=TRIES)
+                + self._state_duty(rule["id"], pool) + fixture_feedback, check, call=call, max_tokens=4200, tries=TRIES)
         except BaseException:
             self._note(rule["id"], state, 0, lacking([]))
             raise
@@ -274,6 +284,11 @@ class Examiner:
         self.report[rule] = {"mode": "bundles", "tests": before.get("tests", 0) + state["proposed"],
                              "valid": before.get("valid", 0) + valid,
                              "regenerated": before.get("regenerated", 0) + max(state["tried"] - 1, 0), "uncovered": missing}
+
+    def _state_duty(self, rule: str, pool: list[dict[str, Any]]) -> str:
+        calls = state_calls(self.mold, self.tools, rule, pool)
+        return ("\nThis rule sets a state. In a check where it applies, \"expect.calls\" must hold one of these calls with the ids of that situation, also if "
+                "the record already shows that state: " + " or ".join(map(json.dumps, calls)) + ".") if calls else ""
 
     @staticmethod
     def _fixture_feedback(rule, refusals):
@@ -296,9 +311,16 @@ class Examiner:
             tried += 1
             found = value["checks"] if isinstance(value, dict) else value
             value = {"checks": [tidy(c, self.mold, self.tools) for c in found]} if isinstance(found, list) else value
+            if tried == TRIES and isinstance(found, list) and state_calls(self.mold, self.tools, rule["id"], [*pool, *(c for c in value["checks"] if _readable(c))]):
+                value = {"checks": [show_state(c, self.mold, self.tools, rule["id"]) for c in value["checks"]]}
             earlier = [*prior_refusals, *self.refused]
             try:
-                return self._check(deepcopy(value), rule["id"], pool, require_state_coverage=True, prior_refusals=earlier)
+                good = self._check(deepcopy(value), rule["id"], pool, require_state_coverage=True, prior_refusals=earlier)
+                shown = self._with_both_decisions(good, rule["id"], pool)
+                if tried < TRIES and (lost := uncovered(self.mold, self.tools, {"all": [*pool, *shown]}).get(rule["id"])):
+                    raise ValueError(f"rule {rule['id']} still has no valid check for: {', '.join(lost)}; write complete checks with deliveries and expected "
+                                     "calls that show them. A builtin alone shows no approval")
+                return good
             except ValueError:  # the answer with the most valid checks is kept, whatever becomes of the next one
                 kept = max(kept, self._valid(value, rule["id"], pool), key=len)
                 raise
@@ -307,7 +329,7 @@ class Examiner:
             found = await self.router.complete_json(
                 "examine", f"{TASK}\n\n{self._background()}\n\nWrite {amount} for rule {rule['id']}: {rule['text']}"
                 + (f"\nShow these behaviours, which are still missing: {', '.join(missing)}." if have and missing else "")
-                + self._fixture_feedback(rule["id"], prior_refusals), check, call=call, max_tokens=3600, tries=TRIES)
+                + self._state_duty(rule["id"], pool) + self._fixture_feedback(rule["id"], prior_refusals), check, call=call, max_tokens=3600, tries=TRIES)
         except ModelError as error:
             # What a refused proposal showed about an approval has to be shown by a valid check, or an app that skips the approval would pass.
             kept = self._with_both_decisions(kept, rule["id"], pool)
@@ -375,8 +397,12 @@ class Examiner:
                     made = make_check(better, bundles=self.bundles, mold=self.mold, tools=self.tools, samples=self.samples, about=about)
                 except BundleError as error:
                     raise ValueError(str(error)) from None
-                return False, working, self._check({"checks": [made]}, about, others, require_state_coverage=True)[0] | {"template": better}
-            return False, working, self._check({"checks": [tidy(better, self.mold, self.tools)]}, about, others, require_state_coverage=True)[0]
+                found = self._check({"checks": [made]}, about, others, require_state_coverage=True)[0] | {"template": better}
+            else:
+                found = self._check({"checks": [tidy(better, self.mold, self.tools)]}, about, others, require_state_coverage=True)[0]
+            if moved := drift(check, found, self.mold):
+                raise ValueError(moved)
+            return False, working, found
 
         task, again = (TASK_BUNDLE, AGAIN_BUNDLE) if template is not None else (TASK, AGAIN)
         try:

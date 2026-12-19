@@ -93,9 +93,49 @@ def amounts_text(samples: list[dict[str, Any]], tools: dict[str, dict[str, Any]]
     found = amount_fields(reads)
     lines = [f"- {tool}: {', '.join(paths)}" for tool, paths in found.items()]
     if not any(is_item_price(path) for paths in found.values() for path in paths):
-        lines.append("- THE PRICE OF ONE ITEM WAS NOT SEEN in any real record. The total of an order is not the price of one of its items. If a rule needs the "
-                     "price of one item, read it only from a field that clearly holds it; if there is none, move no money and pass the case to a person.")
+        lines.append("- HARNESS NOTE, not a rule of the client: THE PRICE OF ONE ITEM WAS NOT SEEN in any real record. The total of an order is not the price of one "
+                     "of its items. Where one item has to be refunded or credited, read its price only from a field that clearly holds it; if there is none, move no "
+                     "money for that item and pass the case to a person. This does not touch a refund of a whole order: its amount is the order's own total or "
+                     "what remains of it, under the client's approval rules.")
     return "\n".join(lines)
+
+
+_HARNESS_WORDS = re.compile(r"where amounts stand|harness note|\bnot (?:been )?(?:seen|shown|found) in any\b|\bin any real record", re.I)
+
+
+def drop_harness_notes(mold: dict[str, Any], texts: dict[str, str]) -> dict[str, Any]:
+    """What the harness tells the model about its own findings is no word of the client. A rule made of it goes; a client's rule that only repeats it
+    in passing loses those sentences. What stays of such a rule must be supported by the answer or document that it cites."""
+    if not isinstance(mold, dict) or not isinstance(mold.get("rules"), list) or not all(isinstance(r, dict) for r in mold["rules"]):
+        return mold
+    rules, gone = [], set()
+    for rule in mold["rules"]:
+        source = rule.get("source") if isinstance(rule.get("source"), dict) else {}
+        text = str(rule.get("text"))
+        if not _HARNESS_WORDS.search(f"{text} {source.get('reason')} {source.get('ref')}"):
+            rules.append(rule)
+            continue
+        rest = " ".join(s for s in re.split(r"(?<=[.!?])\s+", text) if not _HARNESS_WORDS.search(s))
+        cited = " ".join(t for name, t in texts.items() if re.search(rf"(?<!\w){re.escape(name)}(?!\w)", str(source.get("ref"))))
+        words = [set(re.findall(r"[a-z]{4,}|\d+", t.lower())) for t in (rest, cited)]
+        if source.get("type") != "default" and len(words[0] & words[1]) >= 2:
+            rules.append(rule | {"text": rest})
+        else:
+            gone.add(str(rule.get("id")))
+    if not gone and rules == mold["rules"]:
+        return mold
+
+    def left(group: Any) -> Any:
+        return [g | {"rules": [r for r in g["rules"] if str(r) not in gone]} if isinstance(g, dict) and isinstance(g.get("rules"), list) else g
+                for g in group] if isinstance(group, list) else group
+    named = re.compile(rf"(?<![\w-])(?:{'|'.join(map(re.escape, gone))})(?![\w-])") if gone else None
+    result = mold | {"rules": rules, "guards": left(mold.get("guards")), "no_approval": left(mold.get("no_approval"))}
+    if isinstance(mold.get("order"), list):
+        result["order"] = [r for r in mold["order"] if str(r) not in gone]
+    for key in ("precedence", "order_defaults"):
+        if named and isinstance(mold.get(key), list):
+            result[key] = [p for p in mold[key] if not named.search(str(p))]
+    return result
 
 
 def action_facts(tools: dict[str, dict[str, Any]]) -> dict[str, dict[str, str]]:

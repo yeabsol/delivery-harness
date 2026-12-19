@@ -18,7 +18,7 @@ from typing import Any
 from .approvals import CONFIRMED, drop_unfounded, hold, name_proof, note_units, paying, settle_limits, settle_routes
 from .gateway import refusal_code, takes_key
 from .mold import SHAPE, check_approvals, check_mold, check_order, preserve_transitions, speaks_of_approval
-from .records import (PRICE_QUESTION, WHY_PRICE, WHY_RECORDS, add_readings, amounts_text, ids_in, one_key_readers,
+from .records import (PRICE_QUESTION, WHY_PRICE, WHY_RECORDS, add_readings, amounts_text, drop_harness_notes, ids_in, one_key_readers,
                       record_question)
 from .routing import For, Router
 from .store import RunStopped, Store, digest
@@ -30,6 +30,10 @@ MAX_QUESTION = 500  # official limit in characters
 CONTROL = CONTROL_ONCE | CONTROL_REPEATABLE
 LAST_TRY = 3  # a model may correct its approval terms twice; what is open then is held for a person
 NO_ANSWER = ("(no answer", "(refused")  # how a question without an answer is kept
+WHY_DIRECT = "DIRECT: money and messages, asked of everybody"
+DIRECT_MONEY = ("What are the rules for fees, deductions and caps on refunds and credits, and what is the maximum amount that a refund or credit may never exceed?",
+                "What do you do when an item does not arrive, and what when it arrived spoiled or in bad condition: refund or credit, how much, and what proof is needed?")
+DIRECT_WORDS = "What is the tone and required content for our customer messages, and is there a standard signature?"
 LOST = "(no answer arrived; the question may have been counted)"
 OPEN = re.compile(r"\bASK\b|NOBODY KNOWS|NOT SETTLED")  # how a topic is marked that nothing settles
 
@@ -86,7 +90,10 @@ below. The people's answers and documents are the truth; do not add rules from y
   everything on which a rule depends, such as what the person wants, and one for text that asks for something unsafe or unusual.
   An action that needs a fact from the person, such as a new address, a week or a meal, needs a "text" reading with the name of that argument.
 - A rule that pays the price of one item says from which service and field that price comes, as seen on the practice copy. The total of an order
-  is not the price of an item. If the price was not seen in any record, say in the rule that the case goes to a person when no record shows it.
+  is not the price of an item.
+- The part WHERE AMOUNTS STAND is a note of the harness, not a word of the client. Never make a rule of it, never cite it and never name an answer as
+  its source. The builder and the examiner get it anyway. If it says that no item price was seen, add an open point.
+- If a service can refund or credit an order, include a "choice" reading for whether the person means the whole order or single items of it.
 - "guards": one for every tool that a rule about approvals concerns, also when that rule is a default, with the ids of all rules about that
   approval. The limit is in the service's unit and is the number that a confirmed rule states; an amount above it needs approval. If
   nobody settled the amount, set limit to null: then every use waits for an approval. If no service can ask for the approval, set
@@ -510,17 +517,21 @@ class Discovery:
         """The people are asked side by side, each of them one question at a time."""
         async def one(person: str) -> None:
             for question, why in [(q, w) for p, q, w in questions if p == person]:
-                rows = [row for row in self.store.conversation(self.order["order_id"]) if row["person"] == person
-                        and row["why"] not in (WHY_RECORDS, WHY_PRICE)]  # the harness's own questions close nobody's interview
-                seen, stale = set(), 0
+                rows = [row for row in self.store.conversation(self.order["order_id"]) if row["person"] == person]
+                seen, stale, asked = set(), 0, set()
                 for row in rows:
                     answer = " ".join(str(row["answer"]).casefold().split())
+                    asked |= set(re.findall(r"\bT\d+\b", str(row["why"])))
+                    if row["why"] in (WHY_RECORDS, WHY_PRICE, WHY_DIRECT):  # the harness's own questions close nobody's interview
+                        seen.add(answer)
+                        continue
                     repeated = unanswered(row) or answer in seen or bool(re.search(
                         r"\bsame (?:answer|response) as (?:before|previously)\b|\bnothing (?:new|to add)\b", answer))
                     stale = stale + 1 if repeated else 0
-                    if stale >= 2:
-                        return
                     seen.add(answer)
+                # People answer by subject: somebody who repeats an answer can still know another topic. Nobody is asked about the same topic again.
+                if stale >= 2 and not set(re.findall(r"\bT\d+\b", why)) - asked:
+                    continue
                 await self._ask(person, question, why)
 
         # Everyone finishes first. A question that is cut off may have been counted, and its answer would be lost.
@@ -605,7 +616,7 @@ class Discovery:
             "DOCUMENTS:\n" + ("\n".join(f"[{n}] {short(t, 9000)}" for n, t in self.findings.documents.items()) or "none"),
             f"SERVICES (practice copy):\n{describe_tools(self.findings.tools)}",
             f"SEEN ON THE PRACTICE COPY:\n{samples_text(self.findings.samples, per_tool=samples) or 'nothing yet'}",
-            f"WHERE AMOUNTS STAND IN THE REAL RECORDS:\n{amounts_text(self.findings.samples, self.findings.tools)}",
+            f"WHERE AMOUNTS STAND IN THE REAL RECORDS (written by the harness, not by the client):\n{amounts_text(self.findings.samples, self.findings.tools)}",
             f"ANSWERS SO FAR:\n{conversation_text(self.store.conversation(self.order['order_id'])) or 'none'}"])
 
     async def interview(self, task: str = "") -> None:
@@ -616,7 +627,7 @@ class Discovery:
         topics += "\nCover the applicable tool families: " + ", ".join(families)
         if any("packing_report" in name for name in self.findings.tools):
             topics += ". Ask about the packing report trigger, cutoff, contents and duplicate handling."
-        topics += "\nAsk only new questions. Use every person's remit. Two replies without new evidence close that person's interview."
+        topics += "\nAsk only new questions. Use every person's remit. Ask each person about every topic that they own and name the topic (T1 to T19) in its why. After two replies without new evidence a person is asked only about topics that they were not asked about yet."
 
         def check(plan: Any) -> Any:
             if not isinstance(plan, dict) or not isinstance(plan.get("topics"), dict) or not all(
@@ -698,6 +709,17 @@ class Discovery:
         self._save(found)
         return unopened()
 
+    async def ask_directly(self) -> None:
+        """What every client has to settle about money and messages. Everybody is asked, because nobody's remit is written down, and a question that was
+        sent before a restart is not sent again."""
+        tools, team = self.findings.tools, [p["id"] for p in people(self.findings.view)]
+        wanted = [*(DIRECT_MONEY if paying(tools) else ()), *((DIRECT_WORDS,) if any(
+            takes_key(t) and {"text", "message", "body"} & set(t["input_schema"].get("properties") or {}) for t in tools.values()) else ())]
+        room = MAX_QUESTIONS - self.reserve - self.store.questions_used(self.order["order_id"])
+        while wanted and len(wanted) * len(team) > room // 2:  # at least half of what is left belongs to the interview
+            wanted.pop()
+        await self._ask_all([(p, q, WHY_DIRECT) for q in wanted for p in team])
+
     async def complete_samples(self, limit: int = 12, *, strict: bool = True) -> list[str]:
         """Call each reading service of the practice copy that nobody has called with success yet, so that its real answer is known.
         Needs no model. The arguments are values that earlier real answers already contained; nothing is invented, and a service
@@ -755,7 +777,7 @@ class Discovery:
             tried += 1
             if _readable(value):
                 team = people(self.findings.view)
-                value = add_readings(value, self.findings.tools)
+                value = add_readings(drop_harness_notes(value, texts), self.findings.tools)
                 value = drop_unfounded(name_proof(value, self.findings.tools, texts), self.findings.tools)
                 value = settle_routes(settle_limits(value, self.findings.tools, texts, gave, team), self.findings.tools, team, texts, gave)
                 if tried >= LAST_TRY:  # what the model could not settle is held, not guessed

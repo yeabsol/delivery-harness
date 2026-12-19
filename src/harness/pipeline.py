@@ -255,6 +255,7 @@ class Pipeline:
             discovery = self._discovery(order, folder, client, found, entry)
             await discovery.survey()
             closed = await discovery.find_records()
+            await discovery.ask_directly()
             await discovery.interview()
             unknown = await discovery.complete_samples()
             await discovery.reset_practice()

@@ -17,7 +17,7 @@ from typing import Any
 
 from .approvals import convert
 from .bundles import PLACEHOLDER, Bundle, BundleError, BundleSet, id_names, literal_values, nodes, paid, projected_lookups, render, scalars, vary
-from .checks import AMOUNT, STATE, _approval_coverage, calculate, money_tools
+from .checks import AMOUNT, STATE, _approval_coverage, calculate, missing_required_states, money_tools
 from .gateway import takes_key
 from .identity import FREE_TEXT
 from .mold import guards, state_values, stated_states
@@ -57,7 +57,7 @@ def make_check(template: Any, *, bundles: BundleSet, mold: dict[str, Any], tools
     """The test for one template, or a BundleError that says exactly what is wrong. Builtin checks pass through."""
     if not isinstance(template, dict):
         raise BundleError("every check must be an object")
-    if template.get("builtin"):
+    if template.get("builtin") and not (isinstance(template.get("expect"), dict) and template["expect"].get("calls")):
         return {k: template[k] for k in ("title", "rules", "builtin") if k in template}
     known = {r["id"] for r in mold["rules"]}
     rules = template.get("rules")
@@ -228,6 +228,8 @@ def tidy(check: Any, mold: dict[str, Any], tools: dict[str, dict[str, Any]]) -> 
     nobody compares the wording of a free text. Then the approval steps that the mold demands."""
     try:
         expect = check["expect"]
+        if check.get("builtin") and check.get("deliveries") and expect.get("calls"):  # a complete situation is judged as one
+            check = {k: v for k, v in check.items() if k != "builtin"}
         routes = {g.approval_tool: g.approval_route or {} for g in guards(mold) if g.approval_tool}
         calls = []
         for call in expect.get("calls") or []:
@@ -238,6 +240,63 @@ def tidy(check: Any, mold: dict[str, Any], tools: dict[str, dict[str, Any]]) -> 
         return complete_approval(check | {"world": world, "expect": expect | {"calls": calls}}, mold)
     except (KeyError, TypeError, AttributeError):
         return check
+
+
+def state_calls(mold: dict[str, Any], tools: dict[str, dict[str, Any]], rule: str, checks: list[dict[str, Any]] = ()) -> list[dict[str, Any]]:
+    """The calls that show a state which this rule demands and no check shows yet: the service, the state, and the ids that it needs by name."""
+    found = []
+    for state in missing_required_states(mold, tools, rule, checks):
+        for name, tool in tools.items():
+            schema = tool["input_schema"]
+            fields = schema.get("properties") or {}
+            field = next((f for f, s in fields.items() if STATE.search(f) and isinstance(s, dict) and state in [str(v).casefold() for v in s.get("enum") or []]), None)
+            if field and takes_key(tool):
+                found.append({"tool": name, "args": {f: f"<{f}>" for f in schema.get("required") or [] if f not in (field, "idempotency_key")} | {field: state}})
+    return found
+
+
+def show_state(check: Any, mold: dict[str, Any], tools: dict[str, dict[str, Any]], rule: str) -> Any:
+    """The last resort for a rule that demands a state: a check in which a yes_no fact is true and that names this rule first also expects that state. The
+    rule's own words demand it, so this asks more of the product, never less, and the result passes the same validation."""
+    try:
+        wanted = state_calls(mold, tools, rule, [check])
+        yes = {r["name"] for r in mold["readings"] if r.get("type") == "yes_no"}
+        payload = check["deliveries"][0]["payload"]
+        if len(wanted) != 1 or check["rules"][0] != rule or not any((check.get("reading") or {}).get(n) is True for n in yes):
+            return check
+        args = {k: payload[k] if v == f"<{k}>" else v for k, v in wanted[0]["args"].items()}
+        text = next(r["text"] for r in mold["rules"] if r["id"] == rule)
+        return check | {"expect": check["expect"] | {"calls": [*(check["expect"].get("calls") or []), {
+            "tool": wanted[0]["tool"], "args": args, "event": 1, "demanded_by": text}]}, "state_step": "added by the harness"}
+    except (KeyError, TypeError, IndexError, AttributeError, StopIteration):
+        return check
+
+
+def _place(check: dict[str, Any], mold: dict[str, Any]) -> dict[str, set[str]]:
+    """On which side of each approval limit the expected amounts of this check lie. The limit itself is the last amount that is free."""
+    found: dict[str, set[str]] = {}
+    for g in guards(mold):
+        if g.limit is None or not g.amount_field:
+            continue
+        for call in (check.get("expect") or {}).get("calls") or []:
+            args = call.get("args") or {}
+            amount = args.get(g.amount_field) if call.get("tool") == g.tool else _in(
+                g.approval_unit, g.unit, args[g.approval_amount_field]) if call.get("tool") == g.approval_tool and args.get(g.approval_amount_field) is not None else None
+            amount = calculate(amount) if amount is not None else None
+            if isinstance(amount, (int, float)) and not isinstance(amount, bool):
+                found.setdefault(g.tool, set()).add("within the limit" if amount <= g.limit else "the first amount above the limit" if amount <= g.limit + 1 else "above the limit")
+    return found
+
+
+def drift(old: dict[str, Any], new: dict[str, Any], mold: dict[str, Any]) -> str | None:
+    """Why a corrected check no longer tests what the old one tested. Records and results may be corrected, the side of the limit may not."""
+    before, after = _place(old, mold), _place(new, mold)
+    ruled = {g["tool"] for g in mold.get("guards") or [] if set(map(str, g.get("rules") or [])) & set(old.get("rules") or [])}
+    for tool, side in before.items():
+        if after.get(tool, set()) != side and (tool in after or tool in ruled):
+            return (f"this check tests {tool} with an amount {' and '.join(sorted(side))}. The corrected check must test the same situation"
+                    + (f", not one {' and '.join(sorted(after[tool]))}" if tool in after else " and still expect what happens to the money") + ". Keep that amount and correct the rest")
+    return None
 
 
 def approval_siblings(check: dict[str, Any], mold: dict[str, Any]) -> list[dict[str, Any]]:
