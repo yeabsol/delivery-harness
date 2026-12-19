@@ -188,8 +188,13 @@ def add_event_records(check: dict[str, Any], tools: dict[str, dict[str, Any]], s
             needed = schema["input_schema"].get("required") or []
             if not needed or takes_key(schema) or not all(n in payload for n in needed):
                 continue
-            if tool not in bases and not any(_RECORD.search(n) for n in needed):
-                continue
+            if tool not in bases:
+                # Without a sample, require only the direct record getter for an event's ID.
+                # A payments service may accept an order ID without being the order lookup.
+                words = [word.removesuffix("s") for word in tool.lower().split("_")]
+                direct = any(n.lower().endswith("_id") and n.lower().removesuffix("_id") in words for n in needed)
+                if delivery["kind"] == "approval.decided" or "get" not in words or not direct:
+                    continue
             item = {"tool": tool, "args": {n: payload[n] for n in needed}}
             if any(i["tool"] == tool and (_matches(i["args"], item["args"]) or _matches(item["args"], i["args"]))
                    for i in world):

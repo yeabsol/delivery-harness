@@ -6,8 +6,8 @@ ORDER = {"input_schema": {"required": ["order_id"], "properties": {"order_id": {
 
 
 def test_event_order_requires_a_fixture_even_without_a_successful_sample():
-    tools = {"orders_get": ORDER}
-    check = {"deliveries": [{"payload": {"ticket_id": "T-1", "order_id": "O-1"}}]}
+    tools = {"orders_get": ORDER, "payments_get": ORDER}
+    check = {"deliveries": [{"kind": "ticket.created", "payload": {"ticket_id": "T-1", "order_id": "O-1"}}]}
     assert add_event_records(check, tools, [], {}) == [
         "orders_get: event record has no matching discovery result; provide a complete world fixture or an explicit lookup error"
     ]
