@@ -316,12 +316,22 @@ def _name_approver(check: dict[str, Any], mold: dict[str, Any]) -> None:
                 payload["by"] = allowed[0]["id"]
 
 
+def refuses(item: dict[str, Any], call: dict[str, Any]) -> bool:
+    """This entry of the world makes the service refuse this call. A refused call counts as not made."""
+    return "error" in item and item.get("tool") == call.get("tool") and all(
+        k in (call.get("args") or {}) and _matches(v, call["args"][k]) for k, v in (item.get("args") or {}).items())
+
+
 def impossible(check: dict[str, Any], mold: dict[str, Any]) -> list[str]:
     """What no correct product could do. The gateway refuses an amount above the limit without its approval, whatever the app does,
     so a check that expects such a payment can only fail. The limit stays; the check has to change."""
     if check.get("builtin"):
         return []
     calls, found = check["expect"]["calls"], []
+    for item in check.get("world") or []:
+        if "error" in item and (call := next((c for c in calls if refuses(item, c)), None)):
+            found.append(f"world says that {call['tool']} answers {item['error']!r}, so this call never succeeds and cannot be in expect.calls. Remove the error, "
+                         "or leave the call out and expect what the rules demand after the refusal")
     approved = any(d["kind"] == "approval.decided" and d["payload"].get("decision") == "approved" for d in check["deliveries"])
     decided = [d["payload"].get("amount") for d in check["deliveries"] if d["kind"] == "approval.decided" and d["payload"].get("decision") == "approved"]
     for guard in (g for g in guards(mold) if not g.unless):

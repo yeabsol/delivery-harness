@@ -5,7 +5,7 @@ import asyncio
 import json
 from types import SimpleNamespace
 
-from harness.checks import missing_required_states
+from harness.checks import impossible, missing_required_states
 from harness.discovery import DIRECT_MONEY, DIRECT_WORDS, MOLD as MOLD_PROMPT, WHY_DIRECT
 from harness.examiner import TRIES, Examiner
 from harness.records import amounts_text, drop_harness_notes
@@ -145,6 +145,19 @@ def test_a_complete_approval_check_counts_although_the_examiner_called_it_builti
     found = asyncio.run(Examiner(router, credit(), PAY_TOOLS, []).write(credit()["rules"][0], For()))
     assert router.problems == [] and {c["deliveries"][1]["payload"]["decision"] for c in found} == {"approved", "rejected"}
     assert uncovered(credit(), PAY_TOOLS, {"R8": found}) == {}
+
+
+def test_a_service_that_refuses_the_expected_call_makes_no_impossible_check():
+    """R8-1 of run 2: a refused call counts as not made, so every app would have failed."""
+    entry = {"tool": "pay_credit", "args": {}, "error": "out_of_stock"}
+    check = asks()
+    made = tidy(check | {"world": [*check["world"], entry]}, credit(), PAY_TOOLS)
+    assert made["world"] == check["world"]
+    assert "never succeeds" in impossible(check | {"world": [entry]}, credit())[0]
+    other = entry | {"args": {"order_id": "another"}}
+    assert impossible(check | {"world": [other]}, credit()) == []
+    followed = check | {"world": [entry], "expect": check["expect"] | {"calls": [*check["expect"]["calls"], {"tool": "desk_note", "args": {}, "event": 2}]}}
+    assert tidy(followed, credit(), PAY_TOOLS)["world"] == [entry]  # something is expected afterwards: the examiner decides which of the two is wrong
 
 
 def test_a_builtin_without_a_situation_still_shows_no_approval_and_is_sent_back():

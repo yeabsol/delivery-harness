@@ -17,7 +17,7 @@ from typing import Any
 
 from .approvals import convert
 from .bundles import PLACEHOLDER, Bundle, BundleError, BundleSet, id_names, literal_values, nodes, paid, projected_lookups, render, scalars, vary
-from .checks import AMOUNT, STATE, _approval_coverage, calculate, missing_required_states, money_tools
+from .checks import AMOUNT, STATE, _approval_coverage, calculate, missing_required_states, money_tools, refuses
 from .gateway import takes_key
 from .identity import FREE_TEXT
 from .mold import guards, state_values, stated_states
@@ -237,6 +237,8 @@ def tidy(check: Any, mold: dict[str, Any], tools: dict[str, dict[str, Any]]) -> 
             args = {k: v for k, v in (call.get("args") or {}).items() if not (FREE_TEXT.search(k) and isinstance(v, str) and "enum" not in fields.get(k, {}))}
             calls.append(call | {"args": args | {k: v for k, v in routes.get(call.get("tool"), {}).items() if k in args}})
         world = [w for w in check.get("world") or [] if not (w.get("tool") in tools and takes_key(tools[w["tool"]]) and "error" not in w)]
+        if calls:  # the examiner refuses the very call that it wants last: nothing is expected after the refusal, so the refusal is the slip
+            world = [w for w in world if not (refuses(w, calls[-1]) and not any(refuses(w, c) for c in calls[:-1]))]
         return complete_approval(check | {"world": world, "expect": expect | {"calls": calls}}, mold)
     except (KeyError, TypeError, AttributeError):
         return check
