@@ -15,7 +15,7 @@ from collections.abc import Awaitable, Callable
 from dataclasses import dataclass, field
 from typing import Any
 
-from .approvals import CONFIRMED, hold, name_proof, note_units, paying, settle_routes
+from .approvals import CONFIRMED, drop_unfounded, hold, name_proof, note_units, paying, settle_limits, settle_routes
 from .gateway import refusal_code, takes_key
 from .mold import SHAPE, check_approvals, check_mold, check_order, preserve_transitions, speaks_of_approval
 from .routing import For, Router
@@ -704,7 +704,9 @@ class Discovery:
             nonlocal tried
             tried += 1
             if _readable(value):
-                value = settle_routes(name_proof(value, self.findings.tools, texts), self.findings.tools, people(self.findings.view), texts, gave)
+                team = people(self.findings.view)
+                value = drop_unfounded(name_proof(value, self.findings.tools, texts), self.findings.tools)
+                value = settle_routes(settle_limits(value, self.findings.tools, texts, gave, team), self.findings.tools, team, texts, gave)
                 if tried >= LAST_TRY:  # what the model could not settle is held, not guessed
                     value = hold(value, self.findings.tools, texts)
             found = check_mold(value, self.findings.tools, answers, set(self.findings.documents), texts=texts)

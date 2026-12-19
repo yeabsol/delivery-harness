@@ -221,6 +221,11 @@ def route_fields(tools: dict[str, Any], ask: Any) -> tuple[list[str], list[str]]
     return found, [f for f in found if f in needed and len((fields[f] or {}).get("enum") or ()) != 1]
 
 
+def _own_name(person: dict[str, Any]) -> str:
+    """"Tomás · Office accounts" is called Tomás; what follows is a department."""
+    return re.split(r"\s*[·|,(–—]\s*", str(person.get("display_name") or person.get("name") or ""))[0]
+
+
 def settle_routes(mold: dict[str, Any], tools: dict[str, Any], team: list[dict[str, Any]] = (), texts: dict[str, str] | None = None,
                   asked: dict[str, str] | None = None, earlier: list[dict[str, Any]] = ()) -> dict[str, Any]:
     """Fills in what the client's own words already settle: the one channel that the rules about this approval name, and the people of the client whom
@@ -244,9 +249,10 @@ def settle_routes(mold: dict[str, Any], tools: dict[str, Any], team: list[dict[s
         people: dict[str, dict[str, Any]] = {}
         for person in team:
             role = str(person.get("role") or "").split()
-            names = {str(person.get("id") or ""), *role[-1:], *re.findall(r"\w{3,}", str(person.get("display_name") or person.get("name") or "")), str(person.get("role") or "")} - {""}
+            names = {str(person.get("id") or ""), *role[-1:], *re.findall(r"\w{3,}", _own_name(person)), str(person.get("role") or "")} - {""}
             for rule in own:
-                clauses = [c for c in _CLAUSE.split(str(rule["text"])) if speaks_of_approval(c) or _NEEDS.search(c)]
+                # A channel such as #accounts names a place, not the people who work in accounts.
+                clauses = [re.sub(r"#[\w-]+", " ", c) for c in _CLAUSE.split(str(rule["text"])) if speaks_of_approval(c) or _NEEDS.search(c)]
                 mine = [c for name, text in (texts or {}).items() if re.search(rf"\b{re.escape(name)}\b", str(rule["source"].get("ref")))
                         and (asked or {}).get(name) == person.get("id") for c in _CLAUSE.split(text)
                         if re.search(r"\bmy (?:yes|ok|okay|approval|permission|sign-?off)\b|\bI (?:have to |must |need to |want to )?approve\b", c, re.I)]
@@ -578,6 +584,72 @@ def hold(mold: dict[str, Any], tools: dict[str, dict[str, Any]], texts: dict[str
     return mold | {"guards": kept, "no_approval": [e for e in mold.get("no_approval") or [] if isinstance(e, dict) and e.get("tool") not in held],
                    "open_points": [*(mold.get("open_points") or []), *(f"When does {t} need an approval? Until this is settled, every use waits for one."
                                                                        for t in sorted(held))]}
+
+
+def settle_limits(mold: dict[str, Any], tools: dict[str, dict[str, Any]], texts: dict[str, str], asked: dict[str, str] | None = None,
+                  team: list[dict[str, Any]] = ()) -> dict[str, Any]:
+    """Where a guard fails its proof although the client's own words state exactly one limit for this payment, the guard and its rule take those
+    words. "Above 300" for a client who said "300 or more" is such a slip. The result must pass every proof; otherwise nothing changes."""
+    names = {str(p.get("id")): _own_name(p) or str(p.get("id")) for p in team}
+    for place, guard in enumerate(mold["guards"]):
+        tool = guard.get("tool")
+        money, told = paying(tools, mold["guards"]), [str(r.get("text")) for r in mold["rules"] if r["source"].get("type") in CONFIRMED] + list(texts.values())
+        if tool not in money or guard.get("unless") or guard.get("approval_tool") is None and not guard.get("held") or guard.get("limit") is not None and not any(
+                t == tool for t, _ in _problems(mold, tools, texts, None)):
+            continue
+        unit, multiple = service_unit(tool, guard.get("amount_field"), tools, told), _currency_field(tools, tool) is not None
+        if not unit:
+            continue
+        stated: dict[str, tuple[Decimal, bool]] = {}
+        unclear = False
+        for name, text in texts.items():
+            for clause in _CLAUSE.split(text):
+                if not speaks_of_approval(clause) or not _spots(tool, clause):
+                    continue
+                found = thresholds(clause, tool, money, unit, multiple)
+                unclear |= not found  # another term for the same payment: nothing is settled
+                if found:
+                    stated.setdefault(name, min(found, key=lambda a: (a[0], not a[1])))
+        mine = [i for i, r in enumerate(mold["rules"]) if str(r.get("id")) in map(str, guard.get("rules") or []) and r["source"].get("type") in CONFIRMED
+                and speaks_of_approval(str(r.get("text"))) and len([c for c in _CLAUSE.split(str(r["text"])) if c.strip()]) == 1]
+        if unclear or len(set(stated.values())) != 1 or len(mine) != 1:
+            continue
+        source = min(stated, key=lambda n: (n == "request", not re.fullmatch(r"Q\d+", n), int(n[1:]) if re.fullmatch(r"Q\d+", n) else 0, n))
+        words = next(c.strip() for c in _CLAUSE.split(texts[source]) if speaks_of_approval(c) and _spots(tool, c) and thresholds(c, tool, money, unit, multiple))
+        if who := names.get(str((asked or {}).get(source))):
+            words = re.sub(r"\bmy (?=yes|ok|okay|approval|permission|sign-?off)", f"{who}'s ", words, flags=re.I)
+        lowest, included = stated[source]
+        limit = lowest - 1 if included else lowest
+        if limit != limit.to_integral_value():
+            continue
+        rule = mold["rules"][mine[0]]
+        kind = "request" if source == "request" else "person" if re.fullmatch(r"Q\d+", source) else "document"
+        rules = [*mold["rules"]]
+        rules[mine[0]] = rule | {"text": words.rstrip(".") + ".", "source": rule["source"] | {"type": kind, "ref": source}}
+        ask = guard.get("approval_tool")
+        new = {k: v for k, v in guard.items() if k != "held"} | {"limit": int(limit), "currency": _limit_currency(words, unit), "per": per_record(
+            words, tool, tools, mold.get("events") or []), "amount_field": guard.get("amount_field") or _amount_field(tools, tool),
+            "approval_amount_field": guard.get("approval_amount_field") or _amount_field(tools, ask), "rules": [str(rule["id"])]}
+        uses = [s | {"use": f"Ask for the approval that rule {rule['id']} demands."} if isinstance(s, dict) and s.get("tool") == ask and re.search(
+            r"\d", str(s.get("use"))) else s for s in mold.get("services") or []]  # it may still name the limit that was wrong
+        tried = mold | ({"services": uses} if uses else {}) | {"rules": rules, "guards": [*mold["guards"][:place], new, *mold["guards"][place + 1:]], "open_points": [
+            p for p in mold.get("open_points") or [] if not str(p).startswith(f"When does {tool} need an approval?")]}
+        tried = settle_routes(tried, tools, team, texts, asked)
+        if not any(t == tool for t, _ in _problems(tried, tools, texts, None)):
+            mold = tried
+    return mold
+
+
+def drop_unfounded(mold: dict[str, Any], tools: dict[str, dict[str, Any]]) -> dict[str, Any]:
+    """A guard on a service that moves no money, although none of its rules speaks of an approval, is the model's own idea. It would forbid that
+    service for good. It becomes an open point. A guard on a payment always stays."""
+    money, rules = set(paying(tools, mold["guards"])), {str(r.get("id")): str(r.get("text")) for r in mold["rules"]}
+    loose = [g for g in mold["guards"] if _fields(tools, g.get("tool")) is not None and g["tool"] not in money and g.get("approval_tool") is None
+             and g.get("rules") and not any(speaks_of_approval(rules.get(str(r), "approval")) for r in g["rules"])]
+    if not loose:
+        return mold
+    return mold | {"guards": [g for g in mold["guards"] if g not in loose], "open_points": [*(mold.get("open_points") or []), *(
+        f"Does {g['tool']} need an approval? No rule of the client asks for one." for g in loose)]}
 
 
 def name_proof(mold: dict[str, Any], tools: dict[str, dict[str, Any]], texts: dict[str, str], fresh: set[str] | None = None) -> dict[str, Any]:

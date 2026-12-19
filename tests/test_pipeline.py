@@ -12,6 +12,7 @@ import pytest
 from support import make_secret, running
 
 from harness import jail
+from harness.examiner import TRIES
 from harness.builder import problems_in
 from harness.checks import Bench, Result, calculate, check_checks
 from harness.config import Settings
@@ -735,7 +736,7 @@ def test_invalid_approval_fixtures_cannot_leave_only_the_at_limit_check(tmp_path
         assert models.approval_answers == 2 and run["status"]["state"] == "live"
         assert gates[-1]["released"] and len(run["releases"]) == 1
     else:
-        assert models.approval_answers == 6 and run["status"]["state"] == "failed"
+        assert models.approval_answers == 2 * TRIES and run["status"]["state"] == "failed"
         assert not run["releases"] and world.completed is None
         assert all(not gate["released"] and gate["rules_without_check"] == ["R2"] for gate in gates)
 

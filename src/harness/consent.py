@@ -22,7 +22,7 @@ from .payments import AMOUNT
 
 RECORD = re.compile(r"(?:^|_)(?:id|number|no|key|ref|reference)$", re.I)
 _COUNT = re.compile(r"(?:^|_)(?:items?|count|quantity|qty|number|id|no|percent|rate|code|days)$", re.I)
-_SIGNS = {"$": "USD", "US$": "USD", "â‚¬": "EUR", "Â£": "GBP"}
+_SIGNS = {"$": "USD", "US$": "USD", "€": "EUR", "£": "GBP"}
 
 
 class Denied(Exception):

@@ -7,17 +7,20 @@ what its own app did, not what was expected.
 from __future__ import annotations
 
 import json
+from copy import deepcopy
 from typing import Any
 
 import logging
 import re
 
 from .bundles import BundleError, BundleSet, build_bundles
-from .checks import Result, check_checks, example_event
+from .checks import Result, _approval_coverage, check_checks, event_lookups, example_event, missing_required_states, money_tools
 from .discovery import describe_tools, real_answers
 from .gateway import takes_key
+from .models import ModelError
+from .mold import guards
 from .routing import For, Router
-from .templates import essential, guard_items, make_check, uncovered
+from .templates import approval_siblings, essential, make_check, tidy, uncovered
 
 log = logging.getLogger(__name__)
 TRIES = 4  # regenerations are bounded: the examiner gets the exact reasons this many times
@@ -135,6 +138,10 @@ request or a message that the rules require here, or if it demands words or a me
 {"working": "your steps", "check_is_right": true or false, "check": the corrected template if it was wrong, otherwise null}"""
 
 
+class CheckDoubted(ModelError):
+    """The examiner called its own check wrong and could not correct it. The rule needs a new check."""
+
+
 class Examiner:
     def __init__(self, router: Router, mold: dict[str, Any], tools: dict[str, dict[str, Any]], samples: list[dict[str, Any]],
                  bundled: bool = True):
@@ -163,13 +170,47 @@ class Examiner:
                 for r in self.mold["readings"]),
             "EVENTS\n" + "\n".join(f"{e.get('kind')}: {json.dumps(e.get('payload', {}))}" for e in self.mold["events"]),
             "SERVICES\n" + describe_tools(tools, text=110), records,
-            "EVENT, an example\n" + json.dumps(example_event(self.mold))])
+            *self._duties(), "EVENT, an example\n" + json.dumps(example_event(self.mold))])
+
+    def _duties(self) -> list[str]:
+        """What every valid check has to respect, in plain words: the terms of each payment, and the records that each event leads to."""
+        terms = []
+        for g in guards(self.mold):
+            if g.unless or not g.amount_field:
+                continue
+            when = "Every use, whatever the amount," if g.limit is None else f"An amount above {g.limit} (in the service's unit)"
+            terms.append(f"{g.tool}: {when} needs an approval by {g.approval_tool} first." + (
+                "" if g.limit is None else f" Up to {g.limit} it is paid at once, without a request.") if g.approval_tool else
+                f"{g.tool}: {when} needs a person; no service can approve it, so never expect this call.")
+        lookups = [f"{e.get('kind')}: " + ", ".join(f"{tool} {json.dumps({n: n for n in needed})}" for tool, needed in found)
+                   for e in self.mold["events"] if isinstance(e.get("payload"), dict) and (found := event_lookups(e.get("kind"), e["payload"], self.tools))]
+        return [*(["TERMS OF THE PAYMENTS (enforced by the harness)\n" + "\n".join(terms)
+                   + "\nEvery amount that you expect follows from numbers in the records, the event or the rules of that same check, such as the price of the item in "
+                     "question. An amount that the records do not show is one that no app can know."] if terms else []),
+                *(["RECORDS THAT EVERY CHECK NEEDS IN \"world\" FOR ITS EVENTS, each complete, with the ids of the payload and the same customer in all of them\n"
+                   + "\n".join(lookups)] if lookups and not self.bundles.bundles else [])]
+
+    def _with_both_decisions(self, good: list[dict[str, Any]], rule: str, pool: list[dict[str, Any]]) -> list[dict[str, Any]]:
+        """A valid check that asks for an approval also settles what the other decision leads to: the payment after a yes, none after a no. The
+        harness writes that check itself, and it has to pass the same validation."""
+        lacking = lambda: uncovered(self.mold, self.tools, {"all": [*pool, *good]}).get(rule, [])  # noqa: E731
+        for check in good[:]:
+            for sibling in approval_siblings(check, self.mold) if lacking() else ():
+                before = len(lacking())
+                try:
+                    made = self._check({"checks": [sibling]}, rule, [*pool, *good])
+                except ValueError as error:
+                    log.info("the other decision of %r gives no valid check: %s", check.get("title"), str(error)[:300])
+                    continue
+                if len(uncovered(self.mold, self.tools, {"all": [*pool, *good, *made]}).get(rule, [])) < before:
+                    good = [*good, *made]
+        return good
 
     async def write(self, rule: dict[str, Any], call: For, others: list[dict[str, Any]] = (),
                     prior_refusals: list[dict[str, Any]] = (), have: list[dict[str, Any]] = ()) -> list[dict[str, Any]]:
         """Valid tests for this rule. `have` are valid tests that it already has: only what they do not show is asked for."""
         if not self.bundles.bundles:  # nothing to group: the examiner writes its own records, as before
-            return await self._write_legacy(rule, call, others, prior_refusals)
+            return await self._write_legacy(rule, call, others, prior_refusals, have)
         fixture_feedback = self._fixture_feedback(rule["id"], prior_refusals)
         wanted = essential(self.mold, rule["id"])
         amount = ("three situations: one where the rule applies, one exactly at its limit, one just beyond the limit"
@@ -206,6 +247,7 @@ class Examiner:
                     problems.append(re.sub(r"check (\d+):", lambda m: f"check {numbers[int(m[1]) - 1]}:" if int(m[1]) <= len(numbers) else m[0], str(error)))
                 by_object = {id(c): (n, t) for n, t, c in made}
                 good = [c | {"template": by_object[id(c)][1]} if id(c) in by_object else c for c in good]
+            good = self._with_both_decisions(good, rule["id"], pool)
             missing = lacking(good)
             if missing and not final:
                 problems.append(f"rule {rule['id']} still has no valid check for: {', '.join(missing)}; write checks that show them")
@@ -239,22 +281,54 @@ class Examiner:
                 + "\n".join(problems)) if problems else ""
 
     async def _write_legacy(self, rule: dict[str, Any], call: For, others: list[dict[str, Any]] = (),
-                            prior_refusals: list[dict[str, Any]] = ()) -> list[dict[str, Any]]:
+                            prior_refusals: list[dict[str, Any]] = (), have: list[dict[str, Any]] = ()) -> list[dict[str, Any]]:
         amount = ("three checks: one where the rule applies, one exactly at its limit, one just beyond the limit"
                   if rule["kind"] in ("decision", "money", "safety") else "one or two checks")
-        tried = 0
+        tried, kept = 0, []
+        pool = [*others, *have]
+        missing = uncovered(self.mold, self.tools, {"all": pool}).get(rule["id"], [])
 
         def check(value: Any) -> list[dict[str, Any]]:
-            nonlocal tried
+            nonlocal tried, kept
             tried += 1
-            return self._check(value, rule["id"], others, keep_good=tried == 3, require_state_coverage=True,
-                               prior_refusals=[*prior_refusals, *self.refused])
+            found = value["checks"] if isinstance(value, dict) else value
+            value = {"checks": [tidy(c, self.mold, self.tools) for c in found]} if isinstance(found, list) else value
+            earlier = [*prior_refusals, *self.refused]
+            try:
+                return self._check(deepcopy(value), rule["id"], pool, require_state_coverage=True, prior_refusals=earlier)
+            except ValueError:  # the answer with the most valid checks is kept, whatever becomes of the next one
+                kept = max(kept, self._valid(value, rule["id"], pool), key=len)
+                raise
 
-        found = await self.router.complete_json(
-            "examine", f"{TASK}\n\n{self._background()}\n\nWrite {amount} for rule {rule['id']}: {rule['text']}"
-            + self._fixture_feedback(rule["id"], prior_refusals), check, call=call, max_tokens=3600)
+        try:
+            found = await self.router.complete_json(
+                "examine", f"{TASK}\n\n{self._background()}\n\nWrite {amount} for rule {rule['id']}: {rule['text']}"
+                + (f"\nShow these behaviours, which are still missing: {', '.join(missing)}." if have and missing else "")
+                + self._fixture_feedback(rule["id"], prior_refusals), check, call=call, max_tokens=3600, tries=TRIES)
+        except ModelError as error:
+            # What a refused proposal showed about an approval has to be shown by a valid check, or an app that skips the approval would pass.
+            kept = self._with_both_decisions(kept, rule["id"], pool)
+            approvers, money = {g.approval_tool for g in guards(self.mold)} - {None}, money_tools(self.tools, self.mold)
+            shown = set().union(*(_approval_coverage(c, rule["id"], approvers, self.tools, money) for c in kept))
+            wanted = {item for r in [*prior_refusals, *self.refused] if r["about"] == rule["id"] for item in r.get("approval_coverage", ())}
+            if not kept or wanted - shown:
+                raise
+            log.warning("rule %s keeps the %d valid checks of the refused answers: %s", rule["id"], len(kept), str(error)[:200])
+            found = kept
+        found = self._with_both_decisions(found, rule["id"], pool)
         self.report[rule["id"]] = {"mode": "legacy", "tests": len(found), "valid": len(found), "regenerated": max(tried - 1, 0), "uncovered": []}
         return found
+
+    def _valid(self, value: Any, about: str, others: list[dict[str, Any]]) -> list[dict[str, Any]]:
+        """The checks of this answer that are valid on their own. What they leave uncovered, the gate still demands."""
+        good: list[dict[str, Any]] = []
+        safety = any(r["id"] == about and r["kind"] == "safety" for r in self.mold["rules"])  # such a rule never loses a prohibition
+        for check in value.get("checks") or [] if isinstance(value, dict) else ():
+            try:
+                good += self._check({"checks": [deepcopy(check)]}, about, [*others, *good], keep_good=not safety)
+            except (ValueError, KeyError, TypeError, AttributeError):
+                continue
+        return [] if missing_required_states(self.mold, self.tools, about, good) else good
 
     def _check(self, value: Any, about: str, others: list[dict[str, Any]] = (), keep_good: bool = False,
                require_state_coverage: bool = False, prior_refusals: list[dict[str, Any]] = ()) -> list[dict[str, Any]]:
@@ -278,12 +352,16 @@ class Examiner:
         about = (check.get("id") or "").rpartition("-")[0]
         about = about if about in check["rules"] else check["rules"][0]
 
+        doubted = False
+
         def verdict(value: Any) -> tuple[bool, str, dict[str, Any] | None]:
+            nonlocal doubted
             if not isinstance(value, dict) or not isinstance(value.get("check_is_right"), bool):
                 raise ValueError('the answer must have the form {"working": ..., "check_is_right": true or false, "check": ...}')
             working = str(value.get("working", ""))
             if value["check_is_right"]:
                 return True, working, None
+            doubted = True
             better = value.get("check")
             if isinstance(better, dict) and better.get("checks"):  # often sent in the form of the first task
                 better = better["checks"][0]
@@ -295,9 +373,14 @@ class Examiner:
                 except BundleError as error:
                     raise ValueError(str(error)) from None
                 return False, working, self._check({"checks": [made]}, about, others, require_state_coverage=True)[0] | {"template": better}
-            return False, working, self._check({"checks": [better]}, about, others, require_state_coverage=True)[0]
+            return False, working, self._check({"checks": [tidy(better, self.mold, self.tools)]}, about, others, require_state_coverage=True)[0]
 
         task, again = (TASK_BUNDLE, AGAIN_BUNDLE) if template is not None else (TASK, AGAIN)
-        return await self.router.complete_json(
-            "review_check", f"{task}\n\n{self._background()}\n\nYOUR CHECK\n{json.dumps(shown)}\n\n"
-            f"THE PRODUCT\n{json.dumps(seen)[:3000]}\n\nNOW ANOTHER TASK, for the check of rule {about}\n{again}", verdict, call=call, max_tokens=2600, avoid=avoid)
+        try:
+            return await self.router.complete_json(
+                "review_check", f"{task}\n\n{self._background()}\n\nYOUR CHECK\n{json.dumps(shown)}\n\n"
+                f"THE PRODUCT\n{json.dumps(seen)[:3000]}\n\nNOW ANOTHER TASK, for the check of rule {about}\n{again}", verdict, call=call, max_tokens=2600, avoid=avoid)
+        except ModelError as error:
+            if doubted:  # the examiner itself called the check wrong, but wrote no valid one in its place
+                raise CheckDoubted(str(error)) from error
+            raise

@@ -9,14 +9,17 @@ exist. The reason it gives is exact, because the examiner gets it back to correc
 
 from __future__ import annotations
 
-import copy
 import math
 import re
+from copy import deepcopy
+from datetime import datetime, timedelta
 from typing import Any
 
+from .approvals import convert
 from .bundles import PLACEHOLDER, Bundle, BundleError, BundleSet, id_names, literal_values, nodes, paid, projected_lookups, render, scalars, vary
 from .checks import AMOUNT, STATE, _approval_coverage, calculate, money_tools
 from .gateway import takes_key
+from .identity import FREE_TEXT
 from .mold import guards, state_values, stated_states
 
 DEFAULT_NOW = "2027-03-10T12:00:00+00:00"
@@ -73,7 +76,7 @@ def make_check(template: Any, *, bundles: BundleSet, mold: dict[str, Any], tools
     varied, changes = vary(bundle, template.get("vary"), samples, tools, names)
     used: set[str] = set()
     anchor = varied.anchor
-    world = [{"tool": u.tool, "args": copy.deepcopy(u.args), "result": copy.deepcopy(u.result)} for u in varied.units]
+    world = [{"tool": u.tool, "args": deepcopy(u.args), "result": deepcopy(u.result)} for u in varied.units]
     if template.get("message") is not None:
         old = _text_of(anchor.result)
         if old is None:
@@ -110,7 +113,7 @@ def _deliveries(given: Any, bundle: Bundle, varied: Bundle, used: set[str]) -> l
         raise BundleError("deliveries must be a list of events")
     found = []
     for number, event in enumerate(given, 1):
-        event = render(copy.deepcopy(event), varied, used)
+        event = render(deepcopy(event), varied, used)
         if number == 1:
             kind = event.get("kind") or bundle.kinds[0]
             if kind not in bundle.kinds:
@@ -118,7 +121,7 @@ def _deliveries(given: Any, bundle: Bundle, varied: Bundle, used: set[str]) -> l
             payload = event.get("payload") or {}
             if not isinstance(payload, dict) or any(k in payload and payload[k] != v for k, v in bundle.payload.items()):
                 raise BundleError(f"the first event is about {bundle.payload}; leave its payload to the harness")
-            found.append({"kind": kind, "now": event.get("now") or DEFAULT_NOW, "payload": {**payload, **copy.deepcopy(bundle.payload)}})
+            found.append({"kind": kind, "now": event.get("now") or DEFAULT_NOW, "payload": {**payload, **deepcopy(bundle.payload)}})
         else:
             if not event.get("kind") or not isinstance(event.get("payload"), dict):
                 raise BundleError(f"event {number} needs a kind and a payload")
@@ -175,6 +178,94 @@ def essential(mold: dict[str, Any], rule: str) -> list[str]:
     """The behaviours that this rule must have a valid test for: it applies, and where it belongs to an approval guard, the
     request and both decisions."""
     return ["applies", *(item for _, items in guard_items(mold, rule) for item in items)]
+
+
+def _in(unit: Any, other: Any, amount: Any) -> Any:
+    """This amount in the unit of the other service. Where discovery wrote no units down, both count alike."""
+    return amount if unit is None and other is None else convert(amount, unit, other)
+
+
+def _unpaid(check: Any, mold: dict[str, Any]) -> tuple[Any, dict[str, Any], Any] | None:
+    """The one expected payment of this check that needs an approval, with its guard and its amount."""
+    calls = ((check.get("expect") or {}).get("calls") or []) if isinstance(check, dict) and isinstance(check.get("expect"), dict) else []
+    found = []
+    for g in guards(mold):
+        for call in calls:
+            if isinstance(call, dict) and call.get("tool") == g.tool and g.approval_tool and g.amount_field and not g.unless and isinstance(call.get("args"), dict):
+                amount = calculate(call["args"].get(g.amount_field))
+                if isinstance(amount, (int, float)) and not isinstance(amount, bool) and amount > 0 and (g.limit is None or amount > g.limit):
+                    found.append((g, call, amount))
+    return found[0] if len(found) == 1 else None
+
+
+def _decision(check: dict[str, Any], answer: str, amount: Any) -> dict[str, Any]:
+    at = datetime.fromisoformat(str(check["deliveries"][0]["now"]).replace("Z", "+00:00")) + timedelta(hours=1)
+    return {"kind": "approval.decided", "now": at.isoformat(), "payload": {
+        "approval_id": "$approval_1", "decision": answer, "amount": amount, "by": "someone", "event_id": "ev-1"}}
+
+
+def complete_approval(check: Any, mold: dict[str, Any]) -> Any:
+    """A check that expects a payment at once, although the mold lets nobody pay it without an approval, gets the two steps that the mold demands:
+    the request at the first event and the payment at the decision. What is paid, and why, stays the examiner's own statement."""
+    try:
+        if not (found := _unpaid(check, mold)) or len(check.get("deliveries") or []) != 1:
+            return check
+        guard, payment, amount = found
+        calls = check["expect"]["calls"]
+        asks, calls = [c for c in calls if c.get("tool") == guard.approval_tool], [c for c in calls if c.get("tool") != guard.approval_tool]
+        if len(asks) > 1 or (asked := _in(guard.unit, guard.approval_unit, amount)) is None:
+            return check
+        ask = (asks or [{"tool": guard.approval_tool, "args": {guard.approval_amount_field: asked} if guard.approval_amount_field else {}}])[0] | {"event": 1}
+        never = [t for t in check["expect"].get("never") or [] if t != guard.approval_tool]
+        return check | {"deliveries": [*check["deliveries"], _decision(check, "approved", asked)], "approval_steps": "added by the harness",
+                        "expect": check["expect"] | {"calls": [ask, *(c | {"event": 2} for c in calls)], "never": never, "status": "deferred"}}
+    except (KeyError, TypeError, ValueError, AttributeError):
+        return check  # the validation says what is wrong with it
+
+
+def tidy(check: Any, mold: dict[str, Any], tools: dict[str, dict[str, Any]]) -> Any:
+    """What the harness knows better than the examiner: a changing service answers by itself, an approval request goes where the guard says, and
+    nobody compares the wording of a free text. Then the approval steps that the mold demands."""
+    try:
+        expect = check["expect"]
+        routes = {g.approval_tool: g.approval_route or {} for g in guards(mold) if g.approval_tool}
+        calls = []
+        for call in expect.get("calls") or []:
+            fields = (tools.get(call.get("tool")) or {}).get("input_schema", {}).get("properties") or {}
+            args = {k: v for k, v in (call.get("args") or {}).items() if not (FREE_TEXT.search(k) and isinstance(v, str) and "enum" not in fields.get(k, {}))}
+            calls.append(call | {"args": args | {k: v for k, v in routes.get(call.get("tool"), {}).items() if k in args}})
+        world = [w for w in check.get("world") or [] if not (w.get("tool") in tools and takes_key(tools[w["tool"]]) and "error" not in w)]
+        return complete_approval(check | {"world": world, "expect": expect | {"calls": calls}}, mold)
+    except (KeyError, TypeError, AttributeError):
+        return check
+
+
+def approval_siblings(check: dict[str, Any], mold: dict[str, Any]) -> list[dict[str, Any]]:
+    """The same situation with the decision that this check does not show. Only for one request, at the first event."""
+    if check.get("builtin") or not check.get("deliveries"):
+        return []
+    calls, out = check["expect"]["calls"], []
+    named = {g["tool"]: set(g.get("rules") or []) for g in mold.get("guards") or []}
+    for g in guards(mold):
+        asks = [c for c in calls if g.approval_tool and c["tool"] == g.approval_tool]
+        paid = [c for c in calls if c["tool"] == g.tool]
+        if len(asks) != 1 or asks[0].get("event") not in (None, 1) or len(paid) > 1 or not (paid or named.get(g.tool, set()) & set(check["rules"])):
+            continue
+        amount = asks[0]["args"].get(g.approval_amount_field) if g.approval_amount_field else None
+        if amount is None and paid:
+            amount = _in(g.unit, g.approval_unit, paid[0]["args"].get(g.amount_field))
+        pays = _in(g.approval_unit, g.unit, amount) if amount is not None else None
+        if pays is None:
+            continue
+        first = [c | {"event": 1} for c in calls if c in asks or c.get("event") == 1]
+        base = {k: deepcopy(v) for k, v in check.items() if k not in ("id", "template", "not_demanded", "removed_prohibitions")}
+        for answer in ("approved", "rejected"):
+            payment = paid or [{"tool": g.tool, "args": {g.amount_field: pays}}]
+            out.append(base | {"title": f"{check.get('title')}, {answer}", "approval_steps": "added by the harness",
+                               "deliveries": [deepcopy(check["deliveries"][0]), _decision(check, answer, amount)], "expect": {
+                                   "calls": deepcopy(first + ([c | {"event": 2} for c in payment] if answer == "approved" else [])),
+                                   "never": [g.tool] if answer == "rejected" else [], "status": "deferred"}})
+    return out
 
 
 def uncovered(mold: dict[str, Any], tools: dict[str, dict[str, Any]], checks: dict[str, list[dict[str, Any]]]) -> dict[str, list[str]]:

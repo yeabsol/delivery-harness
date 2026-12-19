@@ -23,7 +23,7 @@ from .builder import INSTRUCTIONS, LOGIC, AiderBuilder, BuildFailed, problems_in
 from .checks import missing_required_states, Bench, Result, impossible, money_tools
 from .discovery import Discovery, Findings, answers_text, describe_tools, never_seen, samples_text
 from .evidence import _file_name
-from .examiner import Examiner
+from .examiner import CheckDoubted, Examiner
 from .templates import uncovered
 from .forge import DirectoryForge, GitHubForge, Repository
 from .gateway import Gateway, takes_key
@@ -396,11 +396,12 @@ class Pipeline:
         lacking = uncovered(mold, findings.tools, checks) if examiner.bundles.bundles else {}
         fixture_refusals = [r for r in refused if r.get("outcome") == "missing_fixture" and not r.get("regenerated")]
         removed = folder.read("corrections") or []
+        doubted = {r["check"].rpartition("-")[0] for r in removed if _open_review(r) and r.get("doubted")}
         missing_states = {rule for r in removed if r.get("outcome") == "review_unavailable"
                           for rule in r["before"]["rules"]
                           if missing_required_states(mold, findings.tools, rule, [c for group in checks.values() for c in group])}
         for rule in (r for r in mold["rules"] if not checks.get(r["id"]) or lacking.get(r["id"]) or r["id"] in missing_states
-                     or any(item["about"] == r["id"] for item in fixture_refusals)):
+                     or r["id"] in doubted or any(item["about"] == r["id"] for item in fixture_refusals)):
             have = checks.get(rule["id"], [])
             async with self._stage(order, "examine", route="examine") as entry:
                 entry["note"] = f"rule {rule['id']}"
@@ -424,6 +425,11 @@ class Pipeline:
                         if item["about"] == rule["id"]:
                             item["regenerated"] = True
                     folder.write("refused-checks", refused)
+                    if rule["id"] in doubted:
+                        for item in removed:
+                            if _open_review(item) and item.get("doubted") and item["check"].rpartition("-")[0] == rule["id"]:
+                                item["resolved"] = "replaced by a new check"
+                        folder.write("corrections", removed)
                 prior = [r["check"] for r in fixture_refusals if r["about"] == rule["id"]]
                 start = max((int(c["id"].rpartition("-")[2]) for c in [*have, *prior]
                              if c["id"].rpartition("-")[2].isdigit()), default=0)
@@ -482,6 +488,10 @@ class Pipeline:
                         gate["rules_uncovered"].setdefault(rule, []).append("required status " + " or ".join(targets))
                         gate["test_data"][rule]["uncovered"] = gate["rules_uncovered"][rule]
                         gate["released"] = False
+                if waiting := sorted({r["check"] for r in corrections if _open_review(r)}):
+                    gate["released"], gate["unreviewed_checks"] = False, waiting  # a failed check that nobody could judge settles nothing
+                if dropped := {c["id"]: c["removed_prohibitions"] for group in checks.values() for c in group if c.get("removed_prohibitions")}:
+                    gate["removed_prohibitions"] = dropped
                 missing = [r for r in folder.read("refused-checks") or []
                            if r.get("outcome") == "missing_fixture" and not r.get("regenerated")]
                 for refusal in missing:
@@ -500,8 +510,15 @@ class Pipeline:
                 continue
             if not gate["failed_runs"]:  # only checks are missing
                 if written_again:
-                    raise GateRefused(f"rules without a check: {gate['rules_without_check']}; behaviours without a valid check: {gate['rules_uncovered']}")
+                    raise GateRefused(f"rules without a check: {gate['rules_without_check']}; behaviours without a valid check: {gate['rules_uncovered']}; "
+                                      f"failed checks that could not be reviewed: {gate.get('unreviewed_checks', [])}")
+                for item in corrections:  # nobody could be asked then: the check runs again, and is judged again if it fails again
+                    if _open_review(item) and not item.get("doubted"):
+                        checks.setdefault(item["check"].rpartition("-")[0], []).append(item["before"])
+                        item["resolved"] = "runs again"
+                folder.write("checks", checks), folder.write("corrections", corrections)
                 written_again, checks = True, await self._examine(order, folder, mold, findings)
+                corrections = folder.read("corrections") or []
                 continue
             if still := _unmoved(gates, corrections):
                 raise GateRefused(f"two corrections did not help with {still}")
@@ -543,7 +560,7 @@ class Pipeline:
         Every second look is recorded with the check before and after. Says whether a check changed."""
         examiner = Examiner(self.router, mold, findings.tools, findings.samples, self.bundled)
         changed = False
-        looks = [c["check"] for c in corrections]
+        looks = [c["check"] for c in corrections if c.get("outcome") != "review_unavailable"]
         doubtful = {r.check_id for r in results if not r.passed and r.way != "handover"}
         for check_id in sorted(doubtful):
             if looks.count(check_id) >= 2:
@@ -558,7 +575,7 @@ class Pipeline:
                 log.warning("check %s could not be looked at again: %s", check_id, error)
                 inactive = group.pop(place)
                 corrections.append({"check": check_id, "at": utc_now_iso(), "before": inactive, "after": None,
-                                    "outcome": "review_unavailable", "working": str(error)})
+                                    "outcome": "review_unavailable", "doubted": isinstance(error, CheckDoubted), "working": str(error)})
                 doubtful.discard(check_id)
                 changed = True
                 continue
@@ -628,6 +645,11 @@ def verdict(mold, checks: dict[str, list[dict[str, Any]]], results: list[Result]
             "rules_without_check": missing, "rules_uncovered": lacking, "test_data": test_data,
             "test_data_mode": (testgen or {}).get("mode"), "coverage": coverage,
             "runs_of_money_rules": {r["id"]: sum(r["id"] in x.rules for x in results) for r in mold["rules"] if r["kind"] == "money"}}
+
+
+def _open_review(correction: dict[str, Any]) -> bool:
+    """A failed check was taken out because the examiner could not judge it, and nothing has settled it since. It blocks the release."""
+    return correction.get("outcome") == "review_unavailable" and not correction.get("resolved")
 
 
 def _accumulate(before: dict[str, Any] | None, now: dict[str, Any]) -> dict[str, Any]:

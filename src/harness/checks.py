@@ -17,6 +17,7 @@ import json
 import re
 import tempfile
 import uuid
+from copy import deepcopy
 from dataclasses import dataclass, field
 from datetime import datetime, timedelta, timezone
 from decimal import ROUND_HALF_UP, Decimal
@@ -178,6 +179,19 @@ def example_event(mold: dict[str, Any]) -> dict[str, Any]:
             "payload": {k: f"{k}-1" for k in payload} if isinstance(payload, dict) else {}}
 
 
+def event_lookups(kind: str, payload: dict[str, Any], tools: dict[str, dict[str, Any]]) -> list[tuple[str, list[str]]]:
+    """The lookups that get the very record that this event names, such as `orders_get` for an order_id. A payments service may accept an order id
+    without being the order lookup."""
+    found = []
+    for tool, schema in tools.items():
+        needed = schema["input_schema"].get("required") or []
+        words = [word.removesuffix("s") for word in tool.lower().split("_")]
+        if needed and not takes_key(schema) and all(n in payload for n in needed) and kind != "approval.decided" and "get" in words and any(
+                n.lower().endswith("_id") and n.lower().removesuffix("_id") in words for n in needed):
+            found.append((tool, needed))
+    return found
+
+
 def add_event_records(check: dict[str, Any], tools: dict[str, dict[str, Any]], samples: list[dict[str, Any]],
                       bases: dict[str, dict[str, Any]]) -> list[str]:
     """An omitted event lookup must have a grounded result, or an explicit fixture or service error."""
@@ -188,13 +202,8 @@ def add_event_records(check: dict[str, Any], tools: dict[str, dict[str, Any]], s
             needed = schema["input_schema"].get("required") or []
             if not needed or takes_key(schema) or not all(n in payload for n in needed):
                 continue
-            if tool not in bases:
-                # Without a sample, require only the direct record getter for an event's ID.
-                # A payments service may accept an order ID without being the order lookup.
-                words = [word.removesuffix("s") for word in tool.lower().split("_")]
-                direct = any(n.lower().endswith("_id") and n.lower().removesuffix("_id") in words for n in needed)
-                if delivery["kind"] == "approval.decided" or "get" not in words or not direct:
-                    continue
+            if tool not in bases and tool not in {t for t, _ in event_lookups(delivery["kind"], payload, tools)}:
+                continue  # without a sample only the direct getter of the event's record is required
             item = {"tool": tool, "args": {n: payload[n] for n in needed}}
             if any(i["tool"] == tool and (_matches(i["args"], item["args"]) or _matches(item["args"], i["args"]))
                    for i in world):
@@ -931,10 +940,24 @@ class StandIn:
     def _given(self, tool: str, arguments: dict[str, Any]) -> dict[str, Any] | None:
         return next((i for i in self.check.get("world") or [] if i["tool"] == tool and _matches(i["args"], arguments)), None)
 
+    def _names_a_record_of_the_check(self, arguments: dict[str, Any]) -> bool:
+        """The check speaks of this record, so it has to say what the service answers. A record that nobody named is simply not found."""
+        def values(node: Any) -> set[str]:
+            if isinstance(node, dict):
+                return set().union(*map(values, node.values()))
+            if isinstance(node, list):
+                return set().union(*map(values, node))
+            return {str(node).strip().lower()} if isinstance(node, (str, int)) and not isinstance(node, bool) else set()
+        known = values([self.check.get("world") or [], [d.get("payload") for d in self.check.get("deliveries") or []], self.check.get("reading") or {}])
+        return bool(values(arguments) & known - {""})
+
     async def look(self, tool, arguments):
         item = self._given(tool, arguments)
+        if item is None and (real := next((s for s in real_answers(self.samples) if s["tool"] == tool and s["arguments"] == arguments), None)):
+            return deepcopy(real["result"])  # the practice service answered this very question, such as the packing cutoffs
         if item is None:
-            self.missing.append(f"{tool}({json.dumps(arguments)})")
+            if not arguments or self._names_a_record_of_the_check(arguments):
+                self.missing.append(f"{tool}({json.dumps(arguments)})")
             raise Refusal("not_found", f"{tool} found nothing")
         if "error" in item:
             raise Refusal(str(item["error"]), "")

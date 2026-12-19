@@ -43,7 +43,7 @@ class Limits:
 # Read from the providers' own pages and headers on 14 and 15 December 2026, see planning/PLAN.md section 4.
 GEMINI_FLASH = Limits(5, 250_000, 20, effort="low")  # by default it thought for minutes and cut its answer off (16 Dec)
 GEMINI_LITE = Limits(15, 250_000, 500)
-GROQ = Limits(10, 8_000, 100, 200_000, reserves_output=True)
+GROQ = Limits(10, 8_000, 100, 200_000, reserves_output=True, effort="low")  # its thinking used up the answer (19 Dec)
 OPENROUTER_FREE = Limits(20, None, 50)
 LIMITS = {
     "gemini:gemini-3.6-flash": GEMINI_FLASH, "gemini:gemini-3.8-flash": GEMINI_FLASH,
