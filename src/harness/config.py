@@ -11,7 +11,7 @@ from pathlib import Path
 from .redact import register_secret
 
 
-MOST_PAID_USD = 2.0  # coordinator decision of 19 December 2026, for run 2 in total
+MOST_PAID_USD = 3.0  # coordinator decision of 19 December 2026, 19:00 EAT, for run 2 in total
 
 
 def _optional(env: Mapping[str, str], name: str) -> str | None:

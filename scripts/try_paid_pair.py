@@ -9,10 +9,14 @@ from harness.config import Settings
 from harness.models import ModelError, require_distinct
 from harness.routing import Router
 from harness.store import Store
+from key_budget import highest_cap, read_key
 
 
 async def main() -> None:
     settings = Settings.from_env()
+    allowed = highest_cap(read_key(settings.openrouter_api_key))
+    if not settings.paid_cap_usd or settings.paid_cap_usd > allowed:
+        raise SystemExit(f"No call made: the cap is {settings.paid_cap_usd}, and the key allows {allowed} USD. Run scripts/key_budget.py.")
     with tempfile.TemporaryDirectory() as folder:
         store = Store(Path(folder) / "try.sqlite3")
         for stage, name in zip(("implement", "examine"), require_distinct(settings)):

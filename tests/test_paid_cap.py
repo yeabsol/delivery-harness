@@ -2,6 +2,8 @@
 
 import asyncio
 import json
+import sys
+from pathlib import Path
 
 import httpx2
 import pytest
@@ -9,6 +11,9 @@ import pytest
 from harness.config import Settings
 from harness.routing import For, Router
 from test_pipeline import Clock, store_in
+
+sys.path.insert(0, str(Path(__file__).parents[1] / "scripts"))
+from key_budget import highest_cap  # noqa: E402
 
 BUILDER, EXAMINER = "openrouter:anthropic/claude-sonnet-5.5", "openrouter:openai/gpt-5.6-luna"
 
@@ -116,8 +121,16 @@ def test_the_cap_holds_over_all_runs_and_after_a_restart(tmp_path):
     assert len(paid(provider)) == 1 and spent(router) == pytest.approx(0.3)
 
 
-def test_the_settings_refuse_a_cap_above_two_dollars():
-    assert Settings.from_env({"HARNESS_PAID_CAP_USD": "2"}).paid_cap_usd == 2
-    for wrong in ("2.01", "-1", "nan"):
+def test_the_settings_refuse_a_cap_above_three_dollars():
+    assert Settings.from_env({"HARNESS_PAID_CAP_USD": "3"}).paid_cap_usd == 3
+    for wrong in ("3.01", "-1", "nan"):
         with pytest.raises(ValueError, match="HARNESS_PAID_CAP_USD"):
             Settings.from_env({"HARNESS_PAID_CAP_USD": wrong})
+
+
+@pytest.mark.parametrize("key,cap", [
+    ({"limit": 3, "limit_remaining": 3}, 3.0), ({"limit": 3, "limit_remaining": 2.4567}, 2.45), ({"limit": 10, "limit_remaining": 9}, 3.0),
+    ({"limit": 0, "limit_remaining": 0}, 0.0), ({"limit": 3, "limit_remaining": -0.2}, 0.0), ({"limit": None, "limit_remaining": None}, 0.0), ({}, 0.0)])
+def test_the_cap_is_never_higher_than_what_the_key_has_left(key, cap):
+    """A key without a stated limit gets no cap either: then nobody but the harness would hold the spending down."""
+    assert highest_cap(key) == cap
