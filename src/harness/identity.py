@@ -111,6 +111,9 @@ class _Part:
     texts: list[str]
     asked: set[str]  # the arguments of the call that brought it, in small letters
     asked_records: dict[str, set[str]]
+    message_words: list[str]
+    sender: set[str]
+    owner: set[str]
     inside: _Part | None = None
     linked: bool = field(default=False)
 
@@ -128,7 +131,9 @@ def _parts(value: Any, owner: str, asked: tuple[set[str], dict[str, set[str]]], 
         flat = flat | {f"{owner}_id": value["id"]} if f"{owner}_id" not in value else flat
     records = {k: kept for k, v in identities(flat).items() if (kept := v - given)}
     part = _Part(records, set().union(*payees({k: v for k, v in value.items() if not isinstance(v, list)}).values()) - given,
-                 [v for v in flat.values() if isinstance(v, str) and " " in v.strip() and v not in given], *asked, inside)
+                 [v for v in flat.values() if isinstance(v, str) and " " in v.strip() and v not in given], *asked,
+                 [v for k, v in flat.items() if snake(k) in ("text", "body", "content", "subject") and isinstance(v, str)],
+                 _contacts(value, _SENDER), _contacts(value, _OWNER), inside)
     yield part
     for key, inner in value.items():
         if isinstance(inner, (dict, list)) and inner is not flat.get(key):
@@ -162,7 +167,8 @@ class Known:
     people: set[str]
     seen: set[str]
     exact: set[str]  # kinds for which other values are excluded
-    several: set[str] = field(default_factory=set)  # records of the right person, but nothing says which of them is meant
+    several: set[str] = field(default_factory=set)
+    verified: dict[str, set[str]] | None = None  # records of the right person, but nothing says which of them is meant
 
 
 def event_facts(kind: str, payload: dict[str, Any]) -> dict[str, Any]:
@@ -181,6 +187,68 @@ def event_facts(kind: str, payload: dict[str, Any]) -> dict[str, Any]:
     return {"records": {k: sorted(v) for k, v in records.items()}, "people": sorted(set().union(*payees(payload).values())), "texts": texts}
 
 
+_SENDER = re.compile(r"^(?:sender|from|requester|author|customer|account)(?:_(?:id|email))?$")
+_OWNER = re.compile(r"^(?:owner|customer|account|member|subscriber|borrower|buyer|client|user)(?:_(?:id|email))?$")
+
+
+def _contacts(row: dict[str, Any], fields: re.Pattern) -> set[str]:
+    found = set()
+    for name, value in row.items():
+        name = snake(name)
+        if not fields.fullmatch(name):
+            continue
+        entries = value.items() if isinstance(value, dict) else [(name, value)]
+        for key, entry in entries:
+            if type(entry) not in (str, int) or not str(entry).strip():
+                continue
+            entry = str(entry).strip()
+            email_field = not isinstance(value, dict) or snake(key) == "email" or snake(key).endswith("_email")
+            if email_field and re.fullmatch(r"[^\s@]+@[^\s@]+", entry):
+                found.add("email:" + entry.casefold())
+            elif (snake(key) == "id" or snake(key).endswith("_id")
+                  or snake(key) in ("customer", "account", "member", "subscriber", "borrower", "buyer", "client", "user")
+                  and distinctive(entry) and not re.search(r"\s", entry)):
+                namespace = name.removesuffix("_id") if snake(key) == "id" else snake(key).removesuffix("_id")
+                found.add(namespace + ":" + entry)
+    return found
+
+
+def _verified_for(parts: list[_Part], anchors: dict[str, set[str]], event_records: dict[str, set[str]], reached: dict[str, set[str]], hints: set[str]) -> dict[str, set[str]]:
+    senders = set()
+    words = []
+    for part in parts:
+        for node in (part, *_around(part)):
+            if any(node.records.get(kind, set()) & ids and node.asked_records.get(kind, set()) & ids
+                   for kind, ids in anchors.items()):
+                if node is part or part.inside is node and not part.records:
+                    senders.update(part.sender)
+                    words.extend(part.message_words)
+                break
+    namespaces = {v.partition(":")[0] for v in senders}
+    if not senders or len(namespaces) != len(senders):
+        return {}
+    matches: dict[str, set[str]] = {}
+    conflicts: dict[str, set[str]] = {}
+    for part in parts:
+        branch = (part, *_around(part))
+        if any(kind in reached and not ids & reached[kind] for node in branch for kind, ids in node.records.items()):
+            continue
+        owner = next((node.owner for node in branch if node.owner
+                      and not any(_TALK.fullmatch(k) for k in node.records)), set())
+        if owner:
+            inconsistent = any(
+                (left := {v for v in owner if v.startswith(prefix)})
+                and (right := {v for v in senders if v.startswith(prefix)}) and not left <= right
+                for prefix in {namespace + ":" for namespace in namespaces})
+            target = matches if owner & senders and not inconsistent else conflicts
+            for kind, ids in part.records.items():
+                target.setdefault(kind, set()).update(ids)
+    return {kind: {value for value in ids - conflicts.get(kind, set())
+                   if value in event_records.get(kind, set()) or not any(_mentions(value, hint) for hint in hints)
+                   or any(_mentions(text, value) for text in words)}
+            for kind, ids in matches.items()}
+
+
 def known_for(store, product_id: str, request_id: str) -> Known | None:
     """Follows the answers from the event to the records of its case. None if the harness knows no such event."""
     events = store.states(product_id, "_event/")
@@ -193,14 +261,20 @@ def known_for(store, product_id: str, request_id: str) -> Known | None:
     same = {name.removeprefix("_event/"): e for name, e in events.items() if e is here or values and values & {v for vs in (e.get("records") or {}).values() for v in vs}}
     people, texts = {p for e in same.values() for p in e.get("people") or ()}, [t for e in same.values() for t in e.get("texts") or ()]
     parts: list[_Part] = []
+    own_parts: list[_Part] = []
+    primary = (here.get("case") or [None])[0]
+    anchors = {k: v for k, v in mine.items() if k == "ticket"}
     for request in same:
         for answer in store.answers(product_id, request):
             if answer["own"]:  # what a change answers was chosen by the app, or is new: a reply id says nothing about the case
                 continue
             args = {str(v).strip() for v in answer["arguments"].values() if type(v) in (str, int) and str(v).strip()}
-            parts += _parts(answer["value"], _kind(answer["tool"].split("_")[0]), ({a.casefold() for a in args}, identities(answer["arguments"])), None,
-                            set())
-    read = [(r["text"], [str(v) for v in (r["found"] or {}).values() if type(v) in (str, int)]) for request in same for r in store.readings_of(product_id, request)]
+            first, *tail = snake(answer["tool"]).split("_")
+            topic = _kind(tail[-1] if tail and _NAMED.fullmatch(tail[-1]) else first)
+            rows = list(_parts(answer["value"], topic, ({a.casefold() for a in args}, identities(answer["arguments"])), None, set()))
+            parts.extend(rows)
+            if (events[f"_event/{request}"].get("case") or [None])[0] == primary:
+                own_parts.extend(rows)
     seen = {v for p in parts for vs in p.records.values() for v in vs} | values
     fixed = {k: set(v) for k, v in mine.items()}
     aliases = {kind for p in parts for kind, vs in p.records.items() if not OWN_TEXT.search(kind) for v in vs & values if distinctive(v)}
@@ -245,7 +319,7 @@ def known_for(store, product_id: str, request_id: str) -> Known | None:
     several: set[str] = set()
     if not any(not _TALK.search(k) and not _TICK.search(k) and not OWN_TEXT.search(k) for k in fixed):  # the event itself names no business record
         def written(value: str) -> bool:
-            return any(_mentions(t, value) for t in texts) or any(value in found and any(t.strip() and t.strip() in text or text.strip() in t for t in texts) for text, found in read)
+            return any(_mentions(t, value) for t in texts)
         named = [v for v in seen - values if distinctive(v) and written(v)]  # the number in the message, also before any service was asked about it
         for kind in {k for p in parts for k, vs in p.records.items() if vs & set(named)} - fixed.keys():
             fixed[kind] = {v for p in parts for v in p.records.get(kind, set()) & set(named)}  # it decides between the records of the same person
@@ -260,7 +334,14 @@ def known_for(store, product_id: str, request_id: str) -> Known | None:
         for kind in {k for p in tops for k in p.records if not _TALK.search(k) and not OWN_TEXT.search(k)}:
             if len(set().union(*(p.records.get(kind, set()) for p in tops))) > 1:
                 several |= {v for p in found for a in (p, *_around(p)) if any(a is t for t in tops) and kind in a.records for vs in p.records.values() for v in vs}
-    return Known(reached, people, seen, set(fixed), several)
+    if here.get("approval") and primary:
+        anchors = {k: v for k, v in identities(dict([primary])).items() if k == "ticket"}
+    hints = {str(value).strip() for request, event in same.items() if (event.get("case") or [None])[0] == primary
+             for reading in store.readings_of(product_id, request) for value in (reading["found"] or {}).values()
+             if type(value) in (str, int) and str(value).strip()} if anchors else set()
+    ticket_case = here.get("kind") == "ticket.created" or bool(anchors)
+    verified = _verified_for(own_parts, anchors, mine, reached, hints) if ticket_case else None
+    return Known(reached, people, seen, set(fixed), several, verified)
 
 
 class Unconnected(ValueError):
@@ -269,13 +350,22 @@ class Unconnected(ValueError):
 
 def belongs(known: Known | None, records: dict[str, set[str]], people: dict[str, set[str]]) -> None:
     """Raises Unconnected unless every record and person of a payment belongs to the case of its event."""
-    if not records and not people:
-        return
     if known is None:
-        raise Unconnected("nobody knows the event that this payment is for")
+        if records or people:
+            raise Unconnected("nobody knows the event that this payment is for")
+        return
     every = {v for vs in known.records.values() for v in vs}
     if unclear := {v for vs in records.values() for v in vs} & known.several:
         raise Unconnected(f"nothing says whether {', '.join(sorted(unclear))} or another record of the same person is meant; ask, or pass the case to a person")
+    targets = {kind: values for kind, values in records.items() if not _TALK.fullmatch(kind)}
+    if known.verified is not None:
+        def verified(kind: str, value: str) -> bool:
+            if kind in known.verified or names_a_record(kind):
+                return value in known.verified.get(kind, set())
+            return distinctive(value) and sum(value in values for values in known.verified.values()) == 1
+
+        if not targets or any(not verified(kind, value) for kind, values in targets.items() for value in values):
+            raise Unconnected("Payment ownership could not be verified against the sender's account or email. Pass the ticket to a person for review.")
     for kind, values in records.items():
         about = known.records.get(kind)
         if about and kind in known.exact or about and values & about:

@@ -135,7 +135,9 @@ def test_a_payment_without_a_known_event_is_held(tmp_path):
 def test_the_decision_finds_the_same_record_again(tmp_path):
     desk = desk_with(tmp_path, pay=service(target=TEXT))
     desk.event("rq", "ticket.created", ticket_id="T-1")
-    finds(desk.store, "rq", ticket_id="T-1", loan_id="L-A")
+    # The event's ticket is a reference. Verify its sender against the separately read loan before asking.
+    finds(desk.store, "rq", ticket_id="T-1", loan_id="L-A", ticket={"from": "sender@example.test"})
+    finds(desk.store, "rq", loan_id="L-A", member_email="sender@example.test")
     desk.act(ASK, "ask", "rq", channel="c", subject="s", amount=18000, approves={"tool": PAY, "once": "x", "arguments": {"target": "L-A", "amount": 18000}})
     request = desk.decide("ap-1", 18000)
     refused(lambda: desk.act(PAY, "x", request, "ap-1", target="L-B", amount=18000), "approval_unclear")

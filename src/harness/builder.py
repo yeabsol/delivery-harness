@@ -48,7 +48,9 @@ The code must:
   The request goes to the place in the guard's "approval_route" and to no other, written exactly so. Its amount is the one of the payment; if the two services
   count in different units, the harness converts it.
   An event can only pay for the record that it names, or that a service connects with it: look the record up with the ids of the event, or with what ctx.read
-  found in the person's text, before you ask or pay. The gateway holds every other record. If one person has
+  found in the person's text, before you ask or pay. For tickets, read the ticket and the target record to verify the sender owns it.
+  A model reading is a lookup hint. If ownership cannot be verified, make no payment or approval request. Pass the ticket to a person
+  with a clear note that ownership could not be verified. If one person has
   several records that fit and the text names none, do what the rules say about an unclear record; never pick one. Take the approval id from its answer, ctx.remember everything that is needed to
   finish under f"approval/{approval_id}", and return deferred(...). On "approval.decided", ctx.recall it, then finish or close the case, with
   approval_id=... in the ctx.act call that moves the money, and return handled(...). An unknown approval id gives rejected(...).
