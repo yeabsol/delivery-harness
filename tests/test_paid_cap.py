@@ -9,7 +9,7 @@ import httpx2
 import pytest
 
 from harness.config import Settings
-from harness.routing import For, Router
+from harness.routing import For, NoModel, Router
 from test_pipeline import Clock, store_in
 
 sys.path.insert(0, str(Path(__file__).parents[1] / "scripts"))
@@ -55,7 +55,10 @@ def test_the_named_pair_comes_first_and_free_models_stay_behind_it(tmp_path):
     for stage, first in (("implement", BUILDER), ("fix", BUILDER), ("examine", EXAMINER), ("review_check", EXAMINER)):
         found = router.candidates(stage)
         assert found[0] == first and len(found) > 1 and not {BUILDER, EXAMINER} & set(found[1:])
-    assert not {BUILDER, EXAMINER} & {m for stage in ("interview", "mold", "plan", "read") for m in router.candidates(stage)}
+    for stage, last in (("interview", EXAMINER), ("mold", BUILDER), ("plan", BUILDER)):
+        found = router.candidates(stage)
+        assert found[-1] == last and len(found) > 1 and not {BUILDER, EXAMINER} & set(found[:-1])
+    assert not {BUILDER, EXAMINER} & set(router.candidates("read"))
 
 
 @pytest.mark.parametrize("cap", [None, 0.0])
@@ -110,6 +113,81 @@ def test_a_connection_that_never_opened_costs_nothing(tmp_path):
     router = route(tmp_path, Closed())
     asyncio.run(router.complete("implement", "x"))
     assert spent(router) == 0
+
+
+class Down(Provider):
+    """Every free model answers with this status, or the first `fails` of its calls do."""
+
+    def __init__(self, free=503, fails=10**6, **more):
+        super().__init__(**more)
+        self.free, self.fails = free, fails
+
+    async def handle_async_request(self, request):
+        answer = await super().handle_async_request(request)
+        model = self.bodies[-1]["model"]
+        if model in (BUILDER.partition(":")[2], EXAMINER.partition(":")[2]) or self.fails <= 0:
+            return answer
+        self.fails -= 1
+        return httpx2.Response(self.free, json={"error": {"message": "overloaded"}})
+
+
+@pytest.mark.parametrize("status", [503, 429])
+@pytest.mark.parametrize("stage, name", [("interview", EXAMINER), ("mold", BUILDER), ("plan", BUILDER)])
+def test_the_paid_model_steps_in_when_every_free_one_has_failed(tmp_path, stage, name, status):
+    provider = Down(status, cost=0.04)
+    router = route(tmp_path, provider)
+    began = router.clock()
+    answer = asyncio.run(router.complete(stage, "x", call=For(run_id="r", entry_id="e")))
+    asked = [b["model"] for b in provider.bodies]
+    assert f"openrouter:{answer.requested_model}" == name and len(asked) == len(router.candidates(stage)) and router.clock() - began < 30
+    row = router.store.one("SELECT stage, model, outcome, cost_usd, entry_id FROM model_calls WHERE model=?", name)
+    assert (row["stage"], row["outcome"], row["cost_usd"], row["entry_id"]) == (stage, "ok", 0.04, "e")  # in the ledger like any other call
+
+
+def test_one_failure_is_still_answered_by_the_next_free_model(tmp_path):
+    router = route(tmp_path, Down(fails=1))
+    for stage in ("interview", "mold", "plan"):
+        asyncio.run(router.complete(stage, "x"))
+    assert spent(router) == 0
+
+
+def test_a_free_model_that_is_only_busy_this_minute_is_waited_for(tmp_path):
+    provider = Provider()
+    router = route(tmp_path, provider)
+    for _ in range(40):  # more than both light models take in a minute
+        asyncio.run(router.complete("interview", "x"))
+    assert spent(router) == 0
+
+
+def test_free_models_at_the_end_of_their_day_let_the_paid_one_in(tmp_path):
+    router = route(tmp_path, Provider())
+    router.clock.now += 7200  # the test clock starts at midnight in California, where Google's day begins
+    for name in router.candidates("mold")[:-1]:
+        for _ in range(router._limits(name).rpd):
+            router.store.add_model_call(at=router.clock() - 90, run_id=None, product_id=None, entry_id=None, request_id=None, stage="mold", model=name,
+                                        input_tokens=1, output_tokens=1, cost_usd=0.0, latency_ms=1, outcome="ok", note="")
+    assert f"openrouter:{asyncio.run(router.complete('mold', 'x')).requested_model}" == BUILDER
+
+
+@pytest.mark.parametrize("cap", [None, 0.0, 0.2])
+def test_the_fallback_stays_within_the_cap(tmp_path, cap):
+    """A specification of 24,000 tokens can cost 0.24 USD. A cap that does not cover it lets no paid call out."""
+    provider = Down()
+    with pytest.raises(NoModel):
+        asyncio.run(route(tmp_path, provider, cap).complete("mold", "x", max_tokens=24_000))
+    assert not paid(provider)
+
+
+def test_the_fallback_has_time_to_write_a_whole_specification(tmp_path):
+    waits = {}
+
+    class Slow(Down):
+        async def handle_async_request(self, request):
+            answer = await super().handle_async_request(request)
+            waits[self.bodies[-1]["model"]] = request.extensions["timeout"]["read"]
+            return answer
+    asyncio.run(route(tmp_path, Slow()).complete("mold", "x"))
+    assert waits.pop(BUILDER.partition(":")[2]) == 480 and max(waits.values()) <= 180
 
 
 def test_the_cap_holds_over_all_runs_and_after_a_restart(tmp_path):

@@ -8,7 +8,9 @@ from typing import Any
 from .gateway import takes_key
 from .identity import FREE_TEXT
 
-PRICE = re.compile(r"(?:^|_)(?:price|prices|cost|rate|fee)(?:_|$)|^unit_amount$", re.I)
+# Words that make a price one of something else than an item: of a whole sale, of a service around it, or what the shop itself paid.
+_NOT_ONE_ITEM = frozenset("total subtotal sum order orders subscription subscriptions plan membership delivery deliveries shipping shipment postage service box boxes basket cart "
+                          "bundle package parcel invoice invoices payment payments booking bookings fee fees cost costs rate tax vat deposit discount tip".split())
 MONEY = re.compile(r"amount|cents|price|total|credit|paid|refunded|remaining|deposit|cost|fee|balance", re.I)
 _SAME_FACT = {"new", "requested", "wanted", "desired", "target", "delivery", "customer", "next", "chosen", "replacement", "preferred"}
 WHY_RECORDS = "RECORDS: a real example to open on the practice copy"
@@ -70,12 +72,27 @@ def amount_fields(samples: list[dict[str, Any]]) -> dict[str, list[str]]:
     return {tool: paths for tool, paths in found.items() if paths}
 
 
+def is_item_price(path: str) -> bool:
+    """Does this field clearly hold the price of one item? A fee, a cost or the price of a whole order is none, and a bare "price" counts only
+    inside a list of things that are not whole sales. When in doubt, no: then the people are asked, and the case goes to a person."""
+    *lists, key = path.split(".")
+    words = re.sub(r"(?<=[a-z0-9])(?=[A-Z])", "_", key).lower().split("_")
+    if words == ["unit", "amount"]:
+        return True
+    if not {"price", "prices"} & set(words) or _NOT_ONE_ITEM & set(words):
+        return False
+    if len(words) > 1 and set(words) - {"price", "prices", "amount", "cents", "minor", "eur", "usd", "gbp"}:
+        return True
+    around = re.sub(r"(?<=[a-z0-9])(?=[A-Z])", "_", lists[-1]).lower() if lists else ""
+    return around.endswith("[]") and not _NOT_ONE_ITEM & set(around.removesuffix("[]").split("_"))
+
+
 def amounts_text(samples: list[dict[str, Any]], tools: dict[str, dict[str, Any]]) -> str:
     """For the specification, the builder and the examiner alike: where amounts stand, and whether the price of one item was ever seen."""
     reads = [s for s in samples if s["tool"] in tools and not takes_key(tools[s["tool"]])]
     found = amount_fields(reads)
     lines = [f"- {tool}: {', '.join(paths)}" for tool, paths in found.items()]
-    if not any(PRICE.search(path.rpartition(".")[2]) for paths in found.values() for path in paths):
+    if not any(is_item_price(path) for paths in found.values() for path in paths):
         lines.append("- THE PRICE OF ONE ITEM WAS NOT SEEN in any real record. The total of an order is not the price of one of its items. If a rule needs the "
                      "price of one item, read it only from a field that clearly holds it; if there is none, move no money and pass the case to a person.")
     return "\n".join(lines)

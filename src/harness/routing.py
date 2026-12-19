@@ -73,6 +73,10 @@ ROUTES: dict[str, tuple[tuple[str, ...], str]] = {
              "one short call per customer message, answered within seconds"),
 }
 EXAMINER_STAGES = frozenset({"examine", "review_check"})
+# These stages belong to the free models. One of the paid pair helps only when all of them have failed or used up their day. The examiner's model
+# takes the interview, because the review of the specification belongs to that stage and the builder's model may have written it.
+FALLBACK = {"interview": "examiner_model", "mold": "builder_model", "plan": "builder_model"}
+FALLBACK_TIMEOUT_S = 480  # a whole specification takes longer than 3 minutes to write, and a call that breaks off may still be charged
 
 
 class NoModel(ModelError):
@@ -121,10 +125,17 @@ class Router:
         known = providers(self.settings)
         # Free models, and one paid model that the settings name for this stage, if its price is known and a cap is set.
         found = [n for n in dict.fromkeys([*([first] if first else []), *names]) if n.partition(":")[0] in known and (is_free(n) or n == first and self._paid(n))]
+        last = self._fallback(stage)
+        if last and last not in found and last.partition(":")[0] in known:
+            found.append(last)
         if stage in EXAMINER_STAGES:  # whoever may write the code never judges it
             builders = {model_id(n) for s in ("implement", "fix") for n in self.candidates(s)}
             found = [n for n in found if model_id(n) not in builders]
         return found
+
+    def _fallback(self, stage: str) -> str | None:
+        name = getattr(self.settings, FALLBACK[stage]) if stage in FALLBACK else None
+        return name if name and self._paid(name) else None
 
     def _paid(self, name: str) -> bool:
         return bool(self.settings.paid_cap_usd) and not is_free(name) and self._limits(name).price is not None
@@ -184,6 +195,7 @@ class Router:
         size = len(system or "") + (len(prompt) if isinstance(prompt, str) else sum(len(str(t["content"])) for t in prompt))
         size_bytes = len((system or "").encode()) + (len(prompt.encode()) if isinstance(prompt, str) else sum(len(str(t["content"]).encode()) for t in prompt)) + 2_000
         until, last = self.clock() + patience_s, "no model is configured for this stage"
+        fallback = self._fallback(stage)
         kept = self._recorded(stage, system, prompt)
         if kept:
             self._note(stage, kept.provider + ":" + kept.requested_model, call, "recorded", kept, 0)
@@ -201,6 +213,9 @@ class Router:
                 wait = self.wait_for(name, sizes[name])
                 if wait is not None:
                     waits[name] = wait
+            # A free model that has not failed is waited for; only its failure or the end of its day lets the paid one in.
+            if fallback in waits and any(n != fallback and not self._health[n].failures for n in waits):
+                del waits[fallback]
             if not waits:
                 raise NoModel(f"{stage}: every model is used up for today or too small for this request; last: {last}")
             # A preferred model is worth a short wait; otherwise take whichever is free first.
@@ -226,7 +241,7 @@ class Router:
                 provider, model = resolve(self.settings, name)
                 answer = await ask(provider, model, prompt, system=system, max_tokens=max_tokens + limits.thinking,
                                    temperature=0 if worst is None else None, effort=limits.effort, ceiling=limits.price,
-                                   timeout_s=max(1.0, min(timeout_s, until - started)), transport=self.transport,
+                                   timeout_s=max(1.0, min(max(timeout_s, FALLBACK_TIMEOUT_S) if name == fallback else timeout_s, until - started)), transport=self.transport,
                                    may_leave=lambda: self._may_leave(call.run_id))
                 if not answer.text.strip():
                     raise ModelError(f"{name}: empty answer ({answer.finish})")

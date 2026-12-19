@@ -10,7 +10,7 @@ import test_pipeline as tp
 from harness.apps import reader
 from harness.checks import check_checks
 from harness.discovery import Discovery, Findings
-from harness.records import PRICE_QUESTION, action_facts, add_readings, amounts_text, ids_in
+from harness.records import PRICE_QUESTION, action_facts, add_readings, amounts_text, ids_in, is_item_price
 from harness.routing import For
 from harness.world import WorldError, WorldUnavailable
 from test_attempt_3_gate import MOLD, PAY, situation
@@ -76,6 +76,21 @@ def test_a_record_without_an_item_price_says_so_and_the_people_are_asked(tmp_pat
     _, found = look_for_records(tmp_path, practice)
     assert sum(q == PRICE_QUESTION for _, q in practice.asked) == 2
     assert "PRICE OF ONE ITEM WAS NOT SEEN" in amounts_text(found.samples, TOOLS)
+
+
+@pytest.mark.parametrize("more", [{"delivery_fee": 300}, {"shipping_cost": 300}, {"service_rate": 5, "fee": 2}, {"price": 5400}, {"totalPrice": 5400},
+                                  {"subscription_price": 5400}, {"fees": [{"cost": 100}]}, {"orders": [{"price": 5400}]}, {"items": [{"meal": "soup", "cost": 400}]}])
+def test_no_fee_cost_or_price_of_a_whole_order_hides_that_the_item_price_was_not_seen(tmp_path, more):
+    practice = Practice({"rosa": "tic-9"}, {"order_id": "ord-7", "customer": "cus-3", "total": 5400} | more)
+    _, found = look_for_records(tmp_path, practice)
+    assert "PRICE OF ONE ITEM WAS NOT SEEN" in amounts_text(found.samples, TOOLS)
+    assert any(q == PRICE_QUESTION for _, q in practice.asked)
+
+
+@pytest.mark.parametrize("path, right", [("items[].price", True), ("order.lines[].price_cents", True), ("items[].unitPrice", True), ("unit_amount", True), ("meal_price", True),
+                                         ("price", False), ("order.price", False), ("items[].delivery_price", False), ("subscriptions[].price", False), ("total", False)])
+def test_only_a_field_that_clearly_holds_it_counts_as_the_price_of_one_item(path, right):
+    assert is_item_price(path) is right
 
 
 def test_when_nobody_knows_an_id_the_unopened_services_are_named(tmp_path):
