@@ -285,8 +285,8 @@ class Examiner:
                     made = make_check(better, bundles=self.bundles, mold=self.mold, tools=self.tools, samples=self.samples, about=about)
                 except BundleError as error:
                     raise ValueError(str(error)) from None
-                return False, working, self._check({"checks": [made]}, about, others)[0] | {"template": better}
-            return False, working, self._check({"checks": [better]}, about, others)[0]
+                return False, working, self._check({"checks": [made]}, about, others, require_state_coverage=True)[0] | {"template": better}
+            return False, working, self._check({"checks": [better]}, about, others, require_state_coverage=True)[0]
 
         task, again = (TASK_BUNDLE, AGAIN_BUNDLE) if template is not None else (TASK, AGAIN)
         return await self.router.complete_json(

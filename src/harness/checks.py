@@ -599,6 +599,8 @@ def _forbids(tool: str, schema: dict[str, Any], texts: list[str], check: dict[st
     actions = [re.escape(tool), r"\s+".join(names[-2:])] if names else [re.escape(tool)]
     fields = schema["input_schema"].get("properties") or {}
     changes_state = any(STATE.search(name) for name in fields)
+    if re.search(r"(?:^|_)subscription_", tool, re.I):
+        actions.append(r"subscription (?:changes?|updates?|modifications?)")
     if changes_state:
         actions.append(r"(?:set|change|update|move|mark|alter|touch)\b[^.;,]{0,35}\b(?:status|state|stage)")
     elif re.search(r"reply|answer|notify|message|email", tool, re.I):
@@ -610,6 +612,9 @@ def _forbids(tool: str, schema: dict[str, Any], texts: list[str], check: dict[st
             waiting = bool(_WHILE_OPEN.search(sentence) or re.search(r"\b(?:pending|awaiting) (?:an? |the )?(?:approval|decision)\b", sentence))
             if misplaced(sentence, here, mold) or waiting and not pending:
                 continue
+            if re.search(r"(?:^|_)subscription_", tool, re.I) and re.search(
+                    r"\bno\s+[^.;!?]{0,80}\bor\s+subscription (?:changes?|updates?|modifications?)\b", sentence):
+                return True
             for clause in re.split(r"[,;]|\b(?:and|but|then)\b", sentence):
                 if forbidden.search(clause):
                     return True
@@ -651,6 +656,16 @@ def _approval_coverage(check: dict[str, Any], about: str, approvers: set[str], t
             coverage.update(f"{tool} {decision}: call {name}" for name in called - requests)
             coverage.update(f"{tool} {decision}: no {name}" for name in forbidden & money)
     return coverage
+
+
+def missing_required_states(mold, tools, rule, checks):
+    """Return the explicitly required states that the accepted checks must demonstrate."""
+    text = next((r["text"] for r in mold["rules"] if r["id"] == rule), "")
+    targets = stated_states(text, positive_only=True) & state_values(tools)
+    tested = {_plain(value) for check in checks if rule in check["rules"]
+              for call in check.get("expect", {}).get("calls", []) for key, value in call["args"].items()
+              if STATE.search(key)}
+    return sorted(targets) if targets and not targets & tested else []
 
 
 def check_checks(value: Any, *, rule_ids: set[str], about: str, mold: dict[str, Any], tools: dict[str, dict[str, Any]],
@@ -816,13 +831,29 @@ def check_checks(value: Any, *, rule_ids: set[str], about: str, mold: dict[str, 
             else:
                 prohibited = [(name, event) for name in check["expect"]["never"] for event in range(1, len(check["deliveries"]) + 1)]
                 prohibited += [(name, item["event"]) for item in check["expect"].get("never_at") or [] for name in item["tools"]]
+                unsupported = set()
                 for name, event in dict.fromkeys(prohibited):
                     if name in money:
                         continue
                     pending = _approval_pending(check, approvals - {None}, due, event)
                     if not _forbids(name, tools[name], own_texts, check, mold, event, pending):
-                        problems.append(f"{at}: the cited rules do not forbid {name} at delivery {event}; cite an applicable rule that explicitly "
-                                        "forbids it, or leave this prohibition out")
+                        unsupported.add((name, event))
+                if unsupported:
+                    if not keep_good:
+                        names = ", ".join(f"{name} at delivery {event}" for name, event in sorted(unsupported))
+                        problems.append(f"{at}: the cited rules do not forbid {names}; remove these clauses and keep the rest of the check")
+                    else:
+                        expect = check["expect"]
+                        removed = {name for name, event in unsupported if name in expect["never"]}
+                        expect["never"] = [name for name in expect["never"] if name not in removed]
+                        scoped = {}
+                        for name, event in prohibited:
+                            if (name, event) not in unsupported and name not in expect["never"]:
+                                scoped.setdefault(event, set()).add(name)
+                        expect["never_at"] = [{"event": event, "tools": sorted(names)} for event, names in sorted(scoped.items())]
+                        check["removed_prohibitions"] = sorted(unsupported)
+                        if not (expect["calls"] or expect["never"] or expect["never_at"] or expect.get("status")):
+                            problems.append(f"{at}: no expectation remains after removing unsupported prohibitions")
         if len(problems) == before:
             problems += [f"{at}: {p}" for p in [*impossible(check, mold), *two_final_states(check, own_texts, mold), *invented_states(check, vocabulary, tools)]]
         if len(problems) == before:
@@ -850,13 +881,8 @@ def check_checks(value: Any, *, rule_ids: set[str], about: str, mold: dict[str, 
     if not any(about in c["rules"] for c in (good if keep_good else checks)):  # or it would count as checked although nothing tests it
         problems.append(f"rule {about} must decide the result of at least one check; change a situation until it does")
     else:
-        if require_state_coverage and not lost:
-            text = next((r["text"] for r in mold["rules"] if r["id"] == about), "")
-            targets = stated_states(text, positive_only=True) & state_values(tools)
-            if targets and not any(about in c["rules"] and targets.intersection(
-                    _plain(v) for call in c.get("expect", {}).get("calls", []) for k, v in call["args"].items() if STATE.search(k))
-                    for c in good):
-                raise ValueError(f"rule {about} requires a state change; at least one applicable check must expect one of {sorted(targets)}")
+        if require_state_coverage and not lost and (targets := missing_required_states(mold, tools, about, good)):
+            raise ValueError(f"rule {about} requires a state change; at least one applicable check must expect one of {targets}")
         if keep_good and not lost:
             return good
     if problems:

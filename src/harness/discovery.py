@@ -482,8 +482,13 @@ class Discovery:
                         found.documents[str(name)] = content
         self._save(found)
         if ask:
-            await self._ask_all([(p["id"], str(question), "suggested by the client's world")
-                                 for p in people(found.view) for question in p.get("suggested_questions") or []])
+            roster = people(found.view)
+            families = sorted({name.split("_", 1)[0] for name in found.tools if "_" in name and name not in CONTROL})
+            topics = ", ".join(families + (["packing report"] if any("packing_report" in n for n in found.tools) else []))
+            proposed = [(p["id"], [str(q) for q in p.get("suggested_questions") or []]) for p in roster]
+            await self._ask_all([(person, question, "suggested by the client's world" if questions else "initial coverage across the client's people")
+                                 for person, questions in proposed for question in questions or [
+                                     f"What rules and exceptions do you own for these services: {topics or 'the requested product'}?"]])
 
     def _may_go_on(self) -> None:
         if reason := self.store.stopped(self.order["run_id"]):
@@ -498,6 +503,16 @@ class Discovery:
         """The people are asked side by side, each of them one question at a time."""
         async def one(person: str) -> None:
             for question, why in [(q, w) for p, q, w in questions if p == person]:
+                rows = [row for row in self.store.conversation(self.order["order_id"]) if row["person"] == person]
+                seen, stale = set(), 0
+                for row in rows:
+                    answer = " ".join(str(row["answer"]).casefold().split())
+                    repeated = unanswered(row) or answer in seen or bool(re.search(
+                        r"\bsame (?:answer|response) as (?:before|previously)\b|\bnothing (?:new|to add)\b", answer))
+                    stale = stale + 1 if repeated else 0
+                    if stale >= 2:
+                        return
+                    seen.add(answer)
                 await self._ask(person, question, why)
 
         # Everyone finishes first. A question that is cut off may have been counted, and its answer would be lost.
@@ -588,6 +603,11 @@ class Discovery:
         """Round by round. The model has to account for every topic, so it cannot stop early without saying why."""
         known = {p["id"] for p in people(self.findings.view)}
         topics = "\n".join(f"{name}: {text}" for name, text in TOPICS.items())
+        families = sorted({name.split("_", 1)[0] for name in self.findings.tools if "_" in name and name not in CONTROL})
+        topics += "\nCover the applicable tool families: " + ", ".join(families)
+        if any("packing_report" in name for name in self.findings.tools):
+            topics += ". Ask about the packing report trigger, cutoff, contents and duplicate handling."
+        topics += "\nAsk only new questions. Use every person's remit. Two replies without new evidence close that person's interview."
 
         def check(plan: Any) -> Any:
             if not isinstance(plan, dict) or not isinstance(plan.get("topics"), dict) or not all(

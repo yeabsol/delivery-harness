@@ -52,7 +52,7 @@ LIMITS = {
     "groq:openai/gpt-oss-120b": GROQ, "groq:qwen/qwen3.8-27b": Limits(10, 8_000, 100, 200_000, reserves_output=True, longest=1_000),
 }
 # Nemotron is the agreed backup (D28). Gemini 3.8 Flash comes later because it was overloaded on three days.
-STRONG = ("gemini:gemini-3.6-flash", "openrouter:nvidia/nemotron-3-ultra-550b-a55b:free", "gemini:gemini-3.8-flash",
+STRONG = ("gemini:gemini-3.6-flash", "openrouter:nvidia/nemotron-3-ultra-550b-a55b:free",
           "gemini:gemini-3.5-flash-lite")
 LIGHT = ("gemini:gemini-3.5-flash-lite", "gemini:gemini-3.1-flash-lite")
 # Stage: models in order of preference, and why this order.
@@ -62,8 +62,8 @@ ROUTES: dict[str, tuple[tuple[str, ...], str]] = {
     "plan": (LIGHT, "a short answer"),
     "implement": (STRONG, "the hardest stage; few, large calls"),
     "fix": (STRONG, "the same work as implement"),
-    "examine": (("groq:openai/gpt-oss-120b", "gemini:gemini-3.1-flash-lite"), "a different model from the builder, one rule at a time"),
-    "review_check": (("groq:openai/gpt-oss-120b", "gemini:gemini-3.1-flash-lite"), "the examiner looks at its own check again"),
+    "examine": (("groq:openai/gpt-oss-120b", "gemini:gemini-3.8-flash"), "a different model from the builder, one rule at a time"),
+    "review_check": (("groq:openai/gpt-oss-120b", "gemini:gemini-3.8-flash"), "the examiner looks at its own check again"),
     "read": (("gemini:gemini-3.1-flash-lite", "gemini:gemini-3.5-flash-lite", "groq:qwen/qwen3.8-27b"),
              "one short call per customer message, answered within seconds"),
 }
@@ -111,6 +111,8 @@ class Router:
         first = {"implement": self.settings.builder_model, "fix": self.settings.builder_model,
                  "examine": self.settings.examiner_model, "review_check": self.settings.examiner_model}.get(stage)
         names = self.routes.get(stage) or ROUTES[stage][0]
+        if stage in EXAMINER_STAGES and first and "flash-lite" in first.casefold():
+            first = None
         known = providers(self.settings)
         # Free models only, also with a budget: several calls at once could pass a budget before the first one reports its price.
         found = [n for n in dict.fromkeys([*([first] if first else []), *names]) if n.partition(":")[0] in known and is_free(n)]

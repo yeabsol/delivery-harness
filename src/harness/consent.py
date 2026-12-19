@@ -43,8 +43,14 @@ def number(value: Any) -> bool:
 
 def currency_in(values: Any) -> str | None:
     """The currency that these arguments or this event name, as a code."""
-    found = next((v for k, v in values.items() if CURRENCY.search(str(k)) and isinstance(v, str) and v.strip()), None) if isinstance(values, dict) else None
-    return _SIGNS.get(found.strip().upper(), found.strip().upper()) if found else None
+    codes = _currencies(values)
+    return next(iter(codes)) if len(codes) == 1 else None
+
+
+def _currencies(values: Any) -> set[str]:
+    return {_SIGNS.get(v.strip().upper(), v.strip().upper())
+            for k, v in (values.items() if isinstance(values, dict) else ())
+            if CURRENCY.search(snake(str(k))) and isinstance(v, str) and v.strip()}
 
 
 def ids(values: dict[str, Any]) -> dict[str, str]:
@@ -253,6 +259,8 @@ def make_record(instance, tool: str, arguments: dict[str, Any], approves: Any, r
             raise Denied("approval_unclear", f"{amount} of {guard.tool} cannot be written exactly in the unit of {tool}; a person has to take the case")
         if not number(asked) or asked not in (asks, amount):  # the same number in the payment's unit is converted, never sent as it is
             raise Denied("approval_unclear", f"the request asks for {asked}, but the action would pay {amount}, which is {asks} for {tool}")
+    if len(_currencies(arguments)) > 1 or len(_currencies(action)) > 1:
+        raise Denied("approval_unclear", "The approval or payment names conflicting currencies")
     said, meant = currency_in(arguments), currency_in(action) or guard.currency
     if said and meant and said != meant:
         raise Denied("approval_unclear", f"the request speaks of {said}, but the action would pay {meant}")
@@ -326,7 +334,7 @@ def shown(arguments: dict[str, Any], record: dict[str, Any] | None, tool: str, t
         """Is this argument proven by the record? One that contradicts it holds the request."""
         if name == asked:  # make_record compared it, and what is sent is in the unit of this service
             return True
-        if CURRENCY.search(name):
+        if CURRENCY.search(snake(name)):
             if currency_in({name: value}) != record["currency"]:
                 raise Denied("approval_unclear", f"the request says {name} {value}, but the action would pay in {record['currency']}")
             return True
@@ -379,12 +387,12 @@ def _told(decision: dict[str, Any], record: dict[str, Any]) -> list[Any]:
     """The amounts that the decision names, in the unit of the payment. A person may approve less than was asked for."""
     unit, other = record.get("units") or (None, None)
     for source in (decision, decision.get("data")):
-        if isinstance(source, dict) and (found := [(k, v) for k, v in source.items() if re.fullmatch(r"(?:approved_|decided_)?amount(?:_cents|_minor)?", str(k), re.I)
+        if isinstance(source, dict) and (found := [(k, v) for k, v in source.items() if re.fullmatch(r"(?:approved_|decided_)?amount(?:_cents|_minor(?:_units)?)?", snake(str(k)))
                                                   and v is not None]):
             if not unit or not other or not all(number(v) for _, v in found):
                 return [v for _, v in found]
             # An amount that cannot be converted proves nothing, so it stays in the list as None and the payment is held.
-            return [convert(v, [True, other[1]] if re.search(r"cents|minor", k, re.I) else other, unit) for k, v in found]
+            return [convert(v, [True, other[1]] if re.search(r"cents|minor", snake(str(k)), re.I) else other, unit) for k, v in found]
     return []
 
 
@@ -431,7 +439,11 @@ def covers(instance, guard: Guard, version: str, case: Case, approval_id: str | 
     if record["policy"]["guard"] != snapshot(guard):
         raise Denied("approval_required", f"this approval was given under policy {record['policy']['version']}; {version} has other terms for this case")
     _decided_rightly(decision, guard)
-    paid, currencies = currency_in(arguments) or guard.currency, {currency_in(decision), record["currency"]} - {None}
+    inner = decision.get("data")
+    if len(_currencies(arguments)) > 1:
+        raise Denied("approval_required", "The payment names conflicting currencies")
+    paid = currency_in(arguments) or guard.currency
+    currencies = _currencies(decision) | _currencies(inner) | ({record["currency"]} - {None})
     if currencies and currencies != {paid}:
         raise Denied("approval_required", f"the approval is for {' and '.join(sorted(currencies))}, the payment is in {paid or 'an unnamed currency'}")
     if guard.amount_field:
@@ -447,7 +459,7 @@ def within_limit(instance, guard: Guard, case: Case, arguments: dict[str, Any], 
     amount = arguments.get(guard.amount_field) if guard.amount_field else None
     if guard.limit is None or not number(amount) or amount < 0:
         return False
-    if any(CURRENCY.search(str(k)) for k in arguments) and (guard.currency is None or currency_in(arguments) != guard.currency):
+    if any(CURRENCY.search(snake(str(k))) for k in arguments) and (guard.currency is None or currency_in(arguments) != guard.currency):
         return False
     if guard.per:
         owner = _owner(guard, case, arguments)

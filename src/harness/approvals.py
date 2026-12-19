@@ -124,7 +124,7 @@ def _one(found: set[tuple[bool | None, str | None]]) -> Unit | None:
 
 
 def _currency_field(tools: dict[str, Any], tool: Any) -> str | None:
-    return next((f for f in _fields(tools, tool) or {} if re.search(r"(?:^|_)currency(?:_code)?$", f, re.I)), None)
+    return next((f for f in _fields(tools, tool) or {} if re.search(r"(?:^|_)currency(?:_code)?$", snake(f), re.I)), None)
 
 
 def service_unit(tool: str, field: str | None, tools: dict[str, Any], told: list[str], explicit: bool = False) -> Unit | None:
@@ -133,7 +133,9 @@ def service_unit(tool: str, field: str | None, tools: dict[str, Any], told: list
     contradicts itself, or a bare code such as USD stands against cents elsewhere, nothing is settled. With `explicit`, a bare code alone settles
     nothing either: USD can be counted in dollars or in cents."""
     schema = (_fields(tools, tool) or {}).get(field or "")
-    argument = f"{(field or '').replace('_', ' ')} {(schema.get('description') or '') if isinstance(schema, dict) else ''}"
+    # Parenthetical examples of minor-unit names describe scale, not a fixed currency.
+    argument = f"{snake(field or '').replace('_', ' ')} {(schema.get('description') or '') if isinstance(schema, dict) else ''}"
+    argument = re.sub(r"\(\s*(?:pence\s*[,/]\s*cents?|cents?\s*[,/]\s*pence)\s*\)", "", argument, flags=re.I)
     neighbours = [str(t.get("description") or "") for n, t in tools.items() if n.split("_")[0] == tool.split("_")[0]]
     general = [c for text in told for c in _CLAUSE.split(text) if not re.search(r"\d", c)
                and re.search(r"\b(?:amounts?|everything|all|prices?|sums?|units?|values?|money)\b", c, re.I)]

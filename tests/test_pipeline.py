@@ -258,8 +258,10 @@ class Provider(httpx2.AsyncBaseTransport):
 
 def test_a_busy_model_is_passed_over_and_every_call_is_recorded(tmp_path):
     store, clock = store_in(tmp_path), Clock()
-    provider = Provider({"gemini-3.6-flash": 503, "gemini-3.8-flash": 429})  # no key for the backup here
-    router = router_on(store, provider, clock=clock, sleep=clock.sleep)
+    # Explicit test route exercises 503, 429 and success regardless of stage model allocation.
+    provider = Provider({"gemini-3.6-flash": 503, "gemini-3.8-flash": 429})
+    router = router_on(store, provider, clock=clock, sleep=clock.sleep, routes={"implement": (
+        "gemini:gemini-3.6-flash", "gemini:gemini-3.8-flash", "gemini:gemini-3.5-flash-lite")})
     answer = asyncio.run(router.complete("implement", "write", call=For("run", "product", "entry")))
     assert answer.requested_model == "gemini-3.5-flash-lite"
     rows = store.all("SELECT model, outcome, input_tokens FROM model_calls ORDER BY call_id")

@@ -20,7 +20,7 @@ from typing import Any
 
 from .apps import AppHost
 from .builder import INSTRUCTIONS, LOGIC, AiderBuilder, BuildFailed, problems_in
-from .checks import Bench, Result, impossible, money_tools
+from .checks import missing_required_states, Bench, Result, impossible, money_tools
 from .discovery import Discovery, Findings, answers_text, describe_tools, never_seen, samples_text
 from .evidence import _file_name
 from .examiner import Examiner
@@ -394,7 +394,11 @@ class Pipeline:
         testgen |= {"mode": "bundles" if examiner.bundles.bundles else "legacy", "bundles": [b.id for b in examiner.bundles.bundles],
                     "refused_joins": examiner.bundles.refused}
         lacking = uncovered(mold, findings.tools, checks) if examiner.bundles.bundles else {}
-        for rule in (r for r in mold["rules"] if r["id"] not in checks or lacking.get(r["id"])):
+        removed = folder.read("corrections") or []
+        missing_states = {rule for r in removed if r.get("outcome") == "review_unavailable"
+                          for rule in r["before"]["rules"]
+                          if missing_required_states(mold, findings.tools, rule, [c for group in checks.values() for c in group])}
+        for rule in (r for r in mold["rules"] if not checks.get(r["id"]) or lacking.get(r["id"]) or r["id"] in missing_states):
             have = checks.get(rule["id"], [])
             async with self._stage(order, "examine", route="examine") as entry:
                 entry["note"] = f"rule {rule['id']}"
@@ -413,7 +417,7 @@ class Pipeline:
                     if rule["id"] in examiner.report:
                         testgen["rules"][rule["id"]] = _accumulate(testgen["rules"].get(rule["id"]), examiner.report[rule["id"]])
                         folder.write("testgen", testgen)
-                start = len(have)
+                start = max((int(c["id"].rpartition("-")[2]) for c in have if c["id"].rpartition("-")[2].isdigit()), default=0)
                 checks[rule["id"]] = [*have, *(c | {"id": f"{rule['id']}-{start + n}"} for n, c in enumerate(written, 1))]
                 new.add(rule["id"])
                 entry["note"] += f": {len(written)} checks"
@@ -462,6 +466,11 @@ class Pipeline:
                 commit = await asyncio.to_thread(self.forge.git.run, "rev-parse", "HEAD", cwd=product)
                 gate = verdict(mold, checks, results, folder.read("testgen"), findings.tools) | {"at": utc_now_iso(), "version": mold["version"], "commit": commit,
                                                                "answers_never_seen": never_seen(findings.tools, findings.samples)}
+                for rule in {rule for r in corrections if r.get("outcome") == "review_unavailable" for rule in r["before"]["rules"]}:
+                    if targets := missing_required_states(mold, findings.tools, rule, [c for group in checks.values() for c in group]):
+                        gate["rules_uncovered"].setdefault(rule, []).append("required status " + " or ".join(targets))
+                        gate["test_data"][rule]["uncovered"] = gate["rules_uncovered"][rule]
+                        gate["released"] = False
                 entry["commit"], entry["outcome"] = commit, "ok" if gate["released"] else "failed"
                 entry["note"] = (f"gate {'passed' if gate['released'] else 'refused'}: {gate['failed_runs']} of {gate['runs']} runs "
                                  f"failed, {len(gate['rules_without_check'])} rules without a check, {len(gate['rules_uncovered'])} with uncovered behaviours")
@@ -509,6 +518,11 @@ class Pipeline:
                     others=[c for g in checks.values() for c in g if c.get("id") not in doubtful])
             except ModelError as error:
                 log.warning("check %s could not be looked at again: %s", check_id, error)
+                inactive = group.pop(place)
+                corrections.append({"check": check_id, "at": utc_now_iso(), "before": inactive, "after": None,
+                                    "outcome": "review_unavailable", "working": str(error)})
+                doubtful.discard(check_id)
+                changed = True
                 continue
             corrections.append({"check": check_id, "at": utc_now_iso(), "check_was_right": right, "working": working,
                                 "before": group[place], "after": better})
