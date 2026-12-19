@@ -1,0 +1,28 @@
+PASS    T1a automatic fixture, record sampled under the same arguments (Codex's probe): [({'loan_id': 'L-900'}, 4000)]
+FINDING T1b payload value differs only in case/space from the sampled arguments: [({'loan_id': 'l-900 '}, 18000)]
+FINDING T1c record sampled with an extra optional argument: 18000
+FINDING T1d record seen in discovery only through another tool's answer: loans_get L-900 gets deposit 18000, member bo@example.test
+FINDING T1e record that nobody saw (template under its own number): L-77 gets deposit 18000 and member bo@example.test from L-901 (known limitation, Codex lists it)
+PASS    T3 reset {"reset": true}: did_reset=True, expected True
+FINDING T3 reset {"status": "success", "code": 0}: did_reset=False, expected True
+FINDING T3 reset {"status": "ok", "code": 0}: did_reset=False, expected True
+FINDING T3 reset {"result": "success", "code": 0}: did_reset=False, expected True
+FINDING T3 reset {"ok": true, "statusCode": 0}: did_reset=False, expected True
+PASS    T3 reset {"status": "reset", "code": 0}: did_reset=True, expected True
+FINDING T3 reset {"reset": true, "records_cleared": 12}: did_reset=False, expected True
+FINDING T3 reset {"reset": true, "restored": 40}: did_reset=False, expected True
+PASS    T3 reset 302: did_reset=False, expected False
+PASS    T3 reset [302]: did_reset=False, expected False
+PASS    T3 reset {"reset": true, "data": [302]}: did_reset=False, expected False
+PASS    T3 reset "302": did_reset=False, expected False
+PASS    T3 reset {"reset": true, "status": 302}: did_reset=False, expected False
+PASS    T3 reset {"reset": true, "data": {"status": [302]}}: did_reset=False, expected False
+FINDING T3 reset "302 Found": did_reset=True, expected False
+PASS    T3 reset {"reset": true, "data": "HTTP 302 redirect"}: did_reset=False, expected False
+PASS    T3 reset {"code": 0}: did_reset=False, expected False
+FINDING T2a reply signed 'Juniper Desk.' (trailing full stop) counts as signed: unsigned=['M-1', 'M-2'], result=FAIL
+PASS    T2b reply signed '— Juniper Desk' counts as signed: unsigned=[], result=PASS
+PASS    T2c name at the start but not as a signature is unsigned: unsigned=['M-1', 'M-2']
+PASS    T2d status 'rejected' (official contract value) on every delivery fails the verdict: FAIL
+PASS    T2e a same-id retry with another version fails: ['M-1', 'M-2', 'M-3', 'M-4']
+PASS    T2f a late first delivery makes the contract fail: late=['M-1']

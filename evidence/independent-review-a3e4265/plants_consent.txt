@@ -1,0 +1,17 @@
+{"bug": "an approval serves any action", "file": "consent.py", "caught": true, "by": "tests/test_review_880612e.py::test_an_approval_of_one_case_never_pays_another"}
+{"bug": "an approval serves any case", "file": "consent.py", "caught": true, "by": "tests/test_graded_blockers.py::test_an_approval_of_one_case_is_not_used_by_another_with_the_same_action"}
+{"bug": "an approval serves any record", "file": "consent.py", "caught": true, "by": "tests/test_review_880612e.py::test_a_payment_in_another_currency_than_the_limit_needs_an_approval"}
+{"bug": "the approved amount is not read", "file": "consent.py", "caught": true, "by": "tests/test_review_880612e.py::test_only_the_amount_that_the_person_approved_is_paid[15000-15000]"}
+{"bug": "the approved currency is not read", "file": "consent.py", "caught": true, "by": "tests/test_review_880612e.py::test_a_decision_that_does_not_clearly_cover_the_payment_pays_nothing[decision2]"}
+{"bug": "the currency of a limit is ignored", "file": "consent.py", "caught": true, "by": "tests/test_review_880612e.py::test_a_payment_in_another_currency_than_the_limit_needs_an_approval"}
+{"bug": "the limit counts for each payment", "file": "consent.py", "caught": true, "by": "tests/test_review_880612e.py::test_payments_of_one_case_count_together"}
+{"bug": "a change moves every open case", "file": "consent.py", "caught": true, "by": "tests/test_review_880612e.py::test_an_open_case_keeps_the_limit_of_its_version"}
+{"bug": "other terms do not matter", "file": "consent.py", "caught": true, "by": "tests/test_review_880612e.py::test_an_approval_under_other_terms_does_not_count_for_a_moved_case"}
+{"bug": "a condition is taken as given", "file": "consent.py", "caught": true, "by": "tests/test_review_880612e.py::test_the_harness_checks_the_condition_itself[record1-False]"}
+{"bug": "a conditional exemption is plain", "file": "approvals.py", "caught": true, "by": "tests/test_review_880612e.py::test_a_conditional_exemption_frees_nothing_by_itself[Refunds for verified duplicate charges need no approval.]"}
+{"bug": "a settlement of another order counts", "file": "payments.py", "caught": true, "by": "tests/test_review_880612e.py::test_a_settlement_of_another_transaction_confirms_nothing[True-event0]"}
+{"bug": "one settlement proves two payments", "file": "store.py", "caught": true, "by": "tests/test_review_880612e.py::test_one_settlement_proves_one_payment"}
+{"bug": "any event settles a payment", "file": "payments.py", "caught": true, "by": "tests/test_review_880612e.py::test_a_message_is_no_settlement_and_a_nested_refund_must_fit_the_whole_answer"}
+{"bug": "the event of an action is not judged", "file": "checks.py", "caught": true, "by": "tests/test_review_880612e.py::test_a_request_that_comes_only_with_the_second_event_fails"}
+{"bug": "a case may close while it waits", "file": "checks.py", "caught": true, "by": "tests/test_review_880612e.py::test_actions_at_the_wrong_event_fail_although_the_end_is_right"}
+{"planted": 16, "caught": 16}

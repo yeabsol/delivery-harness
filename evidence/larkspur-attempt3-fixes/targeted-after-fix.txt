@@ -1,0 +1,26 @@
+....F................................................................... [ 17%]
+........................................................................ [ 34%]
+........................................................................ [ 51%]
+........................................................................ [ 68%]
+........................................................................ [ 85%]
+.............................................................            [100%]
+=================================== FAILURES ===================================
+___ test_an_outage_while_looking_for_records_does_not_hold_up_the_interview ____
+tests/test_records.py:93: in test_an_outage_while_looking_for_records_does_not_hold_up_the_interview
+    assert closed == ["orders_get"] and any(s["tool"] == "helpdesk_get_ticket" and "result" in s for s in found.samples)
+E   AssertionError: assert (['orders_get'...rders_search'] == ['orders_get']
+E     
+E     Left contains one more item: 'orders_search'
+E     Use -v to get more diff)
+------------------------------ Captured log call -------------------------------
+WARNING  harness.discovery:discovery.py:579 practice call orders_get gave no answer: 503
+WARNING  harness.discovery:discovery.py:579 practice call orders_get gave no answer: 503
+WARNING  harness.discovery:discovery.py:682 records could not be opened before the interview: 503
+WARNING  harness.discovery:discovery.py:579 practice call orders_get gave no answer: 503
+WARNING  harness.discovery:discovery.py:682 records could not be opened before the interview: 503
+WARNING  harness.discovery:discovery.py:579 practice call orders_get gave no answer: 503
+WARNING  harness.discovery:discovery.py:579 practice call orders_get gave no answer: 503
+WARNING  harness.discovery:discovery.py:682 records could not be opened before the interview: 503
+=========================== short test summary info ============================
+FAILED tests/test_records.py::test_an_outage_while_looking_for_records_does_not_hold_up_the_interview
+1 failed, 420 passed in 112.36s (0:01:52)

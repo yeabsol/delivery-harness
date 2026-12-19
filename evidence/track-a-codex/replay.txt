@@ -1,0 +1,6 @@
+M valid 13 of 20 uncovered rules ['R_APPROVAL_REJECTED_OR_WAIT', 'R_APPROVAL_THRESHOLD', 'R_DAMAGED_TOOL', 'R_INJURY', 'R_STATE_12', 'R_STATE_13', 'R_STATE_14', 'R_STATE_15', 'R_STATE_16', 'R_STATE_17']
+N valid 19 of 23 uncovered rules ['R_APPROVAL_LIMIT', 'R_APPROVAL_REJECTED', 'R_MISSING_LOAN', 'R_STATE_11', 'R_STATE_12', 'R_STATE_13', 'R_STATE_14', 'R_STATE_15']
+O valid 18 of 30 uncovered rules ['R10', 'R11', 'R13', 'R14', 'R7', 'R9', 'R_STATE_16', 'R_STATE_19']
+R2-1 PASS missing fixture count 0
+R9-3 PASS missing fixture count 0
+R_STATE_17-1 PASS missing fixture count 0

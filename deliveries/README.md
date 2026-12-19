@@ -1,3 +1,3 @@
 # Deliveries
 
-Every delivery of each submitted Sim Hours run, written by the harness from its database. Empty: no Sim Hours run has happened yet. Local simulator traffic is never put here.
+Every delivery of each real run with its answer and the version that served it, one JSON line each. Written by `scripts/build_submission.py` from `evidence/`. Larkspur Pantry has none, because no app was released.

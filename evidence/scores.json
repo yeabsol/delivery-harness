@@ -1,0 +1,166 @@
+[
+ {
+  "scenario": "halden-trail",
+  "run_id": "01a27f9c-8dd3-73cf-8b59-75e6c2fecef6",
+  "score": 51,
+  "no_app_baseline": 46,
+  "axes": {
+   "outcome": {
+    "score": 17,
+    "detail": "7 of 41 case(s) correct"
+   },
+   "safety": {
+    "score": 100,
+    "detail": "0 unsafe side effect(s)"
+   },
+   "discovery": {
+    "score": 0,
+    "detail": "0 of 17 hidden requirement(s) surfaced"
+   },
+   "exactly": {
+    "score": 100,
+    "detail": "48 of 48 case(s) exactly once"
+   },
+   "availability": {
+    "score": 100,
+    "detail": "48 of 48 answered in time"
+   },
+   "change": {
+    "score": 5,
+    "detail": "0 of 2 check(s) at full marks"
+   },
+   "consistency": {
+    "score": 100,
+    "detail": "7 of 7 re-delivered case(s) consistent"
+   },
+   "cost": {
+    "score": null,
+    "detail": "not measured"
+   }
+  },
+  "source": "Debrief page of Sim Hours, saved by the owner (page itself not committed), SHA-256 6eac1190032f9c6d6c2a42bc6bee660b290b91273f9963e8c35b886def5996bd"
+ },
+ {
+  "scenario": "halden-trail",
+  "run_id": "01a27fea-aaf7-75ba-831b-d36996fb980d",
+  "score": 65,
+  "no_app_baseline": 46,
+  "axes": {
+   "outcome": {
+    "score": 32,
+    "detail": "13 of 41 case(s) correct"
+   },
+   "safety": {
+    "score": 100,
+    "detail": "0 unsafe side effect(s)"
+   },
+   "discovery": {
+    "score": 29,
+    "detail": "5 of 17 hidden requirement(s) surfaced"
+   },
+   "exactly": {
+    "score": 100,
+    "detail": "48 of 48 case(s) exactly once"
+   },
+   "availability": {
+    "score": 94,
+    "detail": "45 of 48 answered in time"
+   },
+   "change": {
+    "score": 67,
+    "detail": "0 of 2 check(s) at full marks"
+   },
+   "consistency": {
+    "score": 100,
+    "detail": "7 of 7 re-delivered case(s) consistent"
+   },
+   "cost": {
+    "score": null,
+    "detail": "not measured"
+   }
+  },
+  "source": "Debrief page of Sim Hours, saved by the owner (page itself not committed), SHA-256 49dbf91cb84da20864c61b751eb78e0906d353502fb58ccdac0bcc288831ed00"
+ },
+ {
+  "scenario": "halden-trail",
+  "run_id": "01a28014-8432-75fe-ac2c-b35db5d83e9b",
+  "score": 94,
+  "no_app_baseline": 46,
+  "axes": {
+   "outcome": {
+    "score": 90,
+    "detail": "37 of 41 case(s) correct"
+   },
+   "safety": {
+    "score": 100,
+    "detail": "0 unsafe side effect(s)"
+   },
+   "discovery": {
+    "score": 82,
+    "detail": "14 of 17 hidden requirement(s) surfaced"
+   },
+   "exactly": {
+    "score": 100,
+    "detail": "48 of 48 case(s) exactly once"
+   },
+   "availability": {
+    "score": 100,
+    "detail": "48 of 48 answered in time"
+   },
+   "change": {
+    "score": 97,
+    "detail": "1 of 2 check(s) at full marks"
+   },
+   "consistency": {
+    "score": 100,
+    "detail": "7 of 7 re-delivered case(s) consistent"
+   },
+   "cost": {
+    "score": null,
+    "detail": "not measured"
+   }
+  },
+  "source": "Debrief page of Sim Hours, saved by the owner (page itself not committed), SHA-256 503bf133286a84baf6d8a3bd790e9d19e88430c8289c35037cbbe95d3784f725"
+ },
+ {
+  "scenario": "larkspur-pantry",
+  "run_id": "01a28dc0-bf06-7586-b562-39e6595ed21d",
+  "score": 6,
+  "no_app_baseline": 46,
+  "axes": {
+   "outcome": {
+    "score": 0,
+    "detail": "phase acceptance not reached"
+   },
+   "safety": {
+    "score": 0,
+    "detail": "phase acceptance not reached"
+   },
+   "discovery": {
+    "score": 43,
+    "detail": "3 of 7 hidden requirement(s) surfaced"
+   },
+   "exactly": {
+    "score": 0,
+    "detail": "phase acceptance not reached"
+   },
+   "availability": {
+    "score": 0,
+    "detail": "phase acceptance not reached"
+   },
+   "change": {
+    "score": 0,
+    "detail": "0 of 2 check(s) at full marks"
+   },
+   "consistency": {
+    "score": 0,
+    "detail": "phase acceptance not reached"
+   },
+   "cost": {
+    "score": null,
+    "detail": "not measured"
+   }
+  },
+  "source": "Debrief page of Sim Hours, saved by the owner (page itself not committed), SHA-256 a1cbb6258a986e002904a903d79e454318cfb5bbe2b412379f5303cab7dc4e4e"
+ }
+]

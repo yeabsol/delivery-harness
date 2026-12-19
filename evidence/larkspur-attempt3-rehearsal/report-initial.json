@@ -1,0 +1,68 @@
+{
+  "gate": "NOT TESTED",
+  "stage": "examine",
+  "build_seconds": 202.34,
+  "error": "TypeError: bad operand type for unary +: 'str'",
+  "wall_seconds": 319.88,
+  "model_calls": [
+    {
+      "stage": "mold",
+      "model": "gemini:gemini-3.6-flash",
+      "outcome": "ok",
+      "latency_ms": 49215,
+      "error_category": null
+    },
+    {
+      "stage": "mold",
+      "model": "gemini:gemini-3.6-flash",
+      "outcome": "ok",
+      "latency_ms": 36515,
+      "error_category": null
+    },
+    {
+      "stage": "mold",
+      "model": "gemini:gemini-3.6-flash",
+      "outcome": "ok",
+      "latency_ms": 19718,
+      "error_category": null
+    },
+    {
+      "stage": "interview",
+      "model": "gemini:gemini-3.5-flash-lite",
+      "outcome": "ok",
+      "latency_ms": 1017,
+      "error_category": null
+    },
+    {
+      "stage": "plan",
+      "model": "gemini:gemini-3.5-flash-lite",
+      "outcome": "ok",
+      "latency_ms": 1973,
+      "error_category": null
+    },
+    {
+      "stage": "implement",
+      "model": "gemini:gemini-3.6-flash",
+      "outcome": "ok",
+      "latency_ms": 57288,
+      "error_category": null
+    },
+    {
+      "stage": "implement",
+      "model": "gemini:gemini-3.6-flash",
+      "outcome": "failed",
+      "latency_ms": 26117,
+      "error_category": "HTTP 503"
+    },
+    {
+      "stage": "implement",
+      "model": "gemini:gemini-3.6-flash",
+      "outcome": "ok",
+      "latency_ms": 74383,
+      "error_category": null
+    }
+  ],
+  "model_errors": {
+    "HTTP 503": 1
+  }
+}

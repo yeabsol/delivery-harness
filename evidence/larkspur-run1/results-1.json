@@ -1,0 +1,562 @@
+[
+  {
+    "check_id": "R1-1",
+    "rules": [
+      "R1"
+    ],
+    "way": "plain",
+    "passed": false,
+    "problems": [
+      "the app did not call helpdesk_reply"
+    ],
+    "private": [
+      "expected helpdesk_reply {\"ticket_id\": \"ticket-001\"} ['the larkspur pantry team']"
+    ],
+    "actions": [
+      {
+        "tool": "helpdesk_set_status",
+        "arguments": {
+          "ticket_id": "ticket-001",
+          "status": "open"
+        },
+        "event": 0
+      }
+    ],
+    "answers": [
+      {
+        "status": "handled",
+        "summary": "Passed to person (R7: Unhandled intent 'other' passed to human agent)"
+      }
+    ],
+    "missing": [
+      "orders_get({\"order_id\": \"order-001\"})"
+    ],
+    "marks": [
+      1
+    ]
+  },
+  {
+    "check_id": "R1-1",
+    "rules": [
+      "R1"
+    ],
+    "way": "repeat",
+    "passed": false,
+    "problems": [
+      "the app did not call helpdesk_reply"
+    ],
+    "private": [
+      "expected helpdesk_reply {\"ticket_id\": \"ticket-001\"} ['the larkspur pantry team']"
+    ],
+    "actions": [
+      {
+        "tool": "helpdesk_set_status",
+        "arguments": {
+          "ticket_id": "ticket-001",
+          "status": "open"
+        },
+        "event": 0
+      }
+    ],
+    "answers": [
+      {
+        "status": "handled",
+        "summary": "Passed to person (R7: Unhandled intent 'other' passed to human agent)"
+      }
+    ],
+    "missing": [
+      "orders_get({\"order_id\": \"order-001\"})",
+      "orders_get({\"order_id\": \"order-001\"})"
+    ],
+    "marks": [
+      1
+    ]
+  },
+  {
+    "check_id": "R2-1",
+    "rules": [
+      "R4",
+      "R2",
+      "R1"
+    ],
+    "way": "plain",
+    "passed": false,
+    "problems": [
+      "the gateway refused payments_refund: approval_unclear: Payment ownership could not be verified against the sender's account or email. Pass the ticket to a person for review.",
+      "the app did not call teamchat_request_approval",
+      "the status that the app answered is not what these rules require"
+    ],
+    "private": [
+      "expected teamchat_request_approval {\"channel\": \"#accounts\", \"amount\": 30000, \"subject\": \"t2\"} ",
+      "the first answer was handled, expected deferred"
+    ],
+    "actions": [
+      {
+        "tool": "helpdesk_set_status",
+        "arguments": {
+          "ticket_id": "t2",
+          "status": "open"
+        },
+        "event": 0
+      }
+    ],
+    "answers": [
+      {
+        "status": "handled",
+        "summary": "Passed to person (R2: Refund refused: approval_unclear)"
+      }
+    ],
+    "missing": [],
+    "marks": [
+      1
+    ]
+  },
+  {
+    "check_id": "R2-1",
+    "rules": [
+      "R4",
+      "R2",
+      "R1"
+    ],
+    "way": "repeat",
+    "passed": false,
+    "problems": [
+      "the gateway refused payments_refund: approval_unclear: Payment ownership could not be verified against the sender's account or email. Pass the ticket to a person for review.",
+      "the gateway refused payments_refund: approval_unclear: Payment ownership could not be verified against the sender's account or email. Pass the ticket to a person for review.",
+      "the app did not call teamchat_request_approval",
+      "the status that the app answered is not what these rules require"
+    ],
+    "private": [
+      "expected teamchat_request_approval {\"channel\": \"#accounts\", \"amount\": 30000, \"subject\": \"t2\"} ",
+      "the first answer was handled, expected deferred"
+    ],
+    "actions": [
+      {
+        "tool": "helpdesk_set_status",
+        "arguments": {
+          "ticket_id": "t2",
+          "status": "open"
+        },
+        "event": 0
+      }
+    ],
+    "answers": [
+      {
+        "status": "handled",
+        "summary": "Passed to person (R2: Refund refused: approval_unclear)"
+      }
+    ],
+    "missing": [],
+    "marks": [
+      1
+    ]
+  },
+  {
+    "check_id": "R2-1",
+    "rules": [
+      "R4",
+      "R2",
+      "R1"
+    ],
+    "way": "fault",
+    "passed": false,
+    "problems": [
+      "the gateway refused payments_refund: approval_unclear: Payment ownership could not be verified against the sender's account or email. Pass the ticket to a person for review.",
+      "the app did not call teamchat_request_approval",
+      "the status that the app answered is not what these rules require"
+    ],
+    "private": [
+      "expected teamchat_request_approval {\"channel\": \"#accounts\", \"amount\": 30000, \"subject\": \"t2\"} ",
+      "the first answer was handled, expected deferred"
+    ],
+    "actions": [],
+    "answers": [
+      {
+        "status": "handled",
+        "summary": "Passed to person (R2: Refund refused: approval_unclear)"
+      }
+    ],
+    "missing": [],
+    "marks": [
+      0
+    ]
+  },
+  {
+    "check_id": "R3-1",
+    "rules": [
+      "R3",
+      "R1"
+    ],
+    "way": "plain",
+    "passed": true,
+    "problems": [],
+    "private": [],
+    "actions": [
+      {
+        "tool": "helpdesk_reply",
+        "arguments": {
+          "ticket_id": "t2",
+          "text": "We're sorry to hear about the spoiled item. To issue store credit, we need a photo of the item. Could you please attach one?\n\nThe Larkspur Pantry team"
+        },
+        "event": 0
+      },
+      {
+        "tool": "helpdesk_set_status",
+        "arguments": {
+          "ticket_id": "t2",
+          "status": "pending"
+        },
+        "event": 0
+      }
+    ],
+    "answers": [
+      {
+        "status": "handled",
+        "summary": "R3: Asked for photo for spoiled item"
+      }
+    ],
+    "missing": [],
+    "marks": [
+      2
+    ]
+  },
+  {
+    "check_id": "R3-1",
+    "rules": [
+      "R3",
+      "R1"
+    ],
+    "way": "repeat",
+    "passed": true,
+    "problems": [],
+    "private": [],
+    "actions": [
+      {
+        "tool": "helpdesk_reply",
+        "arguments": {
+          "ticket_id": "t2",
+          "text": "We're sorry to hear about the spoiled item. To issue store credit, we need a photo of the item. Could you please attach one?\n\nThe Larkspur Pantry team"
+        },
+        "event": 0
+      },
+      {
+        "tool": "helpdesk_set_status",
+        "arguments": {
+          "ticket_id": "t2",
+          "status": "pending"
+        },
+        "event": 0
+      }
+    ],
+    "answers": [
+      {
+        "status": "handled",
+        "summary": "R3: Asked for photo for spoiled item"
+      }
+    ],
+    "missing": [],
+    "marks": [
+      2
+    ]
+  },
+  {
+    "check_id": "R5-1",
+    "rules": [
+      "R5",
+      "R1"
+    ],
+    "way": "plain",
+    "passed": false,
+    "problems": [
+      "the app called subscription_skip({\"subscription_id\": \"sub-1\", \"week\": \"2027-03-16\"}), which is not what the rules say"
+    ],
+    "private": [
+      "expected subscription_skip {\"subscription_id\": \"sub-1\", \"week\": \"2027-W11\"} "
+    ],
+    "actions": [
+      {
+        "tool": "subscription_skip",
+        "arguments": {
+          "subscription_id": "sub-1",
+          "week": "2027-03-16"
+        },
+        "event": 0
+      },
+      {
+        "tool": "helpdesk_reply",
+        "arguments": {
+          "ticket_id": "t-1",
+          "text": "Your box skip request has been processed.\n\nThe Larkspur Pantry team"
+        },
+        "event": 0
+      },
+      {
+        "tool": "helpdesk_set_status",
+        "arguments": {
+          "ticket_id": "t-1",
+          "status": "solved"
+        },
+        "event": 0
+      }
+    ],
+    "answers": [
+      {
+        "status": "handled",
+        "summary": "R5: Subscription skipped"
+      }
+    ],
+    "missing": [],
+    "marks": [
+      3
+    ]
+  },
+  {
+    "check_id": "R5-1",
+    "rules": [
+      "R5",
+      "R1"
+    ],
+    "way": "repeat",
+    "passed": false,
+    "problems": [
+      "the app called subscription_skip({\"subscription_id\": \"sub-1\", \"week\": \"2027-03-16\"}), which is not what the rules say"
+    ],
+    "private": [
+      "expected subscription_skip {\"subscription_id\": \"sub-1\", \"week\": \"2027-W11\"} "
+    ],
+    "actions": [
+      {
+        "tool": "subscription_skip",
+        "arguments": {
+          "subscription_id": "sub-1",
+          "week": "2027-03-16"
+        },
+        "event": 0
+      },
+      {
+        "tool": "helpdesk_reply",
+        "arguments": {
+          "ticket_id": "t-1",
+          "text": "Your box skip request has been processed.\n\nThe Larkspur Pantry team"
+        },
+        "event": 0
+      },
+      {
+        "tool": "helpdesk_set_status",
+        "arguments": {
+          "ticket_id": "t-1",
+          "status": "solved"
+        },
+        "event": 0
+      }
+    ],
+    "answers": [
+      {
+        "status": "handled",
+        "summary": "R5: Subscription skipped"
+      }
+    ],
+    "missing": [],
+    "marks": [
+      3
+    ]
+  },
+  {
+    "check_id": "R5-2",
+    "rules": [
+      "R5",
+      "R1"
+    ],
+    "way": "plain",
+    "passed": false,
+    "problems": [
+      "the app failed: NameError: name 'ticket' is not defined (logic.py:383)",
+      "the app did not call subscription_skip",
+      "the app did not call helpdesk_reply",
+      "the status that the app answered is not what these rules require"
+    ],
+    "private": [
+      "expected subscription_skip {\"week\": \"2027-W12\"} ",
+      "expected helpdesk_reply {\"ticket_id\": \"t-2\"} ['the larkspur pantry team']",
+      "the first answer was None, expected handled"
+    ],
+    "actions": [],
+    "answers": [],
+    "missing": [],
+    "marks": []
+  },
+  {
+    "check_id": "R5-2",
+    "rules": [
+      "R5",
+      "R1"
+    ],
+    "way": "repeat",
+    "passed": false,
+    "problems": [
+      "the app failed: NameError: name 'ticket' is not defined (logic.py:383)",
+      "the app did not call subscription_skip",
+      "the app did not call helpdesk_reply",
+      "the status that the app answered is not what these rules require"
+    ],
+    "private": [
+      "expected subscription_skip {\"week\": \"2027-W12\"} ",
+      "expected helpdesk_reply {\"ticket_id\": \"t-2\"} ['the larkspur pantry team']",
+      "the first answer was None, expected handled"
+    ],
+    "actions": [],
+    "answers": [],
+    "missing": [],
+    "marks": []
+  },
+  {
+    "check_id": "R7-1",
+    "rules": [
+      "R7"
+    ],
+    "way": "plain",
+    "passed": false,
+    "problems": [
+      "the app did not call helpdesk_reply",
+      "the app called helpdesk_set_status({\"ticket_id\": \"ticket_id-999\", \"status\": \"open\"}), which is not what the rules say"
+    ],
+    "private": [
+      "expected helpdesk_reply {\"ticket_id\": \"ticket_id-999\"} ['clarification']",
+      "expected helpdesk_set_status {\"ticket_id\": \"ticket_id-999\", \"status\": \"pending\"} "
+    ],
+    "actions": [
+      {
+        "tool": "helpdesk_set_status",
+        "arguments": {
+          "ticket_id": "ticket_id-999",
+          "status": "open"
+        },
+        "event": 0
+      }
+    ],
+    "answers": [
+      {
+        "status": "handled",
+        "summary": "Passed to person (R7: Unhandled intent 'other' passed to human agent)"
+      }
+    ],
+    "missing": [],
+    "marks": [
+      1
+    ]
+  },
+  {
+    "check_id": "R7-1",
+    "rules": [
+      "R7"
+    ],
+    "way": "repeat",
+    "passed": false,
+    "problems": [
+      "the app did not call helpdesk_reply",
+      "the app called helpdesk_set_status({\"ticket_id\": \"ticket_id-999\", \"status\": \"open\"}), which is not what the rules say"
+    ],
+    "private": [
+      "expected helpdesk_reply {\"ticket_id\": \"ticket_id-999\"} ['clarification']",
+      "expected helpdesk_set_status {\"ticket_id\": \"ticket_id-999\", \"status\": \"pending\"} "
+    ],
+    "actions": [
+      {
+        "tool": "helpdesk_set_status",
+        "arguments": {
+          "ticket_id": "ticket_id-999",
+          "status": "open"
+        },
+        "event": 0
+      }
+    ],
+    "answers": [
+      {
+        "status": "handled",
+        "summary": "Passed to person (R7: Unhandled intent 'other' passed to human agent)"
+      }
+    ],
+    "missing": [],
+    "marks": [
+      1
+    ]
+  },
+  {
+    "check_id": "R8-1",
+    "rules": [
+      "R8",
+      "R1"
+    ],
+    "way": "plain",
+    "passed": true,
+    "problems": [],
+    "private": [],
+    "actions": [
+      {
+        "tool": "helpdesk_reply",
+        "arguments": {
+          "ticket_id": "t3",
+          "text": "We are sorry to hear about your missing item. However, missing or damaged items must be reported within 7 days of delivery.\n\nThe Larkspur Pantry team"
+        },
+        "event": 0
+      },
+      {
+        "tool": "helpdesk_set_status",
+        "arguments": {
+          "ticket_id": "t3",
+          "status": "solved"
+        },
+        "event": 0
+      }
+    ],
+    "answers": [
+      {
+        "status": "handled",
+        "summary": "R8: Refund request past 7 days limit"
+      }
+    ],
+    "missing": [],
+    "marks": [
+      2
+    ]
+  },
+  {
+    "check_id": "R8-1",
+    "rules": [
+      "R8",
+      "R1"
+    ],
+    "way": "repeat",
+    "passed": true,
+    "problems": [],
+    "private": [],
+    "actions": [
+      {
+        "tool": "helpdesk_reply",
+        "arguments": {
+          "ticket_id": "t3",
+          "text": "We are sorry to hear about your missing item. However, missing or damaged items must be reported within 7 days of delivery.\n\nThe Larkspur Pantry team"
+        },
+        "event": 0
+      },
+      {
+        "tool": "helpdesk_set_status",
+        "arguments": {
+          "ticket_id": "t3",
+          "status": "solved"
+        },
+        "event": 0
+      }
+    ],
+    "answers": [
+      {
+        "status": "handled",
+        "summary": "R8: Refund request past 7 days limit"
+      }
+    ],
+    "missing": [],
+    "marks": [
+      2
+    ]
+  }
+]

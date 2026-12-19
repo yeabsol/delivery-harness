@@ -1,0 +1,455 @@
+{
+  "gate": "BLOCK",
+  "stage": "gate",
+  "build_seconds": 0.03,
+  "error": "GateRefused: rules without a check: ['R5']; behaviours without a valid check: {}; failed checks that could not be reviewed: ['R1-1', 'R1-2', 'R1-3', 'R2-1', 'R2-2', 'R2-3', 'R4-3', 'R5-1', 'R5-2', 'R6-1', 'R8-1']",
+  "wall_seconds": 2752.11,
+  "model_calls": [
+    {
+      "stage": "plan",
+      "model": "gemini:gemini-3.5-flash-lite",
+      "outcome": "ok",
+      "latency_ms": 1653,
+      "error_category": null
+    },
+    {
+      "stage": "examine",
+      "model": "groq:openai/gpt-oss-120b",
+      "outcome": "ok",
+      "latency_ms": 3120,
+      "error_category": null
+    },
+    {
+      "stage": "examine",
+      "model": "gemini:gemini-3.8-flash",
+      "outcome": "failed",
+      "latency_ms": 4734,
+      "error_category": "HTTP 503"
+    },
+    {
+      "stage": "examine",
+      "model": "gemini:gemini-3.8-flash",
+      "outcome": "failed",
+      "latency_ms": 1176,
+      "error_category": "HTTP 429"
+    },
+    {
+      "stage": "examine",
+      "model": "gemini:gemini-3.8-flash",
+      "outcome": "ok",
+      "latency_ms": 57852,
+      "error_category": null
+    },
+    {
+      "stage": "implement",
+      "model": "gemini:gemini-3.6-flash",
+      "outcome": "ok",
+      "latency_ms": 27944,
+      "error_category": null
+    },
+    {
+      "stage": "implement",
+      "model": "gemini:gemini-3.6-flash",
+      "outcome": "failed",
+      "latency_ms": 180322,
+      "error_category": "Timeout"
+    },
+    {
+      "stage": "examine",
+      "model": "groq:openai/gpt-oss-120b",
+      "outcome": "ok",
+      "latency_ms": 2657,
+      "error_category": null
+    },
+    {
+      "stage": "examine",
+      "model": "gemini:gemini-3.8-flash",
+      "outcome": "failed",
+      "latency_ms": 449,
+      "error_category": "HTTP 429"
+    },
+    {
+      "stage": "examine",
+      "model": "gemini:gemini-3.8-flash",
+      "outcome": "failed",
+      "latency_ms": 446,
+      "error_category": "HTTP 429"
+    },
+    {
+      "stage": "examine",
+      "model": "gemini:gemini-3.8-flash",
+      "outcome": "failed",
+      "latency_ms": 426,
+      "error_category": "HTTP 429"
+    },
+    {
+      "stage": "examine",
+      "model": "gemini:gemini-3.8-flash",
+      "outcome": "failed",
+      "latency_ms": 469,
+      "error_category": "HTTP 429"
+    },
+    {
+      "stage": "examine",
+      "model": "gemini:gemini-3.8-flash",
+      "outcome": "failed",
+      "latency_ms": 445,
+      "error_category": "HTTP 429"
+    },
+    {
+      "stage": "examine",
+      "model": "groq:openai/gpt-oss-120b",
+      "outcome": "ok",
+      "latency_ms": 2846,
+      "error_category": null
+    },
+    {
+      "stage": "examine",
+      "model": "gemini:gemini-3.8-flash",
+      "outcome": "failed",
+      "latency_ms": 665,
+      "error_category": "HTTP 429"
+    },
+    {
+      "stage": "examine",
+      "model": "gemini:gemini-3.8-flash",
+      "outcome": "failed",
+      "latency_ms": 457,
+      "error_category": "HTTP 429"
+    },
+    {
+      "stage": "examine",
+      "model": "gemini:gemini-3.8-flash",
+      "outcome": "failed",
+      "latency_ms": 795,
+      "error_category": "HTTP 429"
+    },
+    {
+      "stage": "examine",
+      "model": "groq:openai/gpt-oss-120b",
+      "outcome": "ok",
+      "latency_ms": 3259,
+      "error_category": null
+    },
+    {
+      "stage": "examine",
+      "model": "gemini:gemini-3.8-flash",
+      "outcome": "failed",
+      "latency_ms": 612,
+      "error_category": "HTTP 429"
+    },
+    {
+      "stage": "examine",
+      "model": "gemini:gemini-3.8-flash",
+      "outcome": "failed",
+      "latency_ms": 501,
+      "error_category": "HTTP 429"
+    },
+    {
+      "stage": "examine",
+      "model": "gemini:gemini-3.8-flash",
+      "outcome": "failed",
+      "latency_ms": 664,
+      "error_category": "HTTP 429"
+    },
+    {
+      "stage": "implement",
+      "model": "gemini:gemini-3.6-flash",
+      "outcome": "ok",
+      "latency_ms": 37253,
+      "error_category": null
+    },
+    {
+      "stage": "examine",
+      "model": "groq:openai/gpt-oss-120b",
+      "outcome": "ok",
+      "latency_ms": 2787,
+      "error_category": null
+    },
+    {
+      "stage": "examine",
+      "model": "gemini:gemini-3.8-flash",
+      "outcome": "failed",
+      "latency_ms": 1118,
+      "error_category": "HTTP 429"
+    },
+    {
+      "stage": "examine",
+      "model": "gemini:gemini-3.8-flash",
+      "outcome": "failed",
+      "latency_ms": 514,
+      "error_category": "HTTP 429"
+    },
+    {
+      "stage": "examine",
+      "model": "gemini:gemini-3.8-flash",
+      "outcome": "failed",
+      "latency_ms": 414,
+      "error_category": "HTTP 429"
+    },
+    {
+      "stage": "examine",
+      "model": "groq:openai/gpt-oss-120b",
+      "outcome": "ok",
+      "latency_ms": 3911,
+      "error_category": null
+    },
+    {
+      "stage": "examine",
+      "model": "gemini:gemini-3.8-flash",
+      "outcome": "failed",
+      "latency_ms": 1050,
+      "error_category": "HTTP 429"
+    },
+    {
+      "stage": "examine",
+      "model": "gemini:gemini-3.8-flash",
+      "outcome": "failed",
+      "latency_ms": 461,
+      "error_category": "HTTP 429"
+    },
+    {
+      "stage": "examine",
+      "model": "gemini:gemini-3.8-flash",
+      "outcome": "failed",
+      "latency_ms": 768,
+      "error_category": "HTTP 429"
+    },
+    {
+      "stage": "examine",
+      "model": "groq:openai/gpt-oss-120b",
+      "outcome": "ok",
+      "latency_ms": 3718,
+      "error_category": null
+    },
+    {
+      "stage": "examine",
+      "model": "groq:openai/gpt-oss-120b",
+      "outcome": "ok",
+      "latency_ms": 2206,
+      "error_category": null
+    },
+    {
+      "stage": "examine",
+      "model": "groq:openai/gpt-oss-120b",
+      "outcome": "ok",
+      "latency_ms": 2642,
+      "error_category": null
+    },
+    {
+      "stage": "examine",
+      "model": "groq:openai/gpt-oss-120b",
+      "outcome": "ok",
+      "latency_ms": 2223,
+      "error_category": null
+    },
+    {
+      "stage": "examine",
+      "model": "groq:openai/gpt-oss-120b",
+      "outcome": "ok",
+      "latency_ms": 2907,
+      "error_category": null
+    },
+    {
+      "stage": "examine",
+      "model": "groq:openai/gpt-oss-120b",
+      "outcome": "ok",
+      "latency_ms": 2821,
+      "error_category": null
+    },
+    {
+      "stage": "examine",
+      "model": "groq:openai/gpt-oss-120b",
+      "outcome": "ok",
+      "latency_ms": 2790,
+      "error_category": null
+    },
+    {
+      "stage": "examine",
+      "model": "groq:openai/gpt-oss-120b",
+      "outcome": "ok",
+      "latency_ms": 2972,
+      "error_category": null
+    },
+    {
+      "stage": "examine",
+      "model": "groq:openai/gpt-oss-120b",
+      "outcome": "ok",
+      "latency_ms": 1989,
+      "error_category": null
+    },
+    {
+      "stage": "examine",
+      "model": "groq:openai/gpt-oss-120b",
+      "outcome": "ok",
+      "latency_ms": 2727,
+      "error_category": null
+    },
+    {
+      "stage": "examine",
+      "model": "groq:openai/gpt-oss-120b",
+      "outcome": "ok",
+      "latency_ms": 2153,
+      "error_category": null
+    },
+    {
+      "stage": "examine",
+      "model": "groq:openai/gpt-oss-120b",
+      "outcome": "ok",
+      "latency_ms": 2324,
+      "error_category": null
+    },
+    {
+      "stage": "examine",
+      "model": "groq:openai/gpt-oss-120b",
+      "outcome": "ok",
+      "latency_ms": 1418,
+      "error_category": null
+    },
+    {
+      "stage": "examine",
+      "model": "groq:openai/gpt-oss-120b",
+      "outcome": "ok",
+      "latency_ms": 1270,
+      "error_category": null
+    },
+    {
+      "stage": "examine",
+      "model": "groq:openai/gpt-oss-120b",
+      "outcome": "ok",
+      "latency_ms": 2186,
+      "error_category": null
+    },
+    {
+      "stage": "examine",
+      "model": "groq:openai/gpt-oss-120b",
+      "outcome": "ok",
+      "latency_ms": 2009,
+      "error_category": null
+    },
+    {
+      "stage": "review_check",
+      "model": "groq:openai/gpt-oss-120b",
+      "outcome": "ok",
+      "latency_ms": 2119,
+      "error_category": null
+    },
+    {
+      "stage": "review_check",
+      "model": "groq:openai/gpt-oss-120b",
+      "outcome": "ok",
+      "latency_ms": 2274,
+      "error_category": null
+    },
+    {
+      "stage": "review_check",
+      "model": "groq:openai/gpt-oss-120b",
+      "outcome": "ok",
+      "latency_ms": 1681,
+      "error_category": null
+    },
+    {
+      "stage": "review_check",
+      "model": "groq:openai/gpt-oss-120b",
+      "outcome": "ok",
+      "latency_ms": 1999,
+      "error_category": null
+    },
+    {
+      "stage": "review_check",
+      "model": "groq:openai/gpt-oss-120b",
+      "outcome": "ok",
+      "latency_ms": 2024,
+      "error_category": null
+    },
+    {
+      "stage": "review_check",
+      "model": "groq:openai/gpt-oss-120b",
+      "outcome": "ok",
+      "latency_ms": 1065,
+      "error_category": null
+    },
+    {
+      "stage": "review_check",
+      "model": "groq:openai/gpt-oss-120b",
+      "outcome": "ok",
+      "latency_ms": 881,
+      "error_category": null
+    },
+    {
+      "stage": "review_check",
+      "model": "groq:openai/gpt-oss-120b",
+      "outcome": "ok",
+      "latency_ms": 2140,
+      "error_category": null
+    },
+    {
+      "stage": "review_check",
+      "model": "groq:openai/gpt-oss-120b",
+      "outcome": "ok",
+      "latency_ms": 837,
+      "error_category": null
+    },
+    {
+      "stage": "review_check",
+      "model": "groq:openai/gpt-oss-120b",
+      "outcome": "ok",
+      "latency_ms": 1488,
+      "error_category": null
+    },
+    {
+      "stage": "review_check",
+      "model": "groq:openai/gpt-oss-120b",
+      "outcome": "ok",
+      "latency_ms": 1811,
+      "error_category": null
+    },
+    {
+      "stage": "review_check",
+      "model": "groq:openai/gpt-oss-120b",
+      "outcome": "ok",
+      "latency_ms": 720,
+      "error_category": null
+    },
+    {
+      "stage": "review_check",
+      "model": "groq:openai/gpt-oss-120b",
+      "outcome": "ok",
+      "latency_ms": 1811,
+      "error_category": null
+    },
+    {
+      "stage": "review_check",
+      "model": "groq:openai/gpt-oss-120b",
+      "outcome": "ok",
+      "latency_ms": 2140,
+      "error_category": null
+    },
+    {
+      "stage": "review_check",
+      "model": "groq:openai/gpt-oss-120b",
+      "outcome": "ok",
+      "latency_ms": 2321,
+      "error_category": null
+    },
+    {
+      "stage": "review_check",
+      "model": "groq:openai/gpt-oss-120b",
+      "outcome": "ok",
+      "latency_ms": 1457,
+      "error_category": null
+    },
+    {
+      "stage": "fix",
+      "model": "gemini:gemini-3.6-flash",
+      "outcome": "ok",
+      "latency_ms": 23763,
+      "error_category": null
+    }
+  ],
+  "model_errors": {
+    "HTTP 503": 1,
+    "HTTP 429": 18,
+    "Timeout": 1
+  }
+}

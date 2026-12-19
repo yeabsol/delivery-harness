@@ -1,0 +1,26 @@
+[
+ {
+  "title": "Core Ticket Processing, Refunds, Credits, and Packing Reports",
+  "rules": [
+   "R2",
+   "R3",
+   "R4",
+   "R5",
+   "R6",
+   "R8"
+  ],
+  "done_when": "Customer tickets for missing items, spoiled items (with and without photos), schedule changes respecting cutoffs, and weekly packing reports are processed successfully with proper replies and unit handling.",
+  "number": "#1",
+  "commit": "6c05431aff401c2b492689ec3aa63634ed14582b"
+ },
+ {
+  "title": "High-Value Approvals and Safety Escalations",
+  "rules": [
+   "R1",
+   "R7"
+  ],
+  "done_when": "Refunds of €300 or more correctly trigger Aoife's approval in #accounts, and severe safety, legal, or unidentifiable customer issues halt automation and set the helpdesk status to pending.",
+  "number": "#2",
+  "commit": "2fe6942aae722aea3b162546b02d843bf559d630"
+ }
+]

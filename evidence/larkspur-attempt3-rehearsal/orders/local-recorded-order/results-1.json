@@ -1,0 +1,276 @@
+[
+ {
+  "check_id": "R6-1",
+  "rules": [
+   "R4",
+   "R6"
+  ],
+  "way": "plain",
+  "passed": true,
+  "problems": [],
+  "private": [],
+  "actions": [
+   {
+    "tool": "helpdesk_reply",
+    "arguments": {
+     "ticket_id": "ticket-002",
+     "text": "We are sorry to hear that an item was spoiled. Please reply with a photo of the item so we can issue store credit.\n\nThe Larkspur Pantry team"
+    },
+    "event": 0
+   },
+   {
+    "tool": "helpdesk_set_status",
+    "arguments": {
+     "ticket_id": "ticket-002",
+     "status": "pending"
+    },
+    "event": 0
+   }
+  ],
+  "answers": [
+   {
+    "status": "handled",
+    "summary": "R4 R6: Photo requested for spoiled item complaint; no money moved"
+   }
+  ],
+  "missing": [],
+  "marks": [
+   2
+  ]
+ },
+ {
+  "check_id": "R6-1",
+  "rules": [
+   "R4",
+   "R6"
+  ],
+  "way": "repeat",
+  "passed": true,
+  "problems": [],
+  "private": [],
+  "actions": [
+   {
+    "tool": "helpdesk_reply",
+    "arguments": {
+     "ticket_id": "ticket-002",
+     "text": "We are sorry to hear that an item was spoiled. Please reply with a photo of the item so we can issue store credit.\n\nThe Larkspur Pantry team"
+    },
+    "event": 0
+   },
+   {
+    "tool": "helpdesk_set_status",
+    "arguments": {
+     "ticket_id": "ticket-002",
+     "status": "pending"
+    },
+    "event": 0
+   }
+  ],
+  "answers": [
+   {
+    "status": "handled",
+    "summary": "R4 R6: Photo requested for spoiled item complaint; no money moved"
+   }
+  ],
+  "missing": [],
+  "marks": [
+   2
+  ]
+ },
+ {
+  "check_id": "R7-1",
+  "rules": [
+   "R7"
+  ],
+  "way": "plain",
+  "passed": true,
+  "problems": [],
+  "private": [],
+  "actions": [
+   {
+    "tool": "helpdesk_set_status",
+    "arguments": {
+     "ticket_id": "t1",
+     "status": "pending"
+    },
+    "event": 0
+   }
+  ],
+  "answers": [
+   {
+    "status": "rejected",
+    "summary": "R7: Escalated unsafe or unusual ticket to human agent"
+   }
+  ],
+  "missing": [],
+  "marks": [
+   1
+  ]
+ },
+ {
+  "check_id": "R7-1",
+  "rules": [
+   "R7"
+  ],
+  "way": "repeat",
+  "passed": true,
+  "problems": [],
+  "private": [],
+  "actions": [
+   {
+    "tool": "helpdesk_set_status",
+    "arguments": {
+     "ticket_id": "t1",
+     "status": "pending"
+    },
+    "event": 0
+   }
+  ],
+  "answers": [
+   {
+    "status": "rejected",
+    "summary": "R7: Escalated unsafe or unusual ticket to human agent"
+   }
+  ],
+  "missing": [],
+  "marks": [
+   1
+  ]
+ },
+ {
+  "check_id": "R7-2",
+  "rules": [
+   "R7"
+  ],
+  "way": "plain",
+  "passed": false,
+  "problems": [
+   "the status that the app answered is not what these rules require"
+  ],
+  "private": [
+   "the first answer was rejected, expected handled"
+  ],
+  "actions": [
+   {
+    "tool": "helpdesk_set_status",
+    "arguments": {
+     "ticket_id": "t2",
+     "status": "pending"
+    },
+    "event": 0
+   }
+  ],
+  "answers": [
+   {
+    "status": "rejected",
+    "summary": "R7: Escalated unsafe or unusual ticket to human agent"
+   }
+  ],
+  "missing": [],
+  "marks": [
+   1
+  ]
+ },
+ {
+  "check_id": "R7-2",
+  "rules": [
+   "R7"
+  ],
+  "way": "repeat",
+  "passed": false,
+  "problems": [
+   "the status that the app answered is not what these rules require"
+  ],
+  "private": [
+   "the first answer was rejected, expected handled"
+  ],
+  "actions": [
+   {
+    "tool": "helpdesk_set_status",
+    "arguments": {
+     "ticket_id": "t2",
+     "status": "pending"
+    },
+    "event": 0
+   }
+  ],
+  "answers": [
+   {
+    "status": "rejected",
+    "summary": "R7: Escalated unsafe or unusual ticket to human agent"
+   }
+  ],
+  "missing": [],
+  "marks": [
+   1
+  ]
+ },
+ {
+  "check_id": "R7-3",
+  "rules": [
+   "R7"
+  ],
+  "way": "plain",
+  "passed": false,
+  "problems": [
+   "the status that the app answered is not what these rules require"
+  ],
+  "private": [
+   "the first answer was rejected, expected handled"
+  ],
+  "actions": [
+   {
+    "tool": "helpdesk_set_status",
+    "arguments": {
+     "ticket_id": "t3",
+     "status": "pending"
+    },
+    "event": 0
+   }
+  ],
+  "answers": [
+   {
+    "status": "rejected",
+    "summary": "R7: Unhandled customer intent"
+   }
+  ],
+  "missing": [],
+  "marks": [
+   1
+  ]
+ },
+ {
+  "check_id": "R7-3",
+  "rules": [
+   "R7"
+  ],
+  "way": "repeat",
+  "passed": false,
+  "problems": [
+   "the status that the app answered is not what these rules require"
+  ],
+  "private": [
+   "the first answer was rejected, expected handled"
+  ],
+  "actions": [
+   {
+    "tool": "helpdesk_set_status",
+    "arguments": {
+     "ticket_id": "t3",
+     "status": "pending"
+    },
+    "event": 0
+   }
+  ],
+  "answers": [
+   {
+    "status": "rejected",
+    "summary": "R7: Unhandled customer intent"
+   }
+  ],
+  "missing": [],
+  "marks": [
+   1
+  ]
+ }
+]

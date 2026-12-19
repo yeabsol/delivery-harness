@@ -1,0 +1,35 @@
+{
+ "rules": {
+  "R2": {
+   "mode": "legacy",
+   "tests": 1,
+   "valid": 1,
+   "regenerated": 1,
+   "uncovered": []
+  },
+  "R6": {
+   "mode": "legacy",
+   "tests": 1,
+   "valid": 1,
+   "regenerated": 2,
+   "uncovered": []
+  },
+  "R7": {
+   "mode": "legacy",
+   "tests": 3,
+   "valid": 3,
+   "regenerated": 0,
+   "uncovered": []
+  },
+  "R8": {
+   "mode": "legacy",
+   "tests": 1,
+   "valid": 1,
+   "regenerated": 2,
+   "uncovered": []
+  }
+ },
+ "mode": "legacy",
+ "bundles": [],
+ "refused_joins": []
+}

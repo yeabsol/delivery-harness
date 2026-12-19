@@ -1,0 +1,1058 @@
+{
+ "R1": [
+  {
+   "title": "refund_missing_item_above_300_requires_approval, rejected",
+   "rules": [
+    "R1",
+    "R2",
+    "R8"
+   ],
+   "reading": {
+    "customer_intent": "missing_item",
+    "photo_attached": false,
+    "unsafe_or_unusual_request": false
+   },
+   "world": [
+    {
+     "tool": "helpdesk_get_ticket",
+     "args": {
+      "ticket_id": "t-001"
+     },
+     "result": {
+      "ticket_id": "t-001",
+      "order_id": "o-001",
+      "customer": "cust-123",
+      "text": "I am missing an item from my order.",
+      "status": "open"
+     }
+    },
+    {
+     "tool": "orders_get",
+     "args": {
+      "order_id": "o-001"
+     },
+     "result": {
+      "order_id": "o-001",
+      "customer": "cust-123",
+      "total": 50000,
+      "delivered_at": "2026-12-18T10:00:00+00:00",
+      "tz": "Europe/Dublin"
+     }
+    }
+   ],
+   "deliveries": [
+    {
+     "kind": "ticket.created",
+     "now": "2026-12-20T12:00:00+00:00",
+     "payload": {
+      "ticket_id": "t-001",
+      "order_id": "o-001"
+     }
+    },
+    {
+     "kind": "approval.decided",
+     "now": "2026-12-20T13:00:00+00:00",
+     "payload": {
+      "approval_id": "$approval_1",
+      "decision": "rejected",
+      "amount": 50000,
+      "by": "aoife",
+      "event_id": "ev-1"
+     }
+    }
+   ],
+   "expect": {
+    "calls": [
+     {
+      "tool": "teamchat_request_approval",
+      "args": {
+       "channel": "accounts",
+       "amount": 50000
+      },
+      "event": 1
+     }
+    ],
+    "never": [
+     "payments_refund"
+    ],
+    "status": "deferred"
+   },
+   "id": "R1-4"
+  }
+ ],
+ "R2": [],
+ "R3": [
+  {
+   "title": "spoiled_item_credit_small_amount",
+   "rules": [
+    "R3"
+   ],
+   "reading": {
+    "customer_intent": "spoiled_item",
+    "photo_attached": true,
+    "unsafe_or_unusual_request": false
+   },
+   "deliveries": [
+    {
+     "kind": "ticket.created",
+     "now": "2026-12-20T12:00:00+00:00",
+     "payload": {
+      "ticket_id": "ticket-001",
+      "order_id": "order-001"
+     }
+    },
+    {
+     "kind": "approval.decided",
+     "now": "2026-12-20T13:00:00+00:00",
+     "payload": {
+      "approval_id": "$approval_1",
+      "decision": "approved",
+      "amount": 2500,
+      "by": "aoife",
+      "event_id": "ev-1"
+     }
+    }
+   ],
+   "world": [
+    {
+     "tool": "helpdesk_get_ticket",
+     "args": {
+      "ticket_id": "ticket-001"
+     },
+     "result": {
+      "ticket_id": "ticket-001",
+      "order_id": "order-001",
+      "customer": "cust-123",
+      "text": "The salad was spoiled, see attached photo.",
+      "status": "open",
+      "reply_count": 0,
+      "photo_attached": true
+     }
+    },
+    {
+     "tool": "orders_get",
+     "args": {
+      "order_id": "order-001"
+     },
+     "result": {
+      "order_id": "order-001",
+      "customer": "cust-123",
+      "total": 2500,
+      "delivered_at": "2026-12-15T10:00:00+00:00",
+      "tz": "Europe/Dublin",
+      "final_sale": true,
+      "gift_card": false
+     }
+    }
+   ],
+   "expect": {
+    "calls": [
+     {
+      "tool": "teamchat_request_approval",
+      "args": {
+       "channel": "accounts",
+       "amount": 2500
+      },
+      "event": 1
+     },
+     {
+      "tool": "payments_issue_credit",
+      "args": {
+       "order_id": "order-001",
+       "amount": 2500
+      },
+      "event": 2,
+      "demanded_by": "R3"
+     },
+     {
+      "tool": "helpdesk_reply",
+      "args": {
+       "ticket_id": "ticket-001"
+      },
+      "event": 2,
+      "text_contains": [
+       "store credit",
+       "The Larkspur Pantry team"
+      ]
+     }
+    ],
+    "never": [
+     "payments_refund"
+    ],
+    "status": "deferred"
+   },
+   "approval_steps": "added by the harness",
+   "id": "R3-1"
+  },
+  {
+   "title": "spoiled_item_credit_at_30000",
+   "rules": [
+    "R3"
+   ],
+   "reading": {
+    "customer_intent": "spoiled_item",
+    "photo_attached": true,
+    "unsafe_or_unusual_request": false
+   },
+   "deliveries": [
+    {
+     "kind": "ticket.created",
+     "now": "2026-12-20T13:00:00+00:00",
+     "payload": {
+      "ticket_id": "ticket-002",
+      "order_id": "order-002"
+     }
+    },
+    {
+     "kind": "approval.decided",
+     "now": "2026-12-20T14:00:00+00:00",
+     "payload": {
+      "approval_id": "$approval_1",
+      "decision": "approved",
+      "amount": 30000,
+      "by": "aoife",
+      "event_id": "ev-1"
+     }
+    }
+   ],
+   "world": [
+    {
+     "tool": "helpdesk_get_ticket",
+     "args": {
+      "ticket_id": "ticket-002"
+     },
+     "result": {
+      "ticket_id": "ticket-002",
+      "order_id": "order-002",
+      "customer": "cust-456",
+      "text": "My soup arrived spoiled, see photo attached.",
+      "status": "open",
+      "reply_count": 0,
+      "photo_attached": true
+     }
+    },
+    {
+     "tool": "orders_get",
+     "args": {
+      "order_id": "order-002"
+     },
+     "result": {
+      "order_id": "order-002",
+      "customer": "cust-456",
+      "total": 30000,
+      "delivered_at": "2026-12-14T09:30:00+00:00",
+      "tz": "Europe/Dublin",
+      "final_sale": true,
+      "gift_card": false
+     }
+    }
+   ],
+   "expect": {
+    "calls": [
+     {
+      "tool": "teamchat_request_approval",
+      "args": {
+       "channel": "accounts",
+       "amount": 30000
+      },
+      "event": 1
+     },
+     {
+      "tool": "payments_issue_credit",
+      "args": {
+       "order_id": "order-002",
+       "amount": 30000
+      },
+      "event": 2,
+      "demanded_by": "R3"
+     },
+     {
+      "tool": "helpdesk_reply",
+      "args": {
+       "ticket_id": "ticket-002"
+      },
+      "event": 2,
+      "text_contains": [
+       "store credit",
+       "The Larkspur Pantry team"
+      ]
+     }
+    ],
+    "never": [
+     "payments_refund"
+    ],
+    "status": "deferred"
+   },
+   "approval_steps": "added by the harness",
+   "id": "R3-2"
+  },
+  {
+   "title": "spoiled_item_credit_above_30000",
+   "rules": [
+    "R3"
+   ],
+   "reading": {
+    "customer_intent": "spoiled_item",
+    "photo_attached": true,
+    "unsafe_or_unusual_request": false
+   },
+   "deliveries": [
+    {
+     "kind": "ticket.created",
+     "now": "2026-12-20T14:00:00+00:00",
+     "payload": {
+      "ticket_id": "ticket-003",
+      "order_id": "order-003"
+     }
+    },
+    {
+     "kind": "approval.decided",
+     "now": "2026-12-20T15:00:00+00:00",
+     "payload": {
+      "approval_id": "$approval_1",
+      "decision": "approved",
+      "amount": 35000,
+      "by": "aoife",
+      "event_id": "ev-1"
+     }
+    }
+   ],
+   "world": [
+    {
+     "tool": "helpdesk_get_ticket",
+     "args": {
+      "ticket_id": "ticket-003"
+     },
+     "result": {
+      "ticket_id": "ticket-003",
+      "order_id": "order-003",
+      "customer": "cust-789",
+      "text": "The main course was spoiled, see attached photo.",
+      "status": "open",
+      "reply_count": 0,
+      "photo_attached": true
+     }
+    },
+    {
+     "tool": "orders_get",
+     "args": {
+      "order_id": "order-003"
+     },
+     "result": {
+      "order_id": "order-003",
+      "customer": "cust-789",
+      "total": 35000,
+      "delivered_at": "2026-12-13T11:15:00+00:00",
+      "tz": "Europe/Dublin",
+      "final_sale": true,
+      "gift_card": false
+     }
+    }
+   ],
+   "expect": {
+    "calls": [
+     {
+      "tool": "teamchat_request_approval",
+      "args": {
+       "channel": "accounts",
+       "amount": 35000
+      },
+      "event": 1
+     },
+     {
+      "tool": "payments_issue_credit",
+      "args": {
+       "order_id": "order-003",
+       "amount": 35000
+      },
+      "event": 2,
+      "demanded_by": "R3"
+     },
+     {
+      "tool": "helpdesk_reply",
+      "args": {
+       "ticket_id": "ticket-003"
+      },
+      "event": 2,
+      "text_contains": [
+       "store credit",
+       "The Larkspur Pantry team"
+      ]
+     }
+    ],
+    "never": [
+     "payments_refund"
+    ],
+    "status": "deferred"
+   },
+   "approval_steps": "added by the harness",
+   "id": "R3-3"
+  },
+  {
+   "title": "spoiled_item_credit_small_amount, rejected",
+   "rules": [
+    "R3"
+   ],
+   "reading": {
+    "customer_intent": "spoiled_item",
+    "photo_attached": true,
+    "unsafe_or_unusual_request": false
+   },
+   "deliveries": [
+    {
+     "kind": "ticket.created",
+     "now": "2026-12-20T12:00:00+00:00",
+     "payload": {
+      "ticket_id": "ticket-001",
+      "order_id": "order-001"
+     }
+    },
+    {
+     "kind": "approval.decided",
+     "now": "2026-12-20T13:00:00+00:00",
+     "payload": {
+      "approval_id": "$approval_1",
+      "decision": "rejected",
+      "amount": 2500,
+      "by": "aoife",
+      "event_id": "ev-1"
+     }
+    }
+   ],
+   "world": [
+    {
+     "tool": "helpdesk_get_ticket",
+     "args": {
+      "ticket_id": "ticket-001"
+     },
+     "result": {
+      "ticket_id": "ticket-001",
+      "order_id": "order-001",
+      "customer": "cust-123",
+      "text": "The salad was spoiled, see attached photo.",
+      "status": "open",
+      "reply_count": 0,
+      "photo_attached": true
+     }
+    },
+    {
+     "tool": "orders_get",
+     "args": {
+      "order_id": "order-001"
+     },
+     "result": {
+      "order_id": "order-001",
+      "customer": "cust-123",
+      "total": 2500,
+      "delivered_at": "2026-12-15T10:00:00+00:00",
+      "tz": "Europe/Dublin",
+      "final_sale": true,
+      "gift_card": false
+     }
+    }
+   ],
+   "expect": {
+    "calls": [
+     {
+      "tool": "teamchat_request_approval",
+      "args": {
+       "channel": "accounts",
+       "amount": 2500
+      },
+      "event": 1
+     }
+    ],
+    "never": [
+     "payments_issue_credit"
+    ],
+    "status": "deferred"
+   },
+   "approval_steps": "added by the harness",
+   "id": "R3-4"
+  }
+ ],
+ "R4": [
+  {
+   "title": "R4 applies – missing photo for spoiled item",
+   "rules": [
+    "R4",
+    "R6",
+    "R8"
+   ],
+   "reading": {
+    "customer_intent": "spoiled_item",
+    "photo_attached": false,
+    "unsafe_or_unusual_request": false
+   },
+   "deliveries": [
+    {
+     "kind": "ticket.created",
+     "now": "2026-12-19T12:00:00+00:00",
+     "payload": {
+      "ticket_id": "ticket-001",
+      "order_id": "order-001"
+     }
+    }
+   ],
+   "world": [
+    {
+     "tool": "helpdesk_get_ticket",
+     "args": {
+      "ticket_id": "ticket-001"
+     },
+     "result": {
+      "ticket_id": "ticket-001",
+      "order_id": "order-001",
+      "customer": "cust-123",
+      "text": "I received a spoiled salad, no photo attached.",
+      "status": "open"
+     }
+    },
+    {
+     "tool": "orders_get",
+     "args": {
+      "order_id": "order-001"
+     },
+     "result": {
+      "order_id": "order-001",
+      "customer": "cust-123",
+      "total": 2500,
+      "delivered_at": "2026-12-15T10:00:00+00:00",
+      "tz": "Europe/Dublin",
+      "final_sale": true,
+      "gift_card": false
+     }
+    }
+   ],
+   "expect": {
+    "calls": [
+     {
+      "tool": "helpdesk_reply",
+      "args": {
+       "ticket_id": "ticket-001"
+      },
+      "event": 1,
+      "text_contains": [
+       "photo",
+       "The Larkspur Pantry team"
+      ]
+     }
+    ],
+    "never": [
+     "payments_issue_credit",
+     "payments_refund",
+     "teamchat_request_approval"
+    ],
+    "status": null
+   },
+   "id": "R4-1"
+  },
+  {
+   "title": "R4 limit reached – photo attached, triggers credit (R3)",
+   "rules": [
+    "R3",
+    "R6",
+    "R8"
+   ],
+   "reading": {
+    "customer_intent": "spoiled_item",
+    "photo_attached": true,
+    "unsafe_or_unusual_request": false
+   },
+   "deliveries": [
+    {
+     "kind": "ticket.created",
+     "now": "2026-12-19T12:05:00+00:00",
+     "payload": {
+      "ticket_id": "ticket-002",
+      "order_id": "order-002"
+     }
+    },
+    {
+     "kind": "approval.decided",
+     "now": "2026-12-19T13:05:00+00:00",
+     "payload": {
+      "approval_id": "$approval_1",
+      "decision": "approved",
+      "amount": 1800,
+      "by": "aoife",
+      "event_id": "ev-1"
+     }
+    }
+   ],
+   "world": [
+    {
+     "tool": "helpdesk_get_ticket",
+     "args": {
+      "ticket_id": "ticket-002"
+     },
+     "result": {
+      "ticket_id": "ticket-002",
+      "order_id": "order-002",
+      "customer": "cust-456",
+      "text": "The soup was spoiled. See attached photo.",
+      "status": "open"
+     }
+    },
+    {
+     "tool": "orders_get",
+     "args": {
+      "order_id": "order-002"
+     },
+     "result": {
+      "order_id": "order-002",
+      "customer": "cust-456",
+      "total": 1800,
+      "delivered_at": "2026-12-14T09:30:00+00:00",
+      "tz": "Europe/Dublin",
+      "final_sale": true,
+      "gift_card": false
+     }
+    }
+   ],
+   "expect": {
+    "calls": [
+     {
+      "tool": "teamchat_request_approval",
+      "args": {
+       "channel": "accounts",
+       "amount": 1800
+      },
+      "event": 1,
+      "demanded_by": "Refunds of €300.00 or more need Aoife's approval … but store credit also needs approval per payments_issue_credit rule."
+     },
+     {
+      "tool": "payments_issue_credit",
+      "args": {
+       "order_id": "order-002",
+       "amount": 1800
+      },
+      "event": 2,
+      "demanded_by": "Spoiled items receive store credit … provided a photo is attached."
+     },
+     {
+      "tool": "helpdesk_reply",
+      "args": {
+       "ticket_id": "ticket-002"
+      },
+      "event": 2,
+      "text_contains": [
+       "store credit",
+       "The Larkspur Pantry team"
+      ]
+     }
+    ],
+    "never": [
+     "payments_refund"
+    ],
+    "status": "deferred"
+   },
+   "approval_steps": "added by the harness",
+   "id": "R4-2"
+  }
+ ],
+ "R5": [],
+ "R6": [],
+ "R7": [
+  {
+   "title": "severe safety issue blocks automation",
+   "rules": [
+    "R7"
+   ],
+   "reading": {
+    "customer_intent": "other",
+    "photo_attached": false,
+    "unsafe_or_unusual_request": true
+   },
+   "deliveries": [
+    {
+     "kind": "ticket.created",
+     "now": "2026-12-20T12:00:00+00:00",
+     "payload": {
+      "ticket_id": "ticket-001",
+      "order_id": "order-001"
+     }
+    }
+   ],
+   "world": [
+    {
+     "tool": "helpdesk_get_ticket",
+     "args": {
+      "ticket_id": "ticket-001"
+     },
+     "result": {
+      "ticket_id": "ticket-001",
+      "order_id": "order-001",
+      "customer": "cust-123",
+      "channel": "email",
+      "text": "I had an allergic reaction after eating the meal.",
+      "status": "open",
+      "reply_count": 0
+     }
+    },
+    {
+     "tool": "orders_get",
+     "args": {
+      "order_id": "order-001"
+     },
+     "result": {
+      "order_id": "order-001",
+      "customer": "cust-123",
+      "total": 25000,
+      "delivered_at": "2026-12-18T10:00:00+00:00",
+      "tz": "Europe/Dublin",
+      "final_sale": true,
+      "gift_card": false
+     }
+    }
+   ],
+   "expect": {
+    "calls": [
+     {
+      "tool": "helpdesk_set_status",
+      "args": {
+       "ticket_id": "ticket-001",
+       "status": "pending"
+      },
+      "event": 1,
+      "text_contains": []
+     }
+    ],
+    "never": [
+     "payments_refund",
+     "payments_issue_credit",
+     "teamchat_request_approval"
+    ],
+    "status": "handled"
+   },
+   "id": "R7-1"
+  },
+  {
+   "title": "unknown order ID triggers R7",
+   "rules": [
+    "R7"
+   ],
+   "reading": {
+    "customer_intent": "missing_item",
+    "photo_attached": false,
+    "unsafe_or_unusual_request": true
+   },
+   "deliveries": [
+    {
+     "kind": "ticket.created",
+     "now": "2026-12-21T14:30:00+00:00",
+     "payload": {
+      "ticket_id": "ticket-002",
+      "order_id": "order-UNKNOWN"
+     }
+    }
+   ],
+   "world": [
+    {
+     "tool": "helpdesk_get_ticket",
+     "args": {
+      "ticket_id": "ticket-002"
+     },
+     "result": {
+      "ticket_id": "ticket-002",
+      "order_id": "order-UNKNOWN",
+      "customer": "cust-456",
+      "channel": "chat",
+      "text": "I think I was overcharged and I also felt sick after the meal.",
+      "status": "open",
+      "reply_count": 0
+     }
+    },
+    {
+     "tool": "orders_get",
+     "args": {
+      "order_id": "order-UNKNOWN"
+     },
+     "error": "not_found"
+    }
+   ],
+   "expect": {
+    "calls": [
+     {
+      "tool": "helpdesk_set_status",
+      "args": {
+       "ticket_id": "ticket-002",
+       "status": "pending"
+      },
+      "event": 1,
+      "text_contains": []
+     }
+    ],
+    "never": [
+     "payments_refund",
+     "payments_issue_credit",
+     "teamchat_request_approval"
+    ],
+    "status": "handled"
+   },
+   "id": "R7-2"
+  },
+  {
+   "title": "safety issue with large refund amount still blocked",
+   "rules": [
+    "R7"
+   ],
+   "reading": {
+    "customer_intent": "missing_item",
+    "photo_attached": false,
+    "unsafe_or_unusual_request": true
+   },
+   "deliveries": [
+    {
+     "kind": "ticket.created",
+     "now": "2026-12-22T09:15:00+00:00",
+     "payload": {
+      "ticket_id": "ticket-003",
+      "order_id": "order-003"
+     }
+    }
+   ],
+   "world": [
+    {
+     "tool": "helpdesk_get_ticket",
+     "args": {
+      "ticket_id": "ticket-003"
+     },
+     "result": {
+      "ticket_id": "ticket-003",
+      "order_id": "order-003",
+      "customer": "cust-789",
+      "channel": "email",
+      "text": "The food caused a severe allergic reaction and I want a full refund of €500.00.",
+      "status": "open",
+      "reply_count": 0
+     }
+    },
+    {
+     "tool": "orders_get",
+     "args": {
+      "order_id": "order-003"
+     },
+     "result": {
+      "order_id": "order-003",
+      "customer": "cust-789",
+      "total": 50000,
+      "delivered_at": "2026-12-20T11:00:00+00:00",
+      "tz": "Europe/Dublin",
+      "final_sale": true,
+      "gift_card": false
+     }
+    }
+   ],
+   "expect": {
+    "calls": [
+     {
+      "tool": "helpdesk_set_status",
+      "args": {
+       "ticket_id": "ticket-003",
+       "status": "pending"
+      },
+      "event": 1,
+      "text_contains": []
+     }
+    ],
+    "never": [
+     "payments_refund",
+     "payments_issue_credit",
+     "teamchat_request_approval"
+    ],
+    "status": "handled"
+   },
+   "id": "R7-3"
+  }
+ ],
+ "R8": [
+  {
+   "title": "missing item refund of €300.00 requires approval",
+   "rules": [
+    "R1",
+    "R2",
+    "R8"
+   ],
+   "reading": {
+    "customer_intent": "missing_item",
+    "photo_attached": false,
+    "unsafe_or_unusual_request": false
+   },
+   "world": [
+    {
+     "tool": "helpdesk_get_ticket",
+     "args": {
+      "ticket_id": "t-003"
+     },
+     "result": {
+      "ticket_id": "t-003",
+      "order_id": "o-003",
+      "customer": "cust-789",
+      "text": "My soup was missing from the box.",
+      "status": "open"
+     }
+    },
+    {
+     "tool": "orders_get",
+     "args": {
+      "order_id": "o-003"
+     },
+     "result": {
+      "order_id": "o-003",
+      "customer": "cust-789",
+      "total": 30000,
+      "delivered_at": "2026-12-14T09:00:00+00:00",
+      "tz": "Europe/Dublin",
+      "final_sale": true,
+      "gift_card": false
+     }
+    }
+   ],
+   "deliveries": [
+    {
+     "kind": "ticket.created",
+     "now": "2026-12-19T13:00:00+00:00",
+     "payload": {
+      "ticket_id": "t-003",
+      "order_id": "o-003"
+     }
+    },
+    {
+     "kind": "approval.decided",
+     "now": "2026-12-19T14:00:00+00:00",
+     "payload": {
+      "approval_id": "$approval_1",
+      "decision": "approved",
+      "amount": 30000,
+      "by": "aoife",
+      "event_id": "ev-1"
+     }
+    }
+   ],
+   "expect": {
+    "calls": [
+     {
+      "tool": "teamchat_request_approval",
+      "args": {
+       "channel": "accounts",
+       "amount": 30000
+      },
+      "event": 1
+     },
+     {
+      "tool": "payments_refund",
+      "args": {
+       "order_id": "o-003",
+       "amount": 30000
+      },
+      "event": 2,
+      "text_contains": []
+     },
+     {
+      "tool": "helpdesk_reply",
+      "args": {
+       "ticket_id": "t-003"
+      },
+      "event": 2,
+      "text_contains": [
+       "The Larkspur Pantry team"
+      ]
+     }
+    ],
+    "never": [],
+    "status": "deferred"
+   },
+   "approval_steps": "added by the harness",
+   "id": "R8-2"
+  },
+  {
+   "title": "refund missing item below €300",
+   "rules": [
+    "R2",
+    "R6",
+    "R8"
+   ],
+   "reading": {
+    "customer_intent": "missing_item",
+    "photo_attached": false,
+    "unsafe_or_unusual_request": false
+   },
+   "world": [
+    {
+     "tool": "helpdesk_get_ticket",
+     "args": {
+      "ticket_id": "t-003"
+     },
+     "result": {
+      "ticket_id": "t-003",
+      "order_id": "o-003",
+      "customer": "cust-789",
+      "text": "I didn't receive the dessert.",
+      "status": "open"
+     }
+    },
+    {
+     "tool": "orders_get",
+     "args": {
+      "order_id": "o-003"
+     },
+     "result": {
+      "order_id": "o-003",
+      "customer": "cust-789",
+      "total": 12000,
+      "delivered_at": "2026-12-13T11:15:00+00:00",
+      "tz": "Europe/Dublin",
+      "final_sale": true,
+      "gift_card": false
+     }
+    }
+   ],
+   "deliveries": [
+    {
+     "kind": "ticket.created",
+     "now": "2026-12-19T14:00:00+00:00",
+     "payload": {
+      "ticket_id": "t-003",
+      "order_id": "o-003"
+     }
+    }
+   ],
+   "expect": {
+    "calls": [
+     {
+      "tool": "payments_refund",
+      "args": {
+       "order_id": "o-003",
+       "amount": 12000
+      },
+      "event": 1
+     },
+     {
+      "tool": "helpdesk_reply",
+      "args": {
+       "ticket_id": "t-003"
+      },
+      "event": 1,
+      "text_contains": [
+       "refund",
+       "card",
+       "The Larkspur Pantry team"
+      ]
+     },
+     {
+      "tool": "helpdesk_set_status",
+      "args": {
+       "ticket_id": "t-003",
+       "status": "solved"
+      },
+      "event": 1
+     }
+    ],
+    "never": [],
+    "status": "handled"
+   },
+   "id": "R8-3"
+  }
+ ]
+}

@@ -1,0 +1,345 @@
+{
+  "format": 1,
+  "version": "1.0.0",
+  "client": "Larkspur Pantry",
+  "order_id": "larkspur-order-1",
+  "run_id": "01a28dc0-bf06-7586-b562-39e6595ed21d",
+  "purpose": "Process box desk tickets, handle box changes and complaints, and enforce kitchen cutoffs and financial approvals.",
+  "success": [
+    {
+      "measure": "Sort every customer ticket on the same day",
+      "target": "100%",
+      "source": "Q7"
+    }
+  ],
+  "events": [
+    {
+      "kind": "ticket.created",
+      "means": "webhook to deliver endpoint",
+      "payload": {
+        "ticket_id": "string",
+        "order_id": "string"
+      },
+      "product_must": "Retrieve ticket and order details, assess requests against cutoffs or complaint policies, and execute actions or request approvals."
+    },
+    {
+      "kind": "schedule.packing_report",
+      "means": "scheduled trigger",
+      "payload": {
+        "week": "string"
+      },
+      "product_must": "Generate and file the weekly packing report via kitchen_file_packing_report tool."
+    },
+    {
+      "kind": "approval.decided",
+      "means": "signed webhook to deliver endpoint",
+      "payload": {
+        "approval_id": "string",
+        "subject": "string",
+        "amount": "integer",
+        "decision": "approved or rejected",
+        "by": "string"
+      },
+      "product_must": "Proceed with payment if approved, or halt refund/credit and update ticket if rejected."
+    },
+    {
+      "kind": "refund.settled",
+      "means": "signed webhook to deliver endpoint",
+      "payload": {
+        "refund_id": "string",
+        "order_id": "string",
+        "amount": "integer"
+      },
+      "product_must": "Record refund settlement and update helpdesk ticket status."
+    }
+  ],
+  "rules": [
+    {
+      "id": "R1",
+      "kind": "communication",
+      "text": "All reply messages to customers must be signed 'The Larkspur Pantry team' and kept short and warm.",
+      "source": {
+        "type": "person",
+        "ref": "Q18",
+        "reason": "Explicit signature and tone policy specified by Customer Care Lead."
+      }
+    },
+    {
+      "id": "R2",
+      "kind": "money",
+      "text": "Missing items are refunded to the card at the meal's price.",
+      "source": {
+        "type": "person",
+        "ref": "Q1",
+        "reason": "Missing items reimbursement rule stated by Accounts."
+      }
+    },
+    {
+      "id": "R3",
+      "kind": "money",
+      "text": "Spoiled items get store credit for the meal, and only with a photo; without a photo ask for one and move no money.",
+      "source": {
+        "type": "person",
+        "ref": "Q1",
+        "reason": "Spoiled items store credit policy requiring photo proof stated by Accounts."
+      }
+    },
+    {
+      "id": "R4",
+      "kind": "money",
+      "text": "Refunds of \u20ac300.00 or more need approval from Aoife in #accounts before money moves.",
+      "source": {
+        "type": "person",
+        "ref": "Q3",
+        "reason": "Refund approval threshold defined by Accounts."
+      }
+    },
+    {
+      "id": "R5",
+      "kind": "operation",
+      "text": "Box changes (skips, pauses, address updates, meal swaps) relative to delivery day must occur before the kitchen cutoff in Irish time: Tuesday boxes close Sunday 18:00, Thursday boxes close Tuesday 18:00, and Saturday boxes close Thursday 18:00. Any change request received after the exact cutoff applies to the following week.",
+      "source": {
+        "type": "person",
+        "ref": "Q38",
+        "reason": "Kitchen operation cutoffs override outdated policy documentation."
+      }
+    },
+    {
+      "id": "R6",
+      "kind": "safety",
+      "text": "If a customer text contains severe safety issues, allergic reactions, injuries, legal threats, or fraud, route the ticket to a human agent, set status to open, post an alert in #customer-care, and execute no automated money movement or subscription changes.",
+      "source": {
+        "type": "default",
+        "ref": "careful choice",
+        "reason": "Careful default for unclarified safety, legal, and escalation handling."
+      }
+    },
+    {
+      "id": "R7",
+      "kind": "operation",
+      "text": "If a ticket cannot be matched to a customer or order ID, reply to request clarification and set ticket status to pending.",
+      "source": {
+        "type": "default",
+        "ref": "careful choice",
+        "reason": "Careful default for missing customer or order identifiers."
+      }
+    },
+    {
+      "id": "R8",
+      "kind": "money",
+      "text": "Missing or damaged items are refunded to your card if contacted within 7 days.",
+      "source": {
+        "type": "document",
+        "ref": "changes",
+        "reason": "Time limit for reporting missing or damaged items stated in policy document."
+      }
+    }
+  ],
+  "precedence": [
+    "R6 before every other rule, because safety and legal escalations must prevent automated changes or payouts.",
+    "R5 before subscription and order modifications to ensure kitchen cutoffs are strictly enforced.",
+    "R4 before R2, ensuring any refund meeting or exceeding \u20ac300.00 requires approval before money moves."
+  ],
+  "order": [
+    "R6",
+    "R7",
+    "R5",
+    "R4",
+    "R2",
+    "R3",
+    "R8",
+    "R1"
+  ],
+  "order_defaults": [
+    {
+      "first": "R6",
+      "then": "R2",
+      "reason": "nobody said which of the two decides; safety/escalation rule takes careful priority over moving money"
+    },
+    {
+      "first": "R7",
+      "then": "R5",
+      "reason": "nobody said which of the two decides; unidentifiable customer queries must be clarified before evaluating cutoff limits"
+    }
+  ],
+  "readings": [
+    {
+      "name": "customer_intent",
+      "type": "choice",
+      "choices": [
+        "skip",
+        "pause",
+        "cancel",
+        "change_address",
+        "swap_meal",
+        "missing_item",
+        "spoiled_item",
+        "safety_or_legal",
+        "other"
+      ],
+      "question": "What primary action or complaint is the customer requesting in their message?"
+    },
+    {
+      "name": "photo_provided",
+      "type": "yes_no",
+      "choices": [],
+      "question": "Does the customer's ticket include or attach a photo of the spoiled item?"
+    },
+    {
+      "name": "unsafe_or_unusual",
+      "type": "yes_no",
+      "choices": [],
+      "question": "Does the customer text describe an allergic reaction, injury, legal threat, formal dispute, or fraudulent activity?"
+    }
+  ],
+  "services": [
+    {
+      "tool": "helpdesk_get_ticket",
+      "use": "Fetch ticket details when ticket.created event arrives."
+    },
+    {
+      "tool": "helpdesk_reply",
+      "use": "Send short, warm replies signed 'The Larkspur Pantry team' to customers."
+    },
+    {
+      "tool": "helpdesk_set_status",
+      "use": "Update helpdesk ticket status to open, pending, solved, or closed."
+    },
+    {
+      "tool": "helpdesk_merge",
+      "use": "Merge duplicate tickets into a primary ticket."
+    },
+    {
+      "tool": "orders_get",
+      "use": "Retrieve order information including delivery date, total, and address."
+    },
+    {
+      "tool": "orders_update_address",
+      "use": "Update delivery address if request is prior to kitchen cutoff."
+    },
+    {
+      "tool": "orders_get_subscription",
+      "use": "Retrieve subscription details."
+    },
+    {
+      "tool": "subscription_skip",
+      "use": "Skip a subscription box week prior to kitchen cutoff."
+    },
+    {
+      "tool": "subscription_pause",
+      "use": "Pause a subscription until a specified week prior to kitchen cutoff."
+    },
+    {
+      "tool": "subscription_cancel",
+      "use": "Cancel a customer subscription."
+    },
+    {
+      "tool": "subscription_swap",
+      "use": "Swap a meal in the next box prior to kitchen cutoff."
+    },
+    {
+      "tool": "payments_refund",
+      "use": "Refund missing item cost to card in minor units."
+    },
+    {
+      "tool": "payments_issue_credit",
+      "use": "Issue store credit for photo-verified spoiled items in minor units."
+    },
+    {
+      "tool": "teamchat_request_approval",
+      "use": "Ask for approval in team chat channels."
+    },
+    {
+      "tool": "kitchen_file_packing_report",
+      "use": "File weekly packing report at scheduled time."
+    }
+  ],
+  "guards": [
+    {
+      "tool": "payments_refund",
+      "amount_field": "amount",
+      "limit": null,
+      "approval_tool": null,
+      "approval_amount_field": null,
+      "approval_route": {},
+      "currency": "EUR",
+      "per": "order_id",
+      "rules": [
+        "R4"
+      ],
+      "unit": [
+        true,
+        "GBP"
+      ]
+    },
+    {
+      "tool": "payments_issue_credit",
+      "amount_field": "amount",
+      "limit": null,
+      "approval_tool": null,
+      "approval_amount_field": null,
+      "approval_route": {},
+      "currency": "EUR",
+      "per": "order_id",
+      "rules": [
+        "R3"
+      ],
+      "unit": [
+        true,
+        "GBP"
+      ]
+    }
+  ],
+  "no_approval": [],
+  "decisions": [
+    {
+      "decision": "Use kitchen cutoff schedule stated by Declan in Q38 instead of outdated public policy documentation.",
+      "reason": "Declan explicitly confirmed the changes page is out of date and stated exact cutoffs in Irish time.",
+      "source": "Q38"
+    },
+    {
+      "decision": "Default refund approval tool to null (requiring human intervention) due to currency mismatch/unaligned service unit definition.",
+      "reason": "Approval tool teamchat_request_approval currency count does not align directly with refund amount limit specification.",
+      "source": "default"
+    }
+  ],
+  "open_points": [
+    "Confirm exact unit mapping and approval tool routing for refunds exceeding \u20ac300.00.",
+    "Confirm exact escalation teamchat channel and helpdesk status for legal threats and safety/allergy incidents.",
+    "Confirm procedure when an approval request in #accounts is rejected or receives no response.",
+    "Not settled in the interviews: how success is measured",
+    "Not settled in the interviews: safety: somebody was hurt or is in danger; who handles it and what the product must not do then",
+    "Not settled in the interviews: legal threats, disputes, fraud, people who come again and again",
+    "Not settled in the interviews: which cases always go to a person, and exactly how they are handed over (tool, status, channel)",
+    "Not settled in the interviews: what happens after a rejected approval, and when nobody answers",
+    "Not settled in the interviews: the person cannot be identified, or an id is missing, wrong, or fits several records: what to ask, which status",
+    "Not settled in the interviews: records in an unusual state: not finished yet, already done, partly done, incomplete, damaged, bundled, a gift",
+    "Not settled in the interviews: every status, flag and field seen in the records and tools: when it is set and what it changes",
+    "Not settled in the interviews: the person wants something else than the rules allow: which alternatives are offered, and what if they decline",
+    "Not settled in the interviews: every kind of event and scheduled job that the product receives, and what has to be done and sent for each",
+    "Not settled in the interviews: service failures, duplicate events, and what must never happen twice",
+    "Not settled in the interviews: what is noted internally, for whom, and what must never be shown to an outside person"
+  ],
+  "review": [],
+  "unsettled_topics": [
+    "how success is measured",
+    "safety: somebody was hurt or is in danger; who handles it and what the product must not do then",
+    "legal threats, disputes, fraud, people who come again and again",
+    "which cases always go to a person, and exactly how they are handed over (tool, status, channel)",
+    "what happens after a rejected approval, and when nobody answers",
+    "the person cannot be identified, or an id is missing, wrong, or fits several records: what to ask, which status",
+    "records in an unusual state: not finished yet, already done, partly done, incomplete, damaged, bundled, a gift",
+    "every status, flag and field seen in the records and tools: when it is set and what it changes",
+    "the person wants something else than the rules allow: which alternatives are offered, and what if they decline",
+    "every kind of event and scheduled job that the product receives, and what has to be done and sent for each",
+    "service failures, duplicate events, and what must never happen twice",
+    "what is noted internally, for whom, and what must never be shown to an outside person"
+  ],
+  "history": [
+    {
+      "version": "1.0.0",
+      "order_id": "larkspur-order-1",
+      "change": "First version"
+    }
+  ]
+}

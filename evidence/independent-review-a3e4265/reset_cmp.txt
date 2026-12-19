@@ -1,0 +1,20 @@
+== candidate16 (sha256:ebd5b467e317fe4954c92ccc376b07df519c7f6601e2d1a854ffe826c4122c0b)
+{"status": "success", "code": 0} True
+{"status": "ok", "code": 0} True
+{"result": "success", "code": 0} True
+{"ok": true, "statusCode": 0} True
+{"reset": true, "records_cleared": 12} False
+"302 Found" True
+{"code": 0} True
+{"status": 0} True
+[0] True
+== review-a3e4265 (sha256:b8a5c593f04b05b424db62e0012457c318166a2449a5e69831ff483eebf2580e)
+{"status": "success", "code": 0} False
+{"status": "ok", "code": 0} False
+{"result": "success", "code": 0} False
+{"ok": true, "statusCode": 0} False
+{"reset": true, "records_cleared": 12} False
+"302 Found" True
+{"code": 0} False
+{"status": 0} False
+[0] False

@@ -1,0 +1,84 @@
+.........................................................F.............. [ 21%]
+........................................................................ [ 42%]
+.............................................F.......................... [ 63%]
+........................................................................ [ 84%]
+...................................................                      [100%]
+=================================== FAILURES ===================================
+______ test_a_limit_in_another_currency_is_refused_whatever_the_unit_says ______
+
+    def test_a_limit_in_another_currency_is_refused_whatever_the_unit_says():
+        for text in ("Refunds above Ã¢â€šÂ¬120 need approval.", "Refunds above 12000 euro cents need approval.", "Refunds above 120 GBP need approval."):
+            assert policy(text, 12000, tools_with("Amount in cents.", "Refund in USD cents."))
+>       assert policy("Refunds above Ã¢â€šÂ¬120 need approval.", 12000, {n: t | {"description": ""} for n, t in tools_with("Amount in cents.").items()}) == ""  # the only currency
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E       assert "guard of loa...on's approval" == ''
+E         
+E         + guard of loans_refund_deposit: nothing settles in which unit chat_request_approval counts money, so its approval proves nothing. Set approval_tool and approval_amount_field to null | guard of loans_refund_deposit: no confirmed rule of ['R2'] states the limit 12000 for this payment, with its unit and as the amount above which an approval is needed. If the client did not settle it, set limit to null: then every use waits for a person's approval
+
+tests/test_review_880612e.py:213: AssertionError
+___________ test_a_held_cancellation_is_confirmed_by_its_own_answer ____________
+
+tmp_path = PosixPath('/tmp/pytest-of-root/pytest-0/test_a_held_cancellation_is_co0')
+
+    def test_a_held_cancellation_is_confirmed_by_its_own_answer(tmp_path):
+        """Cancelling can give money back, so it may need an approval. "cancelled" is then its success, not a refused payment."""
+        store, services = store_in(tmp_path), Services()
+    
+        async def act(tool, arguments, key):
+            return {"order_id": "o-1", "status": "cancelled"}
+    
+        async def schemas():
+            return TOOLS | {"orders_cancel": {"description": "", "read_only": None, "output_schema": None, "input_schema": {
+                "type": "object", "properties": {"order_id": {"type": "string"}, "idempotency_key": {"type": "string"}}}}}
+        services.act, services.schemas = act, schemas
+        guard = Guard("orders_cancel", None, None, ASK, None)
+        store.add_approval("p", "ap-1", "run", {}, {"case": [], "policy": {"version": "1", "guard": snapshot(guard)}, "amount": None, "currency": None, "action": {
+            "tool": "orders_cancel", "key": "p/orders_cancel/x", "arguments": {"order_id": "o-1"}}})
+        store.decide_approval("p", "ap-1", "approved", {})
+        note_event(store, "p", "rq", "order.cancelled", {"order_id": "o-1"}, "1")
+        instance = Instance("p", "1", services, [guard], store, "run")
+        body = {"tool": "orders_cancel", "once": "x", "arguments": {"order_id": "o-1"}, "approval_id": "ap-1"}
+>       assert asyncio.run(Gateway(None).perform(instance, "act", body, "rq"))["status"] == "cancelled" and state(store) == "done"
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+tests/test_review_5f1d853.py:316: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+/usr/local/lib/python3.12/asyncio/runners.py:195: in run
+    return runner.run(main)
+           ^^^^^^^^^^^^^^^^
+/usr/local/lib/python3.12/asyncio/runners.py:118: in run
+    return self._loop.run_until_complete(task)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+/usr/local/lib/python3.12/asyncio/base_events.py:691: in run_until_complete
+    return future.result()
+           ^^^^^^^^^^^^^^^
+src/harness/gateway.py:233: in perform
+    result, outcome = await self._act(instance, tool, arguments, key, body, request_id)
+                      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+src/harness/gateway.py:311: in _act
+    await self._approved(instance, tool, arguments, body.get("approval_id"), key, request_id)
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+self = <harness.gateway.Gateway object at 0x7ec56edcb9b0>
+instance = Instance(product_id='p', version='1', world=<test_pipeline.Services object at 0x7ec56edca690>, guards=[Guard(tool='ord...run', effects_until=None, approval_group=None, proves_payments=True, free=None, ticket_payments_only=False, keeps=None)
+tool = 'orders_cancel', arguments = {'order_id': 'o-1'}, approval_id = 'ap-1'
+key = 'p/orders_cancel/x', request_id = 'rq'
+
+    async def _approved(self, instance: Instance, tool: str, arguments: dict[str, Any], approval_id: str | None, key: str, request_id: str) -> None:
+        if not instance.proves_payments:
+            return self._approved_interim(instance, tool, arguments, approval_id, key)
+        case = case_of(instance.store, instance.product_id, request_id)
+        schema = (await instance.world.schemas()).get(tool)
+        if not moves_money(tool, schema) and not any(g.tool == tool for g in [*instance.guards, *terms(instance, case, key)[1]]):
+            return
+        try:  # first what the payment is for, then whose case that is, and only then which policy counts
+            records, _ = payment_records(instance, request_id, arguments, schema)
+        except Denied as error:
+>           raise Refusal(error.code, error.message) from None
+E           harness.gateway.Refusal: approval_unclear: The event has no authority to request an approval or move money.
+
+src/harness/gateway.py:395: Refusal
+=========================== short test summary info ============================
+FAILED tests/test_review_880612e.py::test_a_limit_in_another_currency_is_refused_whatever_the_unit_says
+FAILED tests/test_review_5f1d853.py::test_a_held_cancellation_is_confirmed_by_its_own_answer
+2 failed, 337 passed in 57.18s

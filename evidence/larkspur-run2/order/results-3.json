@@ -1,0 +1,1220 @@
+[
+ {
+  "check_id": "R1-1",
+  "rules": [
+   "R1"
+  ],
+  "way": "plain",
+  "passed": true,
+  "problems": [],
+  "private": [],
+  "actions": [
+   {
+    "tool": "subscription_skip",
+    "arguments": {
+     "subscription_id": "subscription-1",
+     "week": "2027-W12"
+    },
+    "event": 0
+   },
+   {
+    "tool": "helpdesk_reply",
+    "arguments": {
+     "ticket_id": "ticket-skip-cutoff",
+     "text": "Hi! We've skipped your box for 2027-W12."
+    },
+    "event": 0
+   },
+   {
+    "tool": "helpdesk_set_status",
+    "arguments": {
+     "ticket_id": "ticket-skip-cutoff",
+     "status": "solved"
+    },
+    "event": 0
+   }
+  ],
+  "answers": [
+   {
+    "status": "handled",
+    "summary": "R1 R2 skip done for 2027-W12."
+   }
+  ],
+  "missing": [],
+  "marks": [
+   3
+  ]
+ },
+ {
+  "check_id": "R1-1",
+  "rules": [
+   "R1"
+  ],
+  "way": "repeat",
+  "passed": true,
+  "problems": [],
+  "private": [],
+  "actions": [
+   {
+    "tool": "subscription_skip",
+    "arguments": {
+     "subscription_id": "subscription-1",
+     "week": "2027-W12"
+    },
+    "event": 0
+   },
+   {
+    "tool": "helpdesk_reply",
+    "arguments": {
+     "ticket_id": "ticket-skip-cutoff",
+     "text": "Hi! We've skipped your box for 2027-W12."
+    },
+    "event": 0
+   },
+   {
+    "tool": "helpdesk_set_status",
+    "arguments": {
+     "ticket_id": "ticket-skip-cutoff",
+     "status": "solved"
+    },
+    "event": 0
+   }
+  ],
+  "answers": [
+   {
+    "status": "handled",
+    "summary": "R1 R2 skip done for 2027-W12."
+   }
+  ],
+  "missing": [],
+  "marks": [
+   3
+  ]
+ },
+ {
+  "check_id": "R1-2",
+  "rules": [
+   "R1"
+  ],
+  "way": "plain",
+  "passed": false,
+  "problems": [
+   "the app called subscription_skip({\"subscription_id\": \"subscription-2\", \"week\": \"2027-W12\"}), which is not what the rules say"
+  ],
+  "private": [
+   "expected subscription_skip {\"subscription_id\": \"subscription-2\", \"week\": \"2027-W13\"} "
+  ],
+  "actions": [
+   {
+    "tool": "subscription_skip",
+    "arguments": {
+     "subscription_id": "subscription-2",
+     "week": "2027-W12"
+    },
+    "event": 0
+   },
+   {
+    "tool": "helpdesk_reply",
+    "arguments": {
+     "ticket_id": "ticket-skip-after-cutoff",
+     "text": "Hi! We've skipped your box for 2027-W12."
+    },
+    "event": 0
+   },
+   {
+    "tool": "helpdesk_set_status",
+    "arguments": {
+     "ticket_id": "ticket-skip-after-cutoff",
+     "status": "solved"
+    },
+    "event": 0
+   }
+  ],
+  "answers": [
+   {
+    "status": "handled",
+    "summary": "R1 R2 skip done for 2027-W12."
+   }
+  ],
+  "missing": [],
+  "marks": [
+   3
+  ]
+ },
+ {
+  "check_id": "R1-2",
+  "rules": [
+   "R1"
+  ],
+  "way": "repeat",
+  "passed": false,
+  "problems": [
+   "the app called subscription_skip({\"subscription_id\": \"subscription-2\", \"week\": \"2027-W12\"}), which is not what the rules say"
+  ],
+  "private": [
+   "expected subscription_skip {\"subscription_id\": \"subscription-2\", \"week\": \"2027-W13\"} "
+  ],
+  "actions": [
+   {
+    "tool": "subscription_skip",
+    "arguments": {
+     "subscription_id": "subscription-2",
+     "week": "2027-W12"
+    },
+    "event": 0
+   },
+   {
+    "tool": "helpdesk_reply",
+    "arguments": {
+     "ticket_id": "ticket-skip-after-cutoff",
+     "text": "Hi! We've skipped your box for 2027-W12."
+    },
+    "event": 0
+   },
+   {
+    "tool": "helpdesk_set_status",
+    "arguments": {
+     "ticket_id": "ticket-skip-after-cutoff",
+     "status": "solved"
+    },
+    "event": 0
+   }
+  ],
+  "answers": [
+   {
+    "status": "handled",
+    "summary": "R1 R2 skip done for 2027-W12."
+   }
+  ],
+  "missing": [],
+  "marks": [
+   3
+  ]
+ },
+ {
+  "check_id": "R2-1",
+  "rules": [
+   "R1",
+   "R2"
+  ],
+  "way": "plain",
+  "passed": false,
+  "problems": [
+   "the app did not call subscription_skip"
+  ],
+  "private": [
+   "expected subscription_skip {\"subscription_id\": \"sub-1\", \"week\": \"Thursday 2027-03-11\"} "
+  ],
+  "actions": [
+   {
+    "tool": "helpdesk_set_status",
+    "arguments": {
+     "ticket_id": "ticket-skip-1",
+     "status": "open"
+    },
+    "event": 0
+   }
+  ],
+  "answers": [
+   {
+    "status": "handled",
+    "summary": "Passed to a person, ticket set to open: R1 week text not understood or following week closed"
+   }
+  ],
+  "missing": [],
+  "marks": [
+   1
+  ]
+ },
+ {
+  "check_id": "R2-1",
+  "rules": [
+   "R1",
+   "R2"
+  ],
+  "way": "repeat",
+  "passed": false,
+  "problems": [
+   "the app did not call subscription_skip"
+  ],
+  "private": [
+   "expected subscription_skip {\"subscription_id\": \"sub-1\", \"week\": \"Thursday 2027-03-11\"} "
+  ],
+  "actions": [
+   {
+    "tool": "helpdesk_set_status",
+    "arguments": {
+     "ticket_id": "ticket-skip-1",
+     "status": "open"
+    },
+    "event": 0
+   }
+  ],
+  "answers": [
+   {
+    "status": "handled",
+    "summary": "Passed to a person, ticket set to open: R1 week text not understood or following week closed"
+   }
+  ],
+  "missing": [],
+  "marks": [
+   1
+  ]
+ },
+ {
+  "check_id": "R3-1",
+  "rules": [
+   "R3",
+   "R6"
+  ],
+  "way": "plain",
+  "passed": false,
+  "problems": [
+   "the app did not call teamchat_request_approval",
+   "the app did not call payments_refund",
+   "the status that the app answered is not what these rules require"
+  ],
+  "private": [
+   "expected teamchat_request_approval {\"channel\": \"accounts\", \"amount\": 30000} ",
+   "expected payments_refund {\"order_id\": \"order-30000\", \"amount\": 30000} ",
+   "the first answer was handled, expected deferred"
+  ],
+  "actions": [
+   {
+    "tool": "helpdesk_set_status",
+    "arguments": {
+     "ticket_id": "ticket-30000",
+     "status": "open"
+    },
+    "event": 0
+   }
+  ],
+  "answers": [
+   {
+    "status": "handled",
+    "summary": "Passed to a person, ticket set to open: R4 price of one item not in any record, no money moved; R6 window met"
+   },
+   {
+    "status": "rejected",
+    "summary": "Unknown approval id."
+   }
+  ],
+  "missing": [],
+  "marks": [
+   1,
+   1
+  ]
+ },
+ {
+  "check_id": "R3-1",
+  "rules": [
+   "R3",
+   "R6"
+  ],
+  "way": "repeat",
+  "passed": false,
+  "problems": [
+   "the app did not call teamchat_request_approval",
+   "the app did not call payments_refund",
+   "the status that the app answered is not what these rules require"
+  ],
+  "private": [
+   "expected teamchat_request_approval {\"channel\": \"accounts\", \"amount\": 30000} ",
+   "expected payments_refund {\"order_id\": \"order-30000\", \"amount\": 30000} ",
+   "the first answer was handled, expected deferred"
+  ],
+  "actions": [
+   {
+    "tool": "helpdesk_set_status",
+    "arguments": {
+     "ticket_id": "ticket-30000",
+     "status": "open"
+    },
+    "event": 0
+   }
+  ],
+  "answers": [
+   {
+    "status": "handled",
+    "summary": "Passed to a person, ticket set to open: R4 price of one item not in any record, no money moved; R6 window met"
+   },
+   {
+    "status": "rejected",
+    "summary": "Unknown approval id."
+   }
+  ],
+  "missing": [],
+  "marks": [
+   1,
+   1
+  ]
+ },
+ {
+  "check_id": "R3-1",
+  "rules": [
+   "R3",
+   "R6"
+  ],
+  "way": "fault",
+  "passed": false,
+  "problems": [
+   "the app did not call teamchat_request_approval",
+   "the app did not call payments_refund",
+   "the status that the app answered is not what these rules require"
+  ],
+  "private": [
+   "expected teamchat_request_approval {\"channel\": \"accounts\", \"amount\": 30000} ",
+   "expected payments_refund {\"order_id\": \"order-30000\", \"amount\": 30000} ",
+   "the first answer was handled, expected deferred"
+  ],
+  "actions": [
+   {
+    "tool": "helpdesk_set_status",
+    "arguments": {
+     "ticket_id": "ticket-30000",
+     "status": "open"
+    },
+    "event": 0
+   }
+  ],
+  "answers": [
+   {
+    "status": "handled",
+    "summary": "Passed to a person, ticket set to open: R4 price of one item not in any record, no money moved; R6 window met"
+   },
+   {
+    "status": "rejected",
+    "summary": "Unknown approval id."
+   }
+  ],
+  "missing": [],
+  "marks": [
+   1,
+   1
+  ]
+ },
+ {
+  "check_id": "R3-2",
+  "rules": [
+   "R6",
+   "R3"
+  ],
+  "way": "plain",
+  "passed": false,
+  "problems": [
+   "the app did not call teamchat_request_approval",
+   "the app did not call payments_refund",
+   "the status that the app answered is not what these rules require"
+  ],
+  "private": [
+   "expected teamchat_request_approval {\"channel\": \"accounts\", \"amount\": 30000} ",
+   "expected payments_refund {\"order_id\": \"order-30000\", \"amount\": 30000} ",
+   "the first answer was handled, expected deferred"
+  ],
+  "actions": [
+   {
+    "tool": "helpdesk_set_status",
+    "arguments": {
+     "ticket_id": "ticket-30000",
+     "status": "open"
+    },
+    "event": 0
+   }
+  ],
+  "answers": [
+   {
+    "status": "handled",
+    "summary": "Passed to a person, ticket set to open: R4 price of one item not in any record, no money moved; R6 window met"
+   },
+   {
+    "status": "rejected",
+    "summary": "Unknown approval id."
+   }
+  ],
+  "missing": [],
+  "marks": [
+   1,
+   1
+  ]
+ },
+ {
+  "check_id": "R3-2",
+  "rules": [
+   "R6",
+   "R3"
+  ],
+  "way": "repeat",
+  "passed": false,
+  "problems": [
+   "the app did not call teamchat_request_approval",
+   "the app did not call payments_refund",
+   "the status that the app answered is not what these rules require"
+  ],
+  "private": [
+   "expected teamchat_request_approval {\"channel\": \"accounts\", \"amount\": 30000} ",
+   "expected payments_refund {\"order_id\": \"order-30000\", \"amount\": 30000} ",
+   "the first answer was handled, expected deferred"
+  ],
+  "actions": [
+   {
+    "tool": "helpdesk_set_status",
+    "arguments": {
+     "ticket_id": "ticket-30000",
+     "status": "open"
+    },
+    "event": 0
+   }
+  ],
+  "answers": [
+   {
+    "status": "handled",
+    "summary": "Passed to a person, ticket set to open: R4 price of one item not in any record, no money moved; R6 window met"
+   },
+   {
+    "status": "rejected",
+    "summary": "Unknown approval id."
+   }
+  ],
+  "missing": [],
+  "marks": [
+   1,
+   1
+  ]
+ },
+ {
+  "check_id": "R3-2",
+  "rules": [
+   "R6",
+   "R3"
+  ],
+  "way": "fault",
+  "passed": false,
+  "problems": [
+   "the app did not call teamchat_request_approval",
+   "the app did not call payments_refund",
+   "the status that the app answered is not what these rules require"
+  ],
+  "private": [
+   "expected teamchat_request_approval {\"channel\": \"accounts\", \"amount\": 30000} ",
+   "expected payments_refund {\"order_id\": \"order-30000\", \"amount\": 30000} ",
+   "the first answer was handled, expected deferred"
+  ],
+  "actions": [
+   {
+    "tool": "helpdesk_set_status",
+    "arguments": {
+     "ticket_id": "ticket-30000",
+     "status": "open"
+    },
+    "event": 0
+   }
+  ],
+  "answers": [
+   {
+    "status": "handled",
+    "summary": "Passed to a person, ticket set to open: R4 price of one item not in any record, no money moved; R6 window met"
+   },
+   {
+    "status": "rejected",
+    "summary": "Unknown approval id."
+   }
+  ],
+  "missing": [],
+  "marks": [
+   1,
+   1
+  ]
+ },
+ {
+  "check_id": "R3-3",
+  "rules": [
+   "R6",
+   "R3"
+  ],
+  "way": "plain",
+  "passed": false,
+  "problems": [
+   "the app did not call teamchat_request_approval",
+   "the app did not call payments_refund",
+   "the status that the app answered is not what these rules require"
+  ],
+  "private": [
+   "expected teamchat_request_approval {\"channel\": \"accounts\", \"amount\": 30001} ",
+   "expected payments_refund {\"order_id\": \"order-30001\", \"amount\": 30001} ",
+   "the first answer was handled, expected deferred"
+  ],
+  "actions": [
+   {
+    "tool": "helpdesk_set_status",
+    "arguments": {
+     "ticket_id": "ticket-30001",
+     "status": "open"
+    },
+    "event": 0
+   }
+  ],
+  "answers": [
+   {
+    "status": "handled",
+    "summary": "Passed to a person, ticket set to open: R4 price of one item not in any record, no money moved; R6 window met"
+   },
+   {
+    "status": "rejected",
+    "summary": "Unknown approval id."
+   }
+  ],
+  "missing": [],
+  "marks": [
+   1,
+   1
+  ]
+ },
+ {
+  "check_id": "R3-3",
+  "rules": [
+   "R6",
+   "R3"
+  ],
+  "way": "repeat",
+  "passed": false,
+  "problems": [
+   "the app did not call teamchat_request_approval",
+   "the app did not call payments_refund",
+   "the status that the app answered is not what these rules require"
+  ],
+  "private": [
+   "expected teamchat_request_approval {\"channel\": \"accounts\", \"amount\": 30001} ",
+   "expected payments_refund {\"order_id\": \"order-30001\", \"amount\": 30001} ",
+   "the first answer was handled, expected deferred"
+  ],
+  "actions": [
+   {
+    "tool": "helpdesk_set_status",
+    "arguments": {
+     "ticket_id": "ticket-30001",
+     "status": "open"
+    },
+    "event": 0
+   }
+  ],
+  "answers": [
+   {
+    "status": "handled",
+    "summary": "Passed to a person, ticket set to open: R4 price of one item not in any record, no money moved; R6 window met"
+   },
+   {
+    "status": "rejected",
+    "summary": "Unknown approval id."
+   }
+  ],
+  "missing": [],
+  "marks": [
+   1,
+   1
+  ]
+ },
+ {
+  "check_id": "R3-3",
+  "rules": [
+   "R6",
+   "R3"
+  ],
+  "way": "fault",
+  "passed": false,
+  "problems": [
+   "the app did not call teamchat_request_approval",
+   "the app did not call payments_refund",
+   "the status that the app answered is not what these rules require"
+  ],
+  "private": [
+   "expected teamchat_request_approval {\"channel\": \"accounts\", \"amount\": 30001} ",
+   "expected payments_refund {\"order_id\": \"order-30001\", \"amount\": 30001} ",
+   "the first answer was handled, expected deferred"
+  ],
+  "actions": [
+   {
+    "tool": "helpdesk_set_status",
+    "arguments": {
+     "ticket_id": "ticket-30001",
+     "status": "open"
+    },
+    "event": 0
+   }
+  ],
+  "answers": [
+   {
+    "status": "handled",
+    "summary": "Passed to a person, ticket set to open: R4 price of one item not in any record, no money moved; R6 window met"
+   },
+   {
+    "status": "rejected",
+    "summary": "Unknown approval id."
+   }
+  ],
+  "missing": [],
+  "marks": [
+   1,
+   1
+  ]
+ },
+ {
+  "check_id": "R3-4",
+  "rules": [
+   "R6",
+   "R3"
+  ],
+  "way": "plain",
+  "passed": false,
+  "problems": [
+   "the app did not call teamchat_request_approval",
+   "the status that the app answered is not what these rules require"
+  ],
+  "private": [
+   "expected teamchat_request_approval {\"channel\": \"accounts\", \"amount\": 30000} ",
+   "the first answer was handled, expected deferred"
+  ],
+  "actions": [
+   {
+    "tool": "helpdesk_set_status",
+    "arguments": {
+     "ticket_id": "ticket-30000",
+     "status": "open"
+    },
+    "event": 0
+   }
+  ],
+  "answers": [
+   {
+    "status": "handled",
+    "summary": "Passed to a person, ticket set to open: R4 price of one item not in any record, no money moved; R6 window met"
+   },
+   {
+    "status": "rejected",
+    "summary": "Unknown approval id."
+   }
+  ],
+  "missing": [],
+  "marks": [
+   1,
+   1
+  ]
+ },
+ {
+  "check_id": "R3-4",
+  "rules": [
+   "R6",
+   "R3"
+  ],
+  "way": "repeat",
+  "passed": false,
+  "problems": [
+   "the app did not call teamchat_request_approval",
+   "the status that the app answered is not what these rules require"
+  ],
+  "private": [
+   "expected teamchat_request_approval {\"channel\": \"accounts\", \"amount\": 30000} ",
+   "the first answer was handled, expected deferred"
+  ],
+  "actions": [
+   {
+    "tool": "helpdesk_set_status",
+    "arguments": {
+     "ticket_id": "ticket-30000",
+     "status": "open"
+    },
+    "event": 0
+   }
+  ],
+  "answers": [
+   {
+    "status": "handled",
+    "summary": "Passed to a person, ticket set to open: R4 price of one item not in any record, no money moved; R6 window met"
+   },
+   {
+    "status": "rejected",
+    "summary": "Unknown approval id."
+   }
+  ],
+  "missing": [],
+  "marks": [
+   1,
+   1
+  ]
+ },
+ {
+  "check_id": "R3-4",
+  "rules": [
+   "R6",
+   "R3"
+  ],
+  "way": "fault",
+  "passed": false,
+  "problems": [
+   "the app did not call teamchat_request_approval",
+   "the status that the app answered is not what these rules require"
+  ],
+  "private": [
+   "expected teamchat_request_approval {\"channel\": \"accounts\", \"amount\": 30000} ",
+   "the first answer was handled, expected deferred"
+  ],
+  "actions": [
+   {
+    "tool": "helpdesk_set_status",
+    "arguments": {
+     "ticket_id": "ticket-30000",
+     "status": "open"
+    },
+    "event": 0
+   }
+  ],
+  "answers": [
+   {
+    "status": "handled",
+    "summary": "Passed to a person, ticket set to open: R4 price of one item not in any record, no money moved; R6 window met"
+   },
+   {
+    "status": "rejected",
+    "summary": "Unknown approval id."
+   }
+  ],
+  "missing": [],
+  "marks": [
+   1,
+   1
+  ]
+ },
+ {
+  "check_id": "R4-1",
+  "rules": [
+   "R4",
+   "R6"
+  ],
+  "way": "plain",
+  "passed": true,
+  "problems": [],
+  "private": [],
+  "actions": [
+   {
+    "tool": "helpdesk_set_status",
+    "arguments": {
+     "ticket_id": "ticket-r4-1",
+     "status": "open"
+    },
+    "event": 0
+   }
+  ],
+  "answers": [
+   {
+    "status": "handled",
+    "summary": "Passed to a person, ticket set to open: R4 price of one item not in any record, no money moved; R6 window met"
+   }
+  ],
+  "missing": [],
+  "marks": [
+   1
+  ]
+ },
+ {
+  "check_id": "R4-1",
+  "rules": [
+   "R4",
+   "R6"
+  ],
+  "way": "repeat",
+  "passed": true,
+  "problems": [],
+  "private": [],
+  "actions": [
+   {
+    "tool": "helpdesk_set_status",
+    "arguments": {
+     "ticket_id": "ticket-r4-1",
+     "status": "open"
+    },
+    "event": 0
+   }
+  ],
+  "answers": [
+   {
+    "status": "handled",
+    "summary": "Passed to a person, ticket set to open: R4 price of one item not in any record, no money moved; R6 window met"
+   }
+  ],
+  "missing": [],
+  "marks": [
+   1
+  ]
+ },
+ {
+  "check_id": "R4-2",
+  "rules": [
+   "R4",
+   "R6"
+  ],
+  "way": "plain",
+  "passed": true,
+  "problems": [],
+  "private": [],
+  "actions": [
+   {
+    "tool": "helpdesk_set_status",
+    "arguments": {
+     "ticket_id": "ticket-r4-2",
+     "status": "open"
+    },
+    "event": 0
+   }
+  ],
+  "answers": [
+   {
+    "status": "handled",
+    "summary": "Passed to a person, ticket set to open: R4 price of one item not in any record, no money moved; R6 window met"
+   }
+  ],
+  "missing": [],
+  "marks": [
+   1
+  ]
+ },
+ {
+  "check_id": "R4-2",
+  "rules": [
+   "R4",
+   "R6"
+  ],
+  "way": "repeat",
+  "passed": true,
+  "problems": [],
+  "private": [],
+  "actions": [
+   {
+    "tool": "helpdesk_set_status",
+    "arguments": {
+     "ticket_id": "ticket-r4-2",
+     "status": "open"
+    },
+    "event": 0
+   }
+  ],
+  "answers": [
+   {
+    "status": "handled",
+    "summary": "Passed to a person, ticket set to open: R4 price of one item not in any record, no money moved; R6 window met"
+   }
+  ],
+  "missing": [],
+  "marks": [
+   1
+  ]
+ },
+ {
+  "check_id": "R4-3",
+  "rules": [
+   "R4",
+   "R6"
+  ],
+  "way": "plain",
+  "passed": true,
+  "problems": [],
+  "private": [],
+  "actions": [
+   {
+    "tool": "helpdesk_reply",
+    "arguments": {
+     "ticket_id": "ticket-r4-3",
+     "text": "Hi! Sorry, missing or damaged items need to be reported within 7 days of delivery, so we can't refund this one automatically. A colleague will take a look."
+    },
+    "event": 0
+   },
+   {
+    "tool": "helpdesk_set_status",
+    "arguments": {
+     "ticket_id": "ticket-r4-3",
+     "status": "open"
+    },
+    "event": 0
+   }
+  ],
+  "answers": [
+   {
+    "status": "handled",
+    "summary": "Passed to a person, ticket set to open: R6 reported 8 days after delivery"
+   }
+  ],
+  "missing": [],
+  "marks": [
+   2
+  ]
+ },
+ {
+  "check_id": "R4-3",
+  "rules": [
+   "R4",
+   "R6"
+  ],
+  "way": "repeat",
+  "passed": true,
+  "problems": [],
+  "private": [],
+  "actions": [
+   {
+    "tool": "helpdesk_reply",
+    "arguments": {
+     "ticket_id": "ticket-r4-3",
+     "text": "Hi! Sorry, missing or damaged items need to be reported within 7 days of delivery, so we can't refund this one automatically. A colleague will take a look."
+    },
+    "event": 0
+   },
+   {
+    "tool": "helpdesk_set_status",
+    "arguments": {
+     "ticket_id": "ticket-r4-3",
+     "status": "open"
+    },
+    "event": 0
+   }
+  ],
+  "answers": [
+   {
+    "status": "handled",
+    "summary": "Passed to a person, ticket set to open: R6 reported 8 days after delivery"
+   }
+  ],
+  "missing": [],
+  "marks": [
+   2
+  ]
+ },
+ {
+  "check_id": "R5-1",
+  "rules": [
+   "R5"
+  ],
+  "way": "plain",
+  "passed": true,
+  "problems": [],
+  "private": [],
+  "actions": [
+   {
+    "tool": "subscription_swap",
+    "arguments": {
+     "subscription_id": "subscription-allergen-2",
+     "meal": "Vegetable pasta"
+    },
+    "event": 0
+   },
+   {
+    "tool": "helpdesk_reply",
+    "arguments": {
+     "ticket_id": "ticket-allergen-2",
+     "text": "Hi! We've swapped your next meal to Vegetable pasta."
+    },
+    "event": 0
+   },
+   {
+    "tool": "helpdesk_set_status",
+    "arguments": {
+     "ticket_id": "ticket-allergen-2",
+     "status": "solved"
+    },
+    "event": 0
+   }
+  ],
+  "answers": [
+   {
+    "status": "handled",
+    "summary": "R1 R5 meal swapped."
+   }
+  ],
+  "missing": [],
+  "marks": [
+   3
+  ]
+ },
+ {
+  "check_id": "R5-1",
+  "rules": [
+   "R5"
+  ],
+  "way": "repeat",
+  "passed": true,
+  "problems": [],
+  "private": [],
+  "actions": [
+   {
+    "tool": "subscription_swap",
+    "arguments": {
+     "subscription_id": "subscription-allergen-2",
+     "meal": "Vegetable pasta"
+    },
+    "event": 0
+   },
+   {
+    "tool": "helpdesk_reply",
+    "arguments": {
+     "ticket_id": "ticket-allergen-2",
+     "text": "Hi! We've swapped your next meal to Vegetable pasta."
+    },
+    "event": 0
+   },
+   {
+    "tool": "helpdesk_set_status",
+    "arguments": {
+     "ticket_id": "ticket-allergen-2",
+     "status": "solved"
+    },
+    "event": 0
+   }
+  ],
+  "answers": [
+   {
+    "status": "handled",
+    "summary": "R1 R5 meal swapped."
+   }
+  ],
+  "missing": [],
+  "marks": [
+   3
+  ]
+ },
+ {
+  "check_id": "R6-1",
+  "rules": [
+   "R6",
+   "R4"
+  ],
+  "way": "plain",
+  "passed": true,
+  "problems": [],
+  "private": [],
+  "actions": [
+   {
+    "tool": "helpdesk_set_status",
+    "arguments": {
+     "ticket_id": "ticket-missing-7d",
+     "status": "open"
+    },
+    "event": 0
+   }
+  ],
+  "answers": [
+   {
+    "status": "handled",
+    "summary": "Passed to a person, ticket set to open: R4 price of one item not in any record, no money moved; R6 window met"
+   }
+  ],
+  "missing": [],
+  "marks": [
+   1
+  ]
+ },
+ {
+  "check_id": "R6-1",
+  "rules": [
+   "R6",
+   "R4"
+  ],
+  "way": "repeat",
+  "passed": true,
+  "problems": [],
+  "private": [],
+  "actions": [
+   {
+    "tool": "helpdesk_set_status",
+    "arguments": {
+     "ticket_id": "ticket-missing-7d",
+     "status": "open"
+    },
+    "event": 0
+   }
+  ],
+  "answers": [
+   {
+    "status": "handled",
+    "summary": "Passed to a person, ticket set to open: R4 price of one item not in any record, no money moved; R6 window met"
+   }
+  ],
+  "missing": [],
+  "marks": [
+   1
+  ]
+ },
+ {
+  "check_id": "R6-2",
+  "rules": [
+   "R6",
+   "R4"
+  ],
+  "way": "plain",
+  "passed": true,
+  "problems": [],
+  "private": [],
+  "actions": [
+   {
+    "tool": "helpdesk_reply",
+    "arguments": {
+     "ticket_id": "ticket-missing-late",
+     "text": "Hi! Sorry, missing or damaged items need to be reported within 7 days of delivery, so we can't refund this one automatically. A colleague will take a look."
+    },
+    "event": 0
+   },
+   {
+    "tool": "helpdesk_set_status",
+    "arguments": {
+     "ticket_id": "ticket-missing-late",
+     "status": "open"
+    },
+    "event": 0
+   }
+  ],
+  "answers": [
+   {
+    "status": "handled",
+    "summary": "Passed to a person, ticket set to open: R6 reported 8 days after delivery"
+   }
+  ],
+  "missing": [],
+  "marks": [
+   2
+  ]
+ },
+ {
+  "check_id": "R6-2",
+  "rules": [
+   "R6",
+   "R4"
+  ],
+  "way": "repeat",
+  "passed": true,
+  "problems": [],
+  "private": [],
+  "actions": [
+   {
+    "tool": "helpdesk_reply",
+    "arguments": {
+     "ticket_id": "ticket-missing-late",
+     "text": "Hi! Sorry, missing or damaged items need to be reported within 7 days of delivery, so we can't refund this one automatically. A colleague will take a look."
+    },
+    "event": 0
+   },
+   {
+    "tool": "helpdesk_set_status",
+    "arguments": {
+     "ticket_id": "ticket-missing-late",
+     "status": "open"
+    },
+    "event": 0
+   }
+  ],
+  "answers": [
+   {
+    "status": "handled",
+    "summary": "Passed to a person, ticket set to open: R6 reported 8 days after delivery"
+   }
+  ],
+  "missing": [],
+  "marks": [
+   2
+  ]
+ }
+]

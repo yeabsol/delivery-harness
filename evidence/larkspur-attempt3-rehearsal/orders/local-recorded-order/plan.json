@@ -1,0 +1,26 @@
+[
+ {
+  "title": "Core Ticket Processing, Refunds, Credits, and Kitchen Cutoffs",
+  "rules": [
+   "R1",
+   "R2",
+   "R3",
+   "R4",
+   "R5",
+   "R6",
+   "R8"
+  ],
+  "done_when": "Standard customer tickets for missing items, spoiled items with/without photos, and subscription changes are processed correctly with appropriate refunds, store credit, approvals, cutoff validations, and required signatures.",
+  "number": "#1",
+  "commit": "a0047297d243d05c3672e162089e7e8abfa5153a"
+ },
+ {
+  "title": "Safety Escalations, Approvals, and Scheduled Packing Reports",
+  "rules": [
+   "R7"
+  ],
+  "done_when": "Severe safety issues, legal threats, fraud, or unidentified customer IDs correctly halt automated workflows, set status to pending, and alert human agents, alongside handling scheduled packing reports and settled webhooks.",
+  "number": "#2",
+  "commit": "4fea8b3e40d3e2436f58fb1f9354172ffabd4f97"
+ }
+]

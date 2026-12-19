@@ -1,0 +1,78 @@
+#0 building with "desktop-linux" instance using docker driver
+
+#1 [internal] load build definition from Dockerfile
+#1 transferring dockerfile: 1.77kB 0.0s done
+#1 DONE 0.1s
+
+#2 resolve image config for docker-image://docker.io/docker/dockerfile:1
+#2 ...
+
+#3 [auth] docker/dockerfile:pull token for registry-1.docker.io
+#3 DONE 0.0s
+
+#2 resolve image config for docker-image://docker.io/docker/dockerfile:1
+#2 DONE 2.3s
+
+#4 docker-image://docker.io/docker/dockerfile:1@sha256:572cebbc2b15e6f84c077742952674889cb63cd5e9b80abdffcbe587b6f19183
+#4 resolve docker.io/docker/dockerfile:1@sha256:572cebbc2b15e6f84c077742952674889cb63cd5e9b80abdffcbe587b6f19183 0.0s done
+#4 CACHED
+
+#5 [internal] load metadata for docker.io/library/python:3.12-slim@sha256:5b5fe805d367f8f5a359ded6ab2652b7f9a206453ee6ee789c0045ba6ec15016
+#5 DONE 1.4s
+
+#6 [internal] load .dockerignore
+#6 transferring context: 187B done
+#6 DONE 0.0s
+
+#7 [base 1/5] FROM docker.io/library/python:3.12-slim@sha256:5b5fe805d367f8f5a359ded6ab2652b7f9a206453ee6ee789c0045ba6ec15016
+#7 resolve docker.io/library/python:3.12-slim@sha256:5b5fe805d367f8f5a359ded6ab2652b7f9a206453ee6ee789c0045ba6ec15016 0.1s done
+#7 DONE 0.1s
+
+#8 [internal] load build context
+#8 transferring context: 1.14MB 0.1s done
+#8 DONE 0.1s
+
+#9 [aider 2/2] RUN --mount=type=cache,target=/root/.cache/pip     python -m venv /opt/aider && /opt/aider/bin/pip install -q --disable-pip-version-check --retries 10 --timeout 120     --require-hashes -r requirements-aider.txt
+#9 CACHED
+
+#10 [base 4/5] COPY requirements.txt ./
+#10 CACHED
+
+#11 [aider 1/2] COPY requirements-aider.txt ./
+#11 CACHED
+
+#12 [base 5/5] RUN --mount=type=cache,target=/root/.cache/pip     pip install --disable-pip-version-check --root-user-action=ignore --retries 10 --timeout 120     --require-hashes -r requirements.txt
+#12 CACHED
+
+#13 [base 2/5] RUN apt-get -o Acquire::Retries=8 update  && apt-get -o Acquire::Retries=8 install -y --no-install-recommends git ca-certificates  && rm -rf /var/lib/apt/lists/*
+#13 CACHED
+
+#14 [base 3/5] WORKDIR /app
+#14 CACHED
+
+#15 [runtime 1/4] COPY --from=aider /opt/aider /opt/aider
+#15 CACHED
+
+#16 [runtime 2/4] COPY src ./src
+#16 DONE 0.1s
+
+#17 [runtime 3/4] COPY scripts ./scripts
+#17 DONE 0.2s
+
+#18 [runtime 4/4] RUN useradd --uid 10001 --create-home harness && mkdir -p /data && chown harness:harness /data
+#18 DONE 4.2s
+
+#19 exporting to image
+#19 exporting layers
+#19 exporting layers 3.4s done
+#19 exporting manifest sha256:b99d9f6e51c68f088e09f863a26875da41ce32ba0e9a97b1e4583d99b4d7d35a 0.1s done
+#19 exporting config sha256:95f33d859c1ba6d484b10ca89720e12bf88382c12e28b5a9feb737f2107ea8b0 0.0s done
+#19 exporting attestation manifest sha256:199b4c9f518013b700adf1d4bda9fad923d1a6d3da8c534897d93972582de9b3
+#19 exporting attestation manifest sha256:199b4c9f518013b700adf1d4bda9fad923d1a6d3da8c534897d93972582de9b3 0.0s done
+#19 exporting manifest list sha256:51dd9c37dd97340c72a6ca596ca43efd06eaf5671b40743879ce67d9f8b03b86 0.0s done
+#19 naming to docker.io/library/trp2-harness:larkspur-a2-508de91 done
+#19 unpacking to docker.io/library/trp2-harness:larkspur-a2-508de91
+#19 unpacking to docker.io/library/trp2-harness:larkspur-a2-508de91 0.3s done
+#19 DONE 4.1s
+
+View build details: docker-desktop://dashboard/build/desktop-linux/desktop-linux/hspb9n59qjrky2oql2b6x8rf3

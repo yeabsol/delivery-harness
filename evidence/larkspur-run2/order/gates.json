@@ -1,0 +1,457 @@
+[
+ {
+  "released": false,
+  "checks": 13,
+  "runs": 30,
+  "failed_runs": 16,
+  "failed_checks": [
+   "R1-2",
+   "R2-1",
+   "R3-1",
+   "R3-2",
+   "R3-3",
+   "R3-4"
+  ],
+  "rules_without_check": [
+   "R7"
+  ],
+  "rules_uncovered": {
+   "R8": [
+    "request teamchat_request_approval",
+    "teamchat_request_approval decision approved",
+    "teamchat_request_approval decision rejected"
+   ]
+  },
+  "test_data": {
+   "R1": {
+    "tests": 2,
+    "valid": 2,
+    "regenerated": 0,
+    "uncovered": []
+   },
+   "R2": {
+    "tests": 1,
+    "valid": 1,
+    "regenerated": 0,
+    "uncovered": []
+   },
+   "R3": {
+    "tests": 4,
+    "valid": 4,
+    "regenerated": 0,
+    "uncovered": []
+   },
+   "R4": {
+    "tests": 3,
+    "valid": 3,
+    "regenerated": 0,
+    "uncovered": []
+   },
+   "R5": {
+    "tests": 1,
+    "valid": 1,
+    "regenerated": 3,
+    "uncovered": []
+   },
+   "R6": {
+    "tests": 2,
+    "valid": 2,
+    "regenerated": 0,
+    "uncovered": []
+   },
+   "R7": {
+    "tests": 0,
+    "valid": 0,
+    "regenerated": 0,
+    "uncovered": [
+     "applies"
+    ]
+   },
+   "R8": {
+    "tests": 1,
+    "valid": 0,
+    "regenerated": 0,
+    "uncovered": [
+     "request teamchat_request_approval",
+     "teamchat_request_approval decision approved",
+     "teamchat_request_approval decision rejected"
+    ]
+   }
+  },
+  "test_data_mode": "legacy",
+  "coverage": {
+   "R1": [
+    "R1-1",
+    "R1-2",
+    "R2-1"
+   ],
+   "R2": [
+    "R2-1"
+   ],
+   "R3": [
+    "R3-1",
+    "R3-2",
+    "R3-3",
+    "R3-4"
+   ],
+   "R4": [
+    "R4-1",
+    "R4-2",
+    "R4-3",
+    "R6-1",
+    "R6-2"
+   ],
+   "R5": [
+    "R5-1"
+   ],
+   "R6": [
+    "R3-1",
+    "R3-2",
+    "R3-3",
+    "R3-4",
+    "R4-1",
+    "R4-2",
+    "R4-3",
+    "R6-1",
+    "R6-2"
+   ],
+   "R7": [],
+   "R8": [
+    "builtin"
+   ]
+  },
+  "runs_of_money_rules": {
+   "R3": 12,
+   "R4": 10
+  },
+  "at": "2026-12-19T17:30:06.104Z",
+  "version": "1.0.0",
+  "commit": "0bae0f1cf40403d40af87a18192daa3443b0abf1",
+  "answers_never_seen": [
+   "helpdesk_get_ticket",
+   "helpdesk_merge",
+   "helpdesk_reply",
+   "helpdesk_search",
+   "helpdesk_set_status",
+   "kitchen_file_packing_report",
+   "orders_get",
+   "orders_get_subscription",
+   "orders_search",
+   "orders_update_address",
+   "payments_get",
+   "payments_issue_credit",
+   "payments_refund",
+   "subscription_cancel",
+   "subscription_pause",
+   "subscription_skip",
+   "subscription_swap",
+   "teamchat_get_approval",
+   "teamchat_post",
+   "teamchat_request_approval"
+  ],
+  "fix_issue": "#3"
+ },
+ {
+  "released": false,
+  "checks": 13,
+  "runs": 30,
+  "failed_runs": 16,
+  "failed_checks": [
+   "R1-2",
+   "R2-1",
+   "R3-1",
+   "R3-2",
+   "R3-3",
+   "R3-4"
+  ],
+  "rules_without_check": [
+   "R7"
+  ],
+  "rules_uncovered": {
+   "R8": [
+    "request teamchat_request_approval",
+    "teamchat_request_approval decision approved",
+    "teamchat_request_approval decision rejected"
+   ]
+  },
+  "test_data": {
+   "R1": {
+    "tests": 2,
+    "valid": 2,
+    "regenerated": 0,
+    "uncovered": []
+   },
+   "R2": {
+    "tests": 1,
+    "valid": 1,
+    "regenerated": 0,
+    "uncovered": []
+   },
+   "R3": {
+    "tests": 4,
+    "valid": 4,
+    "regenerated": 0,
+    "uncovered": []
+   },
+   "R4": {
+    "tests": 3,
+    "valid": 3,
+    "regenerated": 0,
+    "uncovered": []
+   },
+   "R5": {
+    "tests": 1,
+    "valid": 1,
+    "regenerated": 3,
+    "uncovered": []
+   },
+   "R6": {
+    "tests": 2,
+    "valid": 2,
+    "regenerated": 0,
+    "uncovered": []
+   },
+   "R7": {
+    "tests": 0,
+    "valid": 0,
+    "regenerated": 0,
+    "uncovered": [
+     "applies"
+    ]
+   },
+   "R8": {
+    "tests": 1,
+    "valid": 0,
+    "regenerated": 0,
+    "uncovered": [
+     "request teamchat_request_approval",
+     "teamchat_request_approval decision approved",
+     "teamchat_request_approval decision rejected"
+    ]
+   }
+  },
+  "test_data_mode": "legacy",
+  "coverage": {
+   "R1": [
+    "R1-1",
+    "R1-2",
+    "R2-1"
+   ],
+   "R2": [
+    "R2-1"
+   ],
+   "R3": [
+    "R3-1",
+    "R3-2",
+    "R3-3",
+    "R3-4"
+   ],
+   "R4": [
+    "R4-1",
+    "R4-2",
+    "R4-3",
+    "R6-1",
+    "R6-2"
+   ],
+   "R5": [
+    "R5-1"
+   ],
+   "R6": [
+    "R3-1",
+    "R3-2",
+    "R3-3",
+    "R3-4",
+    "R4-1",
+    "R4-2",
+    "R4-3",
+    "R6-1",
+    "R6-2"
+   ],
+   "R7": [],
+   "R8": [
+    "builtin"
+   ]
+  },
+  "runs_of_money_rules": {
+   "R3": 12,
+   "R4": 10
+  },
+  "at": "2026-12-19T17:36:56.358Z",
+  "version": "1.0.0",
+  "commit": "cd3cda533c3aa2c383dc6c92e46c5efe1b42ff2b",
+  "answers_never_seen": [
+   "helpdesk_get_ticket",
+   "helpdesk_merge",
+   "helpdesk_reply",
+   "helpdesk_search",
+   "helpdesk_set_status",
+   "kitchen_file_packing_report",
+   "orders_get",
+   "orders_get_subscription",
+   "orders_search",
+   "orders_update_address",
+   "payments_get",
+   "payments_issue_credit",
+   "payments_refund",
+   "subscription_cancel",
+   "subscription_pause",
+   "subscription_skip",
+   "subscription_swap",
+   "teamchat_get_approval",
+   "teamchat_post",
+   "teamchat_request_approval"
+  ],
+  "fix_issue": "#4"
+ },
+ {
+  "released": false,
+  "checks": 13,
+  "runs": 30,
+  "failed_runs": 16,
+  "failed_checks": [
+   "R1-2",
+   "R2-1",
+   "R3-1",
+   "R3-2",
+   "R3-3",
+   "R3-4"
+  ],
+  "rules_without_check": [
+   "R7"
+  ],
+  "rules_uncovered": {
+   "R8": [
+    "request teamchat_request_approval",
+    "teamchat_request_approval decision approved",
+    "teamchat_request_approval decision rejected"
+   ]
+  },
+  "test_data": {
+   "R1": {
+    "tests": 2,
+    "valid": 2,
+    "regenerated": 0,
+    "uncovered": []
+   },
+   "R2": {
+    "tests": 1,
+    "valid": 1,
+    "regenerated": 0,
+    "uncovered": []
+   },
+   "R3": {
+    "tests": 4,
+    "valid": 4,
+    "regenerated": 0,
+    "uncovered": []
+   },
+   "R4": {
+    "tests": 3,
+    "valid": 3,
+    "regenerated": 0,
+    "uncovered": []
+   },
+   "R5": {
+    "tests": 1,
+    "valid": 1,
+    "regenerated": 3,
+    "uncovered": []
+   },
+   "R6": {
+    "tests": 2,
+    "valid": 2,
+    "regenerated": 0,
+    "uncovered": []
+   },
+   "R7": {
+    "tests": 0,
+    "valid": 0,
+    "regenerated": 0,
+    "uncovered": [
+     "applies"
+    ]
+   },
+   "R8": {
+    "tests": 1,
+    "valid": 0,
+    "regenerated": 0,
+    "uncovered": [
+     "request teamchat_request_approval",
+     "teamchat_request_approval decision approved",
+     "teamchat_request_approval decision rejected"
+    ]
+   }
+  },
+  "test_data_mode": "legacy",
+  "coverage": {
+   "R1": [
+    "R1-1",
+    "R1-2",
+    "R2-1"
+   ],
+   "R2": [
+    "R2-1"
+   ],
+   "R3": [
+    "R3-1",
+    "R3-2",
+    "R3-3",
+    "R3-4"
+   ],
+   "R4": [
+    "R4-1",
+    "R4-2",
+    "R4-3",
+    "R6-1",
+    "R6-2"
+   ],
+   "R5": [
+    "R5-1"
+   ],
+   "R6": [
+    "R3-1",
+    "R3-2",
+    "R3-3",
+    "R3-4",
+    "R4-1",
+    "R4-2",
+    "R4-3",
+    "R6-1",
+    "R6-2"
+   ],
+   "R7": [],
+   "R8": [
+    "builtin"
+   ]
+  },
+  "runs_of_money_rules": {
+   "R3": 12,
+   "R4": 10
+  },
+  "at": "2026-12-19T17:38:20.267Z",
+  "version": "1.0.0",
+  "commit": "9a5eb7aaa8ef2a0666f2f2c74f000d8512895f5e",
+  "answers_never_seen": [
+   "helpdesk_get_ticket",
+   "helpdesk_merge",
+   "helpdesk_reply",
+   "helpdesk_search",
+   "helpdesk_set_status",
+   "kitchen_file_packing_report",
+   "orders_get",
+   "orders_get_subscription",
+   "orders_search",
+   "orders_update_address",
+   "payments_get",
+   "payments_issue_credit",
+   "payments_refund",
+   "subscription_cancel",
+   "subscription_pause",
+   "subscription_skip",
+   "subscription_swap",
+   "teamchat_get_approval",
+   "teamchat_post",
+   "teamchat_request_approval"
+  ]
+ }
+]

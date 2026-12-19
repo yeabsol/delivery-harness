@@ -1,0 +1,31 @@
+{"bug": "the person does not see the action", "file": "gateway.py", "caught": true, "by": "tests/test_review_5878c6f.py::test_no_word_of_the_app_reaches_the_person"}
+{"bug": "any text with a space may change", "file": "consent.py", "caught": true, "by": "tests/test_review_89749a2.py::test_only_the_wording_of_an_explanation_may_change[payee-Ana Bell-Bo Cole-False]"}
+{"bug": "unknown old terms count as the new ones", "file": "consent.py", "caught": true, "by": "tests/test_review_5878c6f.py::test_a_new_kind_of_payment_is_not_for_an_open_case[False-terms0]"}
+{"bug": "an unknown unit is shown as it is", "file": "consent.py", "caught": true, "by": "tests/test_review_5878c6f.py::test_the_unit_comes_from_discovery_and_an_unknown_one_holds[unknown--None]"}
+{"bug": "a call is counted only after it came back", "file": "store.py", "caught": true, "by": "tests/test_guardrails.py::test_calls_at_the_same_time_never_exceed_the_quota"}
+{"bug": "discovery goes on although the run is stopped", "file": "discovery.py", "caught": true, "by": "tests/test_guardrails.py::test_a_stop_in_the_middle_of_sampling_holds_the_next_call[m_list]"}
+{"bug": "a new payment for an old case", "file": "gateway.py", "caught": true, "by": "tests/test_review_76dc578.py::test_another_name_for_the_same_record_does_not_open_a_new_case"}
+{"bug": "a record does not bring its case", "file": "consent.py", "caught": true, "by": "tests/test_review_76dc578.py::test_another_name_for_the_same_record_does_not_open_a_new_case"}
+{"bug": "the looser of two limits counts", "file": "consent.py", "caught": true, "by": "tests/test_review_76dc578.py::test_a_new_message_about_an_old_loan_gets_past_neither_limit[first0-then0]"}
+{"bug": "a payment without a record passes", "file": "consent.py", "caught": true, "by": "tests/test_review_76dc578.py::test_a_payment_that_does_not_say_what_it_is_for_is_held[arguments0]"}
+{"bug": "a contradictory reset passes", "file": "discovery.py", "caught": true, "by": "tests/test_review_5878c6f.py::test_discovery_is_complete_only_after_the_samples_and_the_reset_also_across_restarts[broken4]"}
+{"bug": "the stop is not asked for at the dispatch", "file": "world.py", "caught": true, "by": "tests/test_review_76dc578.py::test_a_stop_while_the_connection_opens_holds_the_call[factory-practice_reset-None]"}
+{"bug": "a bare currency code is a unit", "file": "approvals.py", "caught": true, "by": "tests/test_review_76dc578.py::test_a_bare_currency_code_is_no_unit"}
+{"bug": "unproven fields are passed on", "file": "consent.py", "caught": true, "by": "tests/test_review_76dc578.py::test_a_new_message_about_an_old_loan_gets_past_neither_limit[first0-then0]"}
+{"bug": "a contradictory currency passes", "file": "consent.py", "caught": true, "by": "tests/test_review_76dc578.py::test_an_unknown_or_contradictory_currency_holds_the_request[Amounts in euro cents.-USD]"}
+{"bug": "details are cut off", "file": "consent.py", "caught": true, "by": "tests/test_review_5878c6f.py::test_details_that_do_not_fit_hold_the_action[105-False]"}
+{"bug": "an error is a sample", "file": "discovery.py", "caught": true, "by": "tests/test_review_5878c6f.py::test_after_an_error_the_next_known_value_is_tried"}
+{"bug": "discovery is complete after the interview", "file": "pipeline.py", "caught": true, "by": "tests/test_review_5878c6f.py::test_discovery_is_complete_only_after_the_samples_and_the_reset_also_across_restarts[broken0]"}
+{"bug": "contradicting amounts", "file": "payments.py", "caught": true, "by": "tests/test_review_89749a2.py::test_every_amount_for_this_payment_must_agree[answer0-unclear]"}
+{"bug": "the event of the request is not read", "file": "checks.py", "caught": true, "by": "tests/test_review_89749a2.py::test_the_rule_names_the_event_of_the_approval_request[None]"}
+{"bug": "a stop during the approval check", "file": "gateway.py", "caught": true, "by": "tests/test_guardrails.py::test_a_stop_while_the_approval_is_checked_still_holds_the_payment"}
+{"bug": "a stopped version goes live", "file": "pipeline.py", "caught": true, "by": "tests/test_guardrails.py::test_a_stop_holds_back_a_version_that_passed_the_gate[True]"}
+{"bug": "a stop of everything misses later runs", "file": "store.py", "caught": true, "by": "tests/test_guardrails.py::test_stopping_everything_also_holds_for_runs_that_come_later"}
+{"bug": "a stopped build fails for good", "file": "service.py", "caught": true, "by": "tests/test_guardrails.py::test_a_stopped_build_waits_and_does_not_fail"}
+{"bug": "a stop uses up the tries", "file": "service.py", "caught": true, "by": "tests/test_guardrails.py::test_a_long_stop_takes_no_tries_away[3]"}
+{"bug": "a stop uses up the tries of an event", "file": "service.py", "caught": true, "by": "tests/test_guardrails.py::test_a_long_stop_takes_no_tries_away[3]"}
+{"bug": "an unknown price is zero", "file": "routing.py", "caught": true, "by": "tests/test_guardrails.py::test_an_unknown_price_in_our_records_is_not_zero"}
+{"bug": "a paid model is used", "file": "routing.py", "caught": true, "by": "tests/test_guardrails.py::test_no_paid_model_is_ever_asked_also_not_with_a_budget[None]"}
+{"bug": "a changing service is tried", "file": "discovery.py", "caught": true, "by": "tests/test_service_examples.py::test_a_service_that_changes_something_is_never_tried"}
+{"bug": "an unknown answer is not named", "file": "discovery.py", "caught": true, "by": "tests/test_review_5878c6f.py::test_an_error_is_no_sample[answer0]"}
+{"planted": 30, "caught": 30}

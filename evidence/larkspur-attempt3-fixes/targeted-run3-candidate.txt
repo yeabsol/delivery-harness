@@ -1,0 +1,18 @@
+........................................................................ [ 15%]
+........................................................................ [ 30%]
+........................................................................ [ 46%]
+.....................................................F.................. [ 61%]
+........................................................................ [ 77%]
+........................................................................ [ 92%]
+...................................                                      [100%]
+=================================== FAILURES ===================================
+_________ test_free_models_at_the_end_of_their_day_let_the_paid_one_in _________
+tests/test_paid_cap.py:168: in test_free_models_at_the_end_of_their_day_let_the_paid_one_in
+    assert f"openrouter:{asyncio.run(router.complete('mold', 'x')).requested_model}" == BUILDER
+E   AssertionError: assert 'openrouter:gemini-3.6-flash' == 'openrouter:a...de-sonnet-5.5'
+E     
+E     - openrouter:anthropic/claude-sonnet-5.5
+E     + openrouter:gemini-3.6-flash
+=========================== short test summary info ============================
+FAILED tests/test_paid_cap.py::test_free_models_at_the_end_of_their_day_let_the_paid_one_in
+1 failed, 466 passed in 259.37s (0:04:19)

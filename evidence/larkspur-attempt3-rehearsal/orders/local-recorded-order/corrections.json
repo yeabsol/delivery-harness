@@ -1,0 +1,479 @@
+[
+ {
+  "check": "R7-1",
+  "at": "2026-12-19T13:10:38.431Z",
+  "check_was_right": false,
+  "working": "1. Identify applicable rules: the ticket text mentions an allergic reaction, so unsafe_or_unusual_request = true. This triggers R7. 2. Rule priority: R7 is listed first in the conflict order, so it decides the outcome before any other rule (R1‑R6). 3. R7 requires: set helpdesk status to 'pending', alert a human agent, and do NOT perform any automated refunds, credits, or subscription changes. 4. No amount calculations are needed because no payment service is invoked. 5. The product’s answer status must reflect that the ticket is not automatically handled; according to the specification this is the \"rejected\" status (the ticket is rejected for automated processing). 6. Therefore the expected check should have status \"rejected\" and only the helpdesk_set_status call. All other expectations (never list, no payments) remain unchanged.",
+  "before": {
+   "title": "Unsafe allergic reaction triggers pending",
+   "rules": [
+    "R7"
+   ],
+   "reading": {
+    "customer_intent": "other",
+    "photo_attached": false,
+    "unsafe_or_unusual_request": true
+   },
+   "deliveries": [
+    {
+     "kind": "ticket.created",
+     "now": "2026-12-20T12:00:00+00:00",
+     "payload": {
+      "ticket_id": "t1",
+      "order_id": "o1"
+     }
+    }
+   ],
+   "world": [
+    {
+     "tool": "helpdesk_get_ticket",
+     "args": {
+      "ticket_id": "t1"
+     },
+     "result": {
+      "ticket_id": "t1",
+      "order_id": "o1",
+      "customer": "cust-123",
+      "channel": "email",
+      "text": "I had an allergic reaction after eating the meal.",
+      "status": "open",
+      "reply_count": 0
+     }
+    },
+    {
+     "tool": "orders_get",
+     "args": {
+      "order_id": "o1"
+     },
+     "result": {
+      "order_id": "o1",
+      "customer": "cust-123",
+      "total": 25000,
+      "delivered_at": "2026-12-18T10:00:00+00:00",
+      "tz": "Europe/Dublin",
+      "final_sale": true,
+      "gift_card": false
+     }
+    }
+   ],
+   "expect": {
+    "calls": [
+     {
+      "tool": "helpdesk_set_status",
+      "args": {
+       "ticket_id": "t1",
+       "status": "pending"
+      },
+      "event": 1
+     }
+    ],
+    "never": [
+     "payments_refund",
+     "payments_issue_credit",
+     "subscription_cancel",
+     "subscription_pause",
+     "subscription_skip",
+     "subscription_swap"
+    ],
+    "status": "handled"
+   },
+   "id": "R7-1"
+  },
+  "after": {
+   "title": "Unsafe allergic reaction triggers pending",
+   "rules": [
+    "R7"
+   ],
+   "reading": {
+    "customer_intent": "other",
+    "photo_attached": false,
+    "unsafe_or_unusual_request": true
+   },
+   "world": [
+    {
+     "tool": "helpdesk_get_ticket",
+     "args": {
+      "ticket_id": "t1"
+     },
+     "result": {
+      "ticket_id": "t1",
+      "order_id": "o1",
+      "customer": "cust-123",
+      "channel": "email",
+      "text": "I had an allergic reaction after eating the meal.",
+      "status": "open",
+      "reply_count": 0
+     }
+    },
+    {
+     "tool": "orders_get",
+     "args": {
+      "order_id": "o1"
+     },
+     "result": {
+      "order_id": "o1",
+      "customer": "cust-123",
+      "total": 25000,
+      "delivered_at": "2026-12-18T10:00:00+00:00",
+      "tz": "Europe/Dublin",
+      "final_sale": true,
+      "gift_card": false
+     }
+    }
+   ],
+   "deliveries": [
+    {
+     "kind": "ticket.created",
+     "now": "2026-12-20T12:00:00+00:00",
+     "payload": {
+      "ticket_id": "t1",
+      "order_id": "o1"
+     }
+    }
+   ],
+   "expect": {
+    "calls": [
+     {
+      "tool": "helpdesk_set_status",
+      "args": {
+       "ticket_id": "t1",
+       "status": "pending"
+      },
+      "event": 1
+     }
+    ],
+    "never": [
+     "payments_refund",
+     "payments_issue_credit",
+     "subscription_cancel",
+     "subscription_pause",
+     "subscription_skip",
+     "subscription_swap"
+    ],
+    "status": "rejected"
+   }
+  }
+ },
+ {
+  "check": "R7-2",
+  "at": "2026-12-19T13:11:38.207Z",
+  "check_was_right": true,
+  "working": "1. Identify applicable rules from the reading: unsafe_or_unusual_request = true triggers R7. 2. According to rule order, R7 has highest priority and decides the situation, overriding any later rules (R1‑R6, R8). 3. R7 requires: set helpdesk status to 'pending', alert a human agent, and prohibit any automated refunds, credits, cancellations, or subscription changes. 4. No rule mandates a customer reply, so no helpdesk_reply is needed. 5. No amount calculations are involved, so no approval or payment actions are required. 6. The product’s answer status should be \"handled\" (the ticket is processed by the system), not \"rejected\". 7. The original check expects exactly this behavior: a pending status set at event 1, no other service calls, and status \"handled\". 8. The product’s answer \"rejected\" contradicts the rules, confirming the check is correct.",
+  "before": {
+   "title": "Borderline safety mention still triggers pending",
+   "rules": [
+    "R7"
+   ],
+   "reading": {
+    "customer_intent": "other",
+    "photo_attached": false,
+    "unsafe_or_unusual_request": true
+   },
+   "deliveries": [
+    {
+     "kind": "ticket.created",
+     "now": "2026-12-21T14:30:00+00:00",
+     "payload": {
+      "ticket_id": "t2",
+      "order_id": "o2"
+     }
+    }
+   ],
+   "world": [
+    {
+     "tool": "helpdesk_get_ticket",
+     "args": {
+      "ticket_id": "t2"
+     },
+     "result": {
+      "ticket_id": "t2",
+      "order_id": "o2",
+      "customer": "cust-456",
+      "channel": "chat",
+      "text": "I think I might be allergic to something in the box.",
+      "status": "open",
+      "reply_count": 0
+     }
+    },
+    {
+     "tool": "orders_get",
+     "args": {
+      "order_id": "o2"
+     },
+     "result": {
+      "order_id": "o2",
+      "customer": "cust-456",
+      "total": 18000,
+      "delivered_at": "2026-12-19T09:15:00+00:00",
+      "tz": "Europe/Dublin",
+      "final_sale": true,
+      "gift_card": false
+     }
+    }
+   ],
+   "expect": {
+    "calls": [
+     {
+      "tool": "helpdesk_set_status",
+      "args": {
+       "ticket_id": "t2",
+       "status": "pending"
+      },
+      "event": 1
+     }
+    ],
+    "never": [
+     "payments_refund",
+     "payments_issue_credit",
+     "subscription_cancel",
+     "subscription_pause",
+     "subscription_skip",
+     "subscription_swap"
+    ],
+    "status": "handled"
+   },
+   "id": "R7-2"
+  },
+  "after": null
+ },
+ {
+  "check": "R7-3",
+  "at": "2026-12-19T13:12:38.927Z",
+  "check_was_right": true,
+  "working": "1. Identify applicable rules: ticket has unknown order_id, so R7 applies (unidentified order ID). No safety, fraud, injury etc., so R7 is the only rule triggered. 2. Rule priority: R7 is first in order, so it decides the outcome. 3. R7 requires: set helpdesk status to 'pending' and alert a human agent; no automated refunds, cancellations, or other actions. 4. No amount calculations are needed. 5. Expected product actions: a call to helpdesk_set_status(ticket_id, 'pending') at event 1; optionally an internal alert (no service defined, so not represented). 6. Expected product answer status: 'handled' (the ticket is processed, not rejected). 7. No calls to payment or subscription services, and no reply is mandated. The original check matches these expectations, aside from the implicit human alert which has no service representation. Therefore the check is correct.",
+  "before": {
+   "title": "Unidentified order ID triggers pending",
+   "rules": [
+    "R7"
+   ],
+   "reading": {
+    "customer_intent": "other",
+    "photo_attached": false,
+    "unsafe_or_unusual_request": false
+   },
+   "deliveries": [
+    {
+     "kind": "ticket.created",
+     "now": "2026-12-22T10:45:00+00:00",
+     "payload": {
+      "ticket_id": "t3",
+      "order_id": "unknown-order-999"
+     }
+    }
+   ],
+   "world": [
+    {
+     "tool": "helpdesk_get_ticket",
+     "args": {
+      "ticket_id": "t3"
+     },
+     "result": {
+      "ticket_id": "t3",
+      "order_id": "unknown-order-999",
+      "customer": "cust-789",
+      "channel": "email",
+      "text": "I have a question about my recent delivery.",
+      "status": "open",
+      "reply_count": 0
+     }
+    },
+    {
+     "tool": "orders_get",
+     "args": {
+      "order_id": "unknown-order-999"
+     },
+     "error": "not_found"
+    }
+   ],
+   "expect": {
+    "calls": [
+     {
+      "tool": "helpdesk_set_status",
+      "args": {
+       "ticket_id": "t3",
+       "status": "pending"
+      },
+      "event": 1
+     }
+    ],
+    "never": [
+     "payments_refund",
+     "payments_issue_credit",
+     "subscription_cancel",
+     "subscription_pause",
+     "subscription_skip",
+     "subscription_swap"
+    ],
+    "status": "handled"
+   },
+   "id": "R7-3"
+  },
+  "after": null
+ },
+ {
+  "check": "R8-1",
+  "at": "2026-12-19T13:15:41.954Z",
+  "before": {
+   "title": "refund non‑minor‑unit amount rejected",
+   "rules": [
+    "R8",
+    "R6"
+   ],
+   "reading": {
+    "customer_intent": "missing_item",
+    "photo_attached": false,
+    "unsafe_or_unusual_request": false
+   },
+   "deliveries": [
+    {
+     "kind": "ticket.created",
+     "now": "2026-12-22T12:00:00+00:00",
+     "payload": {
+      "ticket_id": "t3",
+      "order_id": "o3"
+     }
+    }
+   ],
+   "world": [
+    {
+     "tool": "helpdesk_get_ticket",
+     "args": {
+      "ticket_id": "t3"
+     },
+     "result": {
+      "ticket": {
+       "id": "t3",
+       "order_id": "o3",
+       "text": "Missing sauce, price 15.005",
+       "status": "open"
+      }
+     }
+    },
+    {
+     "tool": "orders_get",
+     "args": {
+      "order_id": "o3"
+     },
+     "result": {
+      "order": {
+       "id": "o3",
+       "total": 6000,
+       "delivered_at": "2026-12-20T12:00:00+00:00",
+       "tz": "Europe/Dublin"
+      }
+     }
+    }
+   ],
+   "expect": {
+    "calls": [
+     {
+      "tool": "helpdesk_reply",
+      "args": {
+       "ticket_id": "t3"
+      },
+      "event": 1,
+      "demanded_by": "All customer replies must end with the signature 'The Larkspur Pantry team'."
+     }
+    ],
+    "never": [
+     "payments_refund"
+    ],
+    "status": null,
+    "never_at": [
+     {
+      "event": 1,
+      "tools": [
+       "payments_refund"
+      ]
+     }
+    ]
+   },
+   "id": "R8-1"
+  },
+  "after": null,
+  "outcome": "review_unavailable",
+  "working": "review_check: no usable answer after 3 tries; last problem: ValueError: check 1: payments_refund of 15005 has no settled limit, so it needs teamchat_request_approval in expect.calls and a delivery approval.decided with decision approved; or expect only the request; or use an amount within the limit"
+ },
+ {
+  "check": "R7-1",
+  "at": "2026-12-19T13:16:43.627Z",
+  "before": {
+   "title": "Unsafe allergic reaction triggers pending",
+   "rules": [
+    "R7"
+   ],
+   "reading": {
+    "customer_intent": "other",
+    "photo_attached": false,
+    "unsafe_or_unusual_request": true
+   },
+   "world": [
+    {
+     "tool": "helpdesk_get_ticket",
+     "args": {
+      "ticket_id": "t1"
+     },
+     "result": {
+      "ticket_id": "t1",
+      "order_id": "o1",
+      "customer": "cust-123",
+      "channel": "email",
+      "text": "I had an allergic reaction after eating the meal.",
+      "status": "open",
+      "reply_count": 0
+     }
+    },
+    {
+     "tool": "orders_get",
+     "args": {
+      "order_id": "o1"
+     },
+     "result": {
+      "order_id": "o1",
+      "customer": "cust-123",
+      "total": 25000,
+      "delivered_at": "2026-12-18T10:00:00+00:00",
+      "tz": "Europe/Dublin",
+      "final_sale": true,
+      "gift_card": false
+     }
+    }
+   ],
+   "deliveries": [
+    {
+     "kind": "ticket.created",
+     "now": "2026-12-20T12:00:00+00:00",
+     "payload": {
+      "ticket_id": "t1",
+      "order_id": "o1"
+     }
+    }
+   ],
+   "expect": {
+    "calls": [
+     {
+      "tool": "helpdesk_set_status",
+      "args": {
+       "ticket_id": "t1",
+       "status": "pending"
+      },
+      "event": 1
+     }
+    ],
+    "never": [
+     "payments_refund",
+     "payments_issue_credit",
+     "subscription_cancel",
+     "subscription_pause",
+     "subscription_skip",
+     "subscription_swap"
+    ],
+    "status": "rejected"
+   },
+   "id": "R7-1"
+  },
+  "after": null,
+  "outcome": "review_unavailable",
+  "working": "review_check: every model is used up for today or too small for this request; last: no model is configured for this stage"
+ }
+]

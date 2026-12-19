@@ -1,0 +1,8 @@
+Independent offline results on a3e4265f671ecdf508d00c062f459d3b73c18f4b (Claude Code, 18 Dec 2026)
+Image trp2-harness:review-a3e4265 sha256:b8a5c593f04b05b424db62e0012457c318166a2449a5e69831ff483eebf2580e, built from git archive, --target test, linux/amd64. All runs --network none.
+
+Full suite ............ 1062 passed in 595.34s (0:09:55)
+Planted bugs .......... blockers {"planted": 19, "caught": 19}; latest {"planted": 30, "caught": 30}; consent {"planted": 16, "caught": 16}
+Payment selection ..... 688 passed, 374 deselected in 244.98s (0:04:04)   (one run; K = earlier selection + graded_blockers or rehearsal_m)
+Replay of Rehearsal M . 1-c094b18: 54 of 60 runs pass;2-def6960: 60 of 60 runs pass;3-c1017c0: 60 of 60 runs pass;   (evidence mounted read-only)
+Probes ................ probe_a3.txt, probe_change.txt, reset_cmp.txt

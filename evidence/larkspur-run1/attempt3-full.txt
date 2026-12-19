@@ -1,0 +1,43 @@
+........................................................................ [  5%]
+........................................................................ [ 11%]
+........................................................................ [ 17%]
+........................................................................ [ 23%]
+........................................................................ [ 29%]
+........................................................................ [ 35%]
+........................................................................ [ 41%]
+..........................................F............................. [ 47%]
+........................................................................ [ 52%]
+........................................................................ [ 58%]
+........................................................................ [ 64%]
+........................................................................ [ 70%]
+........................................................................ [ 76%]
+........................................................................ [ 82%]
+........................................................................ [ 88%]
+........................................................................ [ 94%]
+........................................................................ [ 99%]
+.                                                                        [100%]
+=================================== FAILURES ===================================
+_________ test_a_busy_model_is_passed_over_and_every_call_is_recorded __________
+
+tmp_path = PosixPath('/tmp/pytest-of-root/pytest-0/test_a_busy_model_is_passed_ov0')
+
+    def test_a_busy_model_is_passed_over_and_every_call_is_recorded(tmp_path):
+        store, clock = store_in(tmp_path), Clock()
+        provider = Provider({"gemini-3.6-flash": 503, "gemini-3.8-flash": 429})  # no key for the backup here
+        router = router_on(store, provider, clock=clock, sleep=clock.sleep)
+        answer = asyncio.run(router.complete("implement", "write", call=For("run", "product", "entry")))
+        assert answer.requested_model == "gemini-3.5-flash-lite"
+        rows = store.all("SELECT model, outcome, input_tokens FROM model_calls ORDER BY call_id")
+>       assert [(r["outcome"], r["input_tokens"]) for r in rows] == [("failed", None), ("failed", None), ("ok", 7)]
+E       AssertionError: assert [('failed', None), ('ok', 7)] == [('failed', N...e), ('ok', 7)]
+E         
+E         At index 1 diff: ('ok', 7) != ('failed', None)
+E         Right contains one more item: ('ok', 7)
+E         Use -v to get more diff
+
+tests/test_pipeline.py:266: AssertionError
+------------------------------ Captured log call -------------------------------
+WARNING  harness.routing:routing.py:221 implement: gemini answered HTTP 503: {"model":"gemini-3.6-flash","usage":{"prompt_tokens":7,"completion_tokens":3},"choices":[{"finish_reason":"stop","message":{"content":"{}"}}]}
+=========================== short test summary info ============================
+FAILED tests/test_pipeline.py::test_a_busy_model_is_passed_over_and_every_call_is_recorded
+1 failed, 1224 passed in 758.41s (0:12:38)

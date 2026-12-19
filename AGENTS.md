@@ -7,9 +7,10 @@ Read by Codex directly, and by Claude Code through `CLAUDE.md`. Keep shared rule
 | Who | Role |
 |---|---|
 | Owner | Final decisions, accounts, keys, registration |
-| ChatGPT | Coordinator: approves milestones and scope |
-| Codex | Implementation since 16 December 2026, afternoon: `planning/HANDOVER_TO_CODEX.md` |
-| Claude Code | Independent review of Codex's new work, when asked. It does not rely on the implementer's claims. Until then it implemented M1 and M2. |
+| Claude | Coordinator since 18 December 2026, 16:29 EAT: plan, scope, readiness decisions (`planning/COORDINATOR_PLAN.md`) |
+| Claude Code | Implementation, tests, Docker and evidence since 18 December 2026, 16:29 EAT |
+| Codex | Independent review of Claude Code's new work. It does not rely on the implementer's claims. It implemented until `5606265`. |
+| ChatGPT | Second reviewer for important decisions and evidence |
 
 ## Before any implementation decision
 

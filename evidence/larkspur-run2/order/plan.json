@@ -1,0 +1,26 @@
+[
+ {
+  "title": "Core Ticketing, Operations, Cutoffs, and Standard Financial Approvals",
+  "rules": [
+   "R1",
+   "R2",
+   "R3",
+   "R5",
+   "R6",
+   "R8"
+  ],
+  "done_when": "Tickets for skips, pauses, cancellations, address changes, meal swaps, and packing reports are fully handled with Irish time delivery cutoffs, allergen safety checks, 7-day windows for missing/damaged items, and Aoife's approval for refunds over €300.00.",
+  "number": "#1",
+  "commit": "aaef7a270ea6a6250779eb5fc440b34acea89fdf"
+ },
+ {
+  "title": "Safety Interlocks, Missing Pricing Data, and Manual Review Routing",
+  "rules": [
+   "R4",
+   "R7"
+  ],
+  "done_when": "Unsafe, unusual, or harm requests are immediately routed to a person with an open ticket status, and cases lacking individual item pricing move no money and are passed to manual review.",
+  "number": "#2",
+  "commit": "0bae0f1cf40403d40af87a18192daa3443b0abf1"
+ }
+]

@@ -1,0 +1,3 @@
+misbehave=False: change verdict PASS, effects_of_repeats=0, L-101 payments=[6000], M-1 replies=1, wrong_versions=[], contract=True
+misbehave=True: change verdict PASS, effects_of_repeats=0, L-101 payments=[6000], M-1 replies=2, wrong_versions=[], contract=True
+FINDING T2g a repeated reply and status change caused by a delivery sent during the switch must fail the change verdict

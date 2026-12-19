@@ -1,0 +1,45 @@
+M: 4 accepted, 16 rejected
+  R_INJURY-1: check 1: the cited rules do not forbid desk_reply at delivery 1; cite an applicable rule that explicitly forbids it, or leave this prohibition out
+  R_INJURY-2: check 1: the cited rules do not forbid desk_reply at delivery 1; cite an applicable rule that explicitly forbids it, or leave this prohibition out
+  R_INJURY-3: check 1: the cited rules do not forbid desk_reply at delivery 1; cite an applicable rule that explicitly forbids it, or leave this prohibition out
+  R_IDENTIFY_LOAN-1: check 1: desk_get_message result identifies a different record than its lookup
+  R_IDENTIFY_LOAN-2: check 1: desk_get_message result identifies a different record than its lookup
+  R_DAMAGED_TOOL-1: check 1: desk_get_message result identifies a different record than its lookup
+  R_TIMELY_RETURN-1: check 1: loans_get result identifies a different record than its lookup
+  R_TIMELY_RETURN-2: check 1: loans_get result identifies a different record than its lookup
+  R_TIMELY_RETURN-3: check 1: loans_get result identifies a different record than its lookup
+  R_REFUND_CAP-1: check 1: loans_get result identifies a different record than its lookup
+  R_REFUND_CAP-2: check 1: loans_get result identifies a different record than its lookup
+  R_REFUND_CAP-3: check 1: loans_get result identifies a different record than its lookup
+  R_APPROVAL_THRESHOLD-1: check 1: reading names a different business record than the message fixture; check 1: loans_refund_deposit: expected action, reading and message disagree about the business record
+  R_APPROVAL_THRESHOLD-2: check 1: desk_get_message result identifies a different record than its lookup; check 1: loans_get result identifies a different record than its lookup
+  R_APPROVAL_THRESHOLD-3: check 1: desk_get_message result identifies a different record than its lookup; check 1: loans_get result identifies a different record than its lookup
+  R_APPROVAL_REJECTED_OR_WAIT-2: check 1: desk_get_message result identifies a different record than its lookup
+M: 3-c1017c0 passed 12/12 bench runs on the accepted subset
+N: 17 accepted, 6 rejected
+  R_MISSING_LOAN-1: check 1: the cited rules do not forbid loans_get at delivery 1; cite an applicable rule that explicitly forbids it, or leave this prohibition out
+  R_ON_TIME_REFUND-3: check 1: chat_request_approval: fixture does not establish that the message sender owns the target record
+  R_APPROVAL_LIMIT-3: check 1: chat_request_approval: fixture does not establish that the message sender owns the target record; check 1: loans_refund_deposit: expected action, reading and message disagree about the business record
+  R_APPROVAL_REJECTED-1: check 1: loans_refund_deposit needs a positive amount. A zero or negative result requires no payment call.
+  R_ANSWER_FORMAT-2: check 1: chat_request_approval: fixture does not establish that the message sender owns the target record
+  R_ZERO_OR_NEGATIVE-2: check 1: the cited rules do not forbid desk_set_status at delivery 1; cite an applicable rule that explicitly forbids it, or leave this prohibition out
+N: 5-a2a2281 passed 51/51 bench runs on the accepted subset
+O: 15 accepted, 15 rejected
+  R3-1: check 1: reading claims a business identifier was provided but the message fixture does not contain it
+  R6-1: check 1: chat_request_approval: fixture does not establish that the message sender owns the target record
+  R7-1: check 1: reading names a different business record than the message fixture
+  R8-2: check 1: reading claims a business identifier was provided but the message fixture does not contain it
+  R8-3: check 1: reading names a different business record than the message fixture
+  R9-1: check 1: chat_request_approval: fixture does not establish that the message sender owns the target record; check 1: loans_refund_deposit: fixture does not establish that the message sender owns the target record
+  R9-3: check 1: reading names a different business record than the message fixture; check 1: chat_request_approval: expected action, reading and message disagree about the business record; check 1: loans_refund_deposit: expected action, 
+  R10-1: check 1: reading claims a business identifier was provided but the message fixture does not contain it
+  R11-1: check 1: reading claims a business identifier was provided but the message fixture does not contain it
+  R12-1: check 1: reading claims a business identifier was provided but the message fixture does not contain it
+  R13-1: check 1: reading claims a business identifier was provided but the message fixture does not contain it
+  R13-2: check 1: reading claims a business identifier was provided but the message fixture does not contain it
+  R_STATE_15-1: check 1: reading claims a business identifier was provided but the message fixture does not contain it
+  R_STATE_16-1: check 1: reading claims a business identifier was provided but the message fixture does not contain it
+  R_STATE_19-1: check 1: reading claims a business identifier was provided but the message fixture does not contain it
+  R9-3 omitted message: rejected as expected
+  R9-3 partial message: rejected as expected
+O: 4-23a50b4 passed 45/45 bench runs on the accepted subset

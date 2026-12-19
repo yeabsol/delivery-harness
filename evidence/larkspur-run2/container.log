@@ -1,0 +1,204 @@
+2026-12-19 16:29:28,561 WARNING __main__ no registration secret yet: every MCP call is refused until one is set
+2026-12-19 16:29:28,767 INFO uvicorn.error Started server process [1]
+2026-12-19 16:29:28,767 INFO uvicorn.error Waiting for application startup.
+2026-12-19 16:29:28,767 INFO uvicorn.error Application startup complete.
+2026-12-19 16:29:28,768 INFO uvicorn.error Uvicorn running on http://127.0.0.1:35065 (Press CTRL+C to quit)
+2026-12-19 16:29:28,780 INFO harness.service recovered after start: {'requeued_work': 0, 'interrupted_stages': 0}
+2026-12-19 16:29:28,781 INFO uvicorn.error Started server process [1]
+2026-12-19 16:29:28,781 INFO uvicorn.error Waiting for application startup.
+2026-12-19 16:29:28,802 INFO mcp.server.streamable_http_manager StreamableHTTP session manager started
+2026-12-19 16:29:28,802 INFO uvicorn.error Application startup complete.
+2026-12-19 16:29:28,805 INFO uvicorn.error Uvicorn running on http://0.0.0.0:8080 (Press CTRL+C to quit)
+2026-12-19 16:29:29,379 INFO harness.relay relay connected
+2026-12-19 16:32:56,778 WARNING harness.relay relay connection lost (RemoteProtocolError); trying again in 1.2 s
+2026-12-19 16:33:00,033 INFO harness.relay relay connected
+2026-12-19 16:51:32,646 WARNING harness.relay relay connection lost (MCPError: Server returned an error response); trying again in 0.8 s
+2026-12-19 16:51:36,000 INFO harness.relay relay connected
+2026-12-19 16:52:05,837 WARNING harness.relay relay connection lost (connection failed); trying again in 2.2 s
+2026-12-19 16:52:18,051 WARNING harness.relay relay connection lost (TimeoutError); trying again in 3.6 s
+2026-12-19 16:52:27,988 INFO harness.relay relay connected
+2026-12-19 16:52:28,004 ERROR mcp.client.streamable_http Error in post_writer
+  + Exception Group Traceback (most recent call last):
+  |   File "/usr/local/lib/python3.12/site-packages/mcp/client/streamable_http.py", line 687, in post_writer
+  |     async with anyio.create_task_group() as tg_local:
+  |                ^^^^^^^^^^^^^^^^^^^^^^^^^
+  |   File "/usr/local/lib/python3.12/site-packages/anyio/_backends/_asyncio.py", line 871, in __aexit__
+  |     raise BaseExceptionGroup(
+  | ExceptionGroup: unhandled errors in a TaskGroup (1 sub-exception)
+  +-+---------------- 1 ----------------
+    | Traceback (most recent call last):
+    |   File "/usr/local/lib/python3.12/site-packages/httpx2/_transports/default.py", line 95, in map_httpcore_exceptions
+    |     yield
+    |   File "/usr/local/lib/python3.12/site-packages/httpx2/_transports/default.py", line 393, in handle_async_request
+    |     resp = await self._pool.handle_async_request(req)
+    |            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    |   File "/usr/local/lib/python3.12/site-packages/httpcore2/_async/connection_pool.py", line 251, in handle_async_request
+    |     raise exc from None
+    |   File "/usr/local/lib/python3.12/site-packages/httpcore2/_async/connection_pool.py", line 233, in handle_async_request
+    |     response = await connection.handle_async_request(pool_request.request)
+    |                ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    |   File "/usr/local/lib/python3.12/site-packages/httpcore2/_async/connection.py", line 98, in handle_async_request
+    |     return await self._connection.handle_async_request(request)
+    |            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    |   File "/usr/local/lib/python3.12/site-packages/httpcore2/_async/http11.py", line 131, in handle_async_request
+    |     raise exc
+    |   File "/usr/local/lib/python3.12/site-packages/httpcore2/_async/http11.py", line 103, in handle_async_request
+    |     ) = await self._receive_response_headers(**kwargs)
+    |         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    |   File "/usr/local/lib/python3.12/site-packages/httpcore2/_async/http11.py", line 173, in _receive_response_headers
+    |     event = await self._receive_event(timeout=timeout)
+    |             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    |   File "/usr/local/lib/python3.12/site-packages/httpcore2/_async/http11.py", line 218, in _receive_event
+    |     raise RemoteProtocolError(msg)
+    | httpcore2.RemoteProtocolError: Server disconnected without sending a response.
+    | 
+    | The above exception was the direct cause of the following exception:
+    | 
+    | Traceback (most recent call last):
+    |   File "/usr/local/lib/python3.12/site-packages/anyio/_core/_tasks.py", line 327, in _run_coro
+    |     retval = await self._coro
+    |              ^^^^^^^^^^^^^^^^
+    |   File "/usr/local/lib/python3.12/site-packages/mcp/client/streamable_http.py", line 682, in _handle_message
+    |     await handle_request_async()
+    |   File "/usr/local/lib/python3.12/site-packages/mcp/client/streamable_http.py", line 662, in handle_request_async
+    |     await self._handle_post_request(ctx)
+    |   File "/usr/local/lib/python3.12/site-packages/mcp/client/streamable_http.py", line 370, in _handle_post_request
+    |     async with stream_within_origin(
+    |                ^^^^^^^^^^^^^^^^^^^^^
+    |   File "/usr/local/lib/python3.12/contextlib.py", line 210, in __aenter__
+    |     return await anext(self.gen)
+    |            ^^^^^^^^^^^^^^^^^^^^^
+    |   File "/usr/local/lib/python3.12/site-packages/mcp/shared/_httpx_utils.py", line 131, in stream_within_origin
+    |     response = await client.send(request, stream=True, follow_redirects=False)
+    |                ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    |   File "/usr/local/lib/python3.12/site-packages/httpx2/_client.py", line 1818, in send
+    |     response = await self._send_handling_auth(
+    |                ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    |   File "/usr/local/lib/python3.12/site-packages/httpx2/_client.py", line 1846, in _send_handling_auth
+    |     response = await self._send_handling_redirects(
+    |                ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    |   File "/usr/local/lib/python3.12/site-packages/httpx2/_client.py", line 1881, in _send_handling_redirects
+    |     response = await self._send_single_request(request)
+    |                ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    |   File "/usr/local/lib/python3.12/site-packages/httpx2/_client.py", line 1915, in _send_single_request
+    |     response = await transport.handle_async_request(request)
+    |                ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    |   File "/usr/local/lib/python3.12/site-packages/httpx2/_transports/default.py", line 392, in handle_async_request
+    |     with map_httpcore_exceptions():
+    |          ^^^^^^^^^^^^^^^^^^^^^^^^^
+    |   File "/usr/local/lib/python3.12/contextlib.py", line 158, in __exit__
+    |     self.gen.throw(value)
+    |   File "/usr/local/lib/python3.12/site-packages/httpx2/_transports/default.py", line 112, in map_httpcore_exceptions
+    |     raise mapped_exc(message) from exc
+    | httpx2.RemoteProtocolError: Server disconnected without sending a response.
+    +------------------------------------
+2026-12-19 16:52:28,058 WARNING harness.relay relay connection lost (MCPError: Connection closed); trying again in 9.4 s
+2026-12-19 16:52:39,338 INFO harness.relay relay connected
+2026-12-19 16:53:11,374 WARNING harness.relay relay connection lost (connection failed); trying again in 16.5 s
+2026-12-19 16:53:37,936 WARNING harness.relay relay connection lost (TimeoutError); trying again in 29.5 s
+2026-12-19 16:54:17,426 WARNING harness.relay relay connection lost (TimeoutError); trying again in 31.5 s
+2026-12-19 16:54:58,947 WARNING harness.relay relay connection lost (TimeoutError); trying again in 30.3 s
+2026-12-19 16:55:39,291 WARNING harness.relay relay connection lost (TimeoutError); trying again in 22.6 s
+2026-12-19 16:56:11,978 WARNING harness.relay relay connection lost (TimeoutError); trying again in 25.3 s
+2026-12-19 16:56:47,303 WARNING harness.relay relay connection lost (TimeoutError); trying again in 28.3 s
+2026-12-19 16:57:18,875 INFO harness.relay relay connected
+2026-12-19 17:05:12,555 WARNING harness.relay relay connection lost (TimeoutError); trying again in 1.1 s
+2026-12-19 17:05:18,591 INFO harness.relay relay connected
+2026-12-19 17:05:50,363 WARNING harness.relay relay connection lost (connection failed); trying again in 2.3 s
+2026-12-19 17:05:53,832 WARNING harness.relay relay connection lost (ConnectionError: HTTP 500); trying again in 4.9 s
+2026-12-19 17:06:08,807 WARNING harness.relay relay connection lost (TimeoutError); trying again in 8.5 s
+2026-12-19 17:06:27,370 WARNING harness.relay relay connection lost (ConnectionError: HTTP 500); trying again in 14.7 s
+2026-12-19 17:06:52,154 WARNING harness.relay relay connection lost (TimeoutError); trying again in 35.4 s
+2026-12-19 17:07:32,189 INFO harness.relay relay connected
+2026-12-19 17:08:02,516 WARNING harness.relay relay connection lost (connection failed); trying again in 36.3 s
+2026-12-19 17:08:40,286 INFO harness.relay relay connected
+2026-12-19 17:08:40,818 WARNING harness.relay relay connection lost (MCPError: Server returned an error response); trying again in 32.0 s
+2026-12-19 17:09:13,401 INFO harness.relay relay connected
+2026-12-19 17:11:39,058 WARNING harness.relay relay connection lost (RemoteProtocolError); trying again in 1.0 s
+2026-12-19 17:12:09,939 WARNING harness.relay relay connection lost (connection failed); trying again in 1.8 s
+2026-12-19 17:12:12,496 WARNING harness.relay relay connection lost (connection failed); trying again in 3.1 s
+2026-12-19 17:12:16,384 WARNING harness.relay relay connection lost (connection failed); trying again in 9.9 s
+2026-12-19 17:12:36,520 WARNING harness.relay relay connection lost (TimeoutError); trying again in 13.1 s
+2026-12-19 17:12:57,293 INFO harness.relay relay connected
+2026-12-19 17:13:32,300 WARNING harness.relay relay connection lost (TimeoutError); trying again in 25.8 s
+2026-12-19 17:14:08,162 WARNING harness.relay relay connection lost (TimeoutError); trying again in 24.1 s
+2026-12-19 17:14:34,394 WARNING harness.relay relay connection lost (ConnectionError: HTTP 500); trying again in 24.6 s
+2026-12-19 17:15:03,925 INFO harness.relay relay connected
+2026-12-19 17:15:49,780 WARNING harness.relay relay connection lost (RemoteProtocolError); trying again in 0.8 s
+2026-12-19 17:15:52,271 INFO harness.relay relay connected
+2026-12-19 17:20:31,417 INFO harness.relay relay health received 4.5 s before its deadline; fields: {message_id: str, run_id: NoneType, kind: str, sent_at: str, deadline: str, deadline_ms: int, delivery: int, tool: str, args: {}}
+2026-12-19 17:20:33,375 INFO harness.relay relay health msg_gndSBV6X1NNqbl32vTFcTscy: reply accepted 2.5 s before its deadline
+2026-12-19 17:20:56,580 INFO harness.relay relay health received 4.0 s before its deadline; fields: {message_id: str, run_id: NoneType, kind: str, sent_at: str, deadline: str, deadline_ms: int, delivery: int, tool: str, args: {}}
+2026-12-19 17:20:57,091 INFO harness.relay relay health msg_Spc0rtJvDi_7Zhmt3khS8YvR: reply accepted 3.5 s before its deadline
+2026-12-19 17:20:57,287 INFO harness.relay relay call received 9.5 s before its deadline; fields: {message_id: str, run_id: NoneType, kind: str, sent_at: str, deadline: str, deadline_ms: int, delivery: int, tool: str, args: {kind: str, world: {mcp_url: str, app_token: str, expires_at: str, factory_token: str}, run_id: str, order_id: str, client_name: str, virtual_now: str, request_text: str}}
+2026-12-19 17:20:57,318 INFO harness.service order check-order_id accepted for product prd-dad4c7b154e9
+2026-12-19 17:20:58,130 INFO harness.relay relay call msg_Jmac3Eah1wCiJ0qBPiwMh-dC: reply accepted 8.7 s before its deadline
+2026-12-19 17:20:58,229 INFO harness.relay relay health received 4.6 s before its deadline; fields: {message_id: str, run_id: NoneType, kind: str, sent_at: str, deadline: str, deadline_ms: int, delivery: int, tool: str, args: {}}
+2026-12-19 17:20:58,902 INFO harness.relay relay health msg_TAFEEUp8-Vab3GP1q2jnTAep: reply accepted 4.0 s before its deadline
+2026-12-19 17:20:58,957 INFO harness.relay relay call received 4.8 s before its deadline; fields: {message_id: str, run_id: NoneType, kind: str, sent_at: str, deadline: str, deadline_ms: int, delivery: int, tool: str, args: {order_id: str}}
+2026-12-19 17:20:59,305 INFO harness.relay relay call msg_8j-4ExvanIRryKra3KqAruup: reply accepted 4.4 s before its deadline
+2026-12-19 17:20:59,316 INFO harness.relay relay call received 59.8 s before its deadline; fields: {message_id: str, run_id: NoneType, kind: str, sent_at: str, deadline: str, deadline_ms: int, delivery: int, tool: str, args: {kind: str, payload: {}, product_id: str, request_id: str, virtual_now: str}}
+2026-12-19 17:20:59,760 INFO harness.relay relay call msg_5oZ9Tdrs0h-bst_pE7JJ8ndP: reply accepted 59.4 s before its deadline
+2026-12-19 17:20:59,789 INFO harness.relay relay call received 9.8 s before its deadline; fields: {message_id: str, run_id: NoneType, kind: str, sent_at: str, deadline: str, deadline_ms: int, delivery: int, tool: str, args: {kind: str, world: {mcp_url: str, app_token: str, expires_at: str, factory_token: str}, run_id: str, order_id: str, client_name: str, virtual_now: str, request_text: str}}
+2026-12-19 17:21:00,212 INFO harness.relay relay call msg_8m3BAqbNcCNzGl72OaDv8UCI: reply accepted 9.4 s before its deadline
+2026-12-19 17:21:00,268 INFO harness.relay relay call received 59.8 s before its deadline; fields: {message_id: str, run_id: NoneType, kind: str, sent_at: str, deadline: str, deadline_ms: int, delivery: int, tool: str, args: {kind: str, payload: {}, product_id: str, request_id: str, virtual_now: str}}
+2026-12-19 17:21:01,779 INFO harness.relay relay call msg_fOr9ep-JbxDWS16obfCp9vOo: reply accepted 58.3 s before its deadline
+2026-12-19 17:21:01,816 INFO harness.relay relay call received 9.9 s before its deadline; fields: {message_id: str, run_id: NoneType, kind: str, sent_at: str, deadline: str, deadline_ms: int, delivery: int, tool: str, args: {kind: str, world: {mcp_url: str, app_token: str, expires_at: str, factory_token: str}, run_id: str, order_id: str, product_id: str, client_name: str, virtual_now: str, request_text: str}}
+2026-12-19 17:21:01,823 INFO harness.service order check-order_id-change accepted for product prd-dad4c7b154e9
+2026-12-19 17:21:02,871 INFO harness.relay relay call msg_9pvJ9pWCHMk2sttqgo-CjclJ: reply accepted 8.8 s before its deadline
+2026-12-19 17:22:06,560 INFO harness.relay relay call received 9.9 s before its deadline; fields: {message_id: str, run_id: str, kind: str, sent_at: str, deadline: str, deadline_ms: int, delivery: int, tool: str, args: {kind: str, world: {mcp_url: str, app_token: str, expires_at: str, inbound_url: str, factory_token: str, inbound_secret: str, webhook_secret: str}, run_id: str, order_id: str, client_name: str, virtual_now: str, request_text: str}}
+2026-12-19 17:22:06,568 INFO harness.service order larkspur-order-1 accepted for product prd-0a0304a8a666
+2026-12-19 17:22:07,021 INFO harness.relay relay call msg_b073be3cfe4d70fa3c2b828e: reply accepted 9.4 s before its deadline
+2026-12-19 17:22:07,289 INFO harness.pipeline order larkspur-order-1: discover
+2026-12-19 17:23:09,111 INFO harness.pipeline order larkspur-order-1: mold
+2026-12-19 17:24:38,075 WARNING harness.routing mold: unusable answer from gemini-3.6-flash: ValueError: R3: source.ref must name one of the documents ['allergens', 'changes']; R4: source.ref must name one of the documents ['allergens', 'changes']
+2026-12-19 17:25:42,651 INFO harness.discovery the review of the mold found 12 points
+2026-12-19 17:26:37,589 INFO harness.pipeline order larkspur-order-1: plan
+2026-12-19 17:26:48,096 INFO harness.pipeline order larkspur-order-1: implement
+2026-12-19 17:27:45,792 WARNING harness.routing examine: unusable answer from openai/gpt-5.6-luna: ValueError: check 1: the cited rules do not forbid subscription_swap at delivery 1; remove these clauses and keep the rest of the check; check 3: the cited rules do not forbid subscription_swap at delivery 1; remove these clauses and keep the rest of the check
+2026-12-19 17:27:52,424 WARNING harness.routing examine: unusable answer from openai/gpt-5.6-luna: ValueError: check 1: expect needs calls or never; check 3: expect needs calls or never
+2026-12-19 17:27:59,475 WARNING harness.routing examine: unusable answer from openai/gpt-5.6-luna: ValueError: check 1: the cited rules do not forbid subscription_swap at delivery 1; remove these clauses and keep the rest of the check; check 3: the cited rules do not forbid subscription_swap at delivery 1; remove these clauses and keep the rest of the check
+2026-12-19 17:28:06,191 WARNING harness.routing examine: unusable answer from openai/gpt-5.6-luna: ValueError: check 1: expect needs calls or never; check 3: expect needs calls or never
+2026-12-19 17:28:06,192 WARNING harness.examiner rule R5 keeps the 1 valid checks of the refused answers: examine: no usable answer after 4 tries; last problem: ValueError: check 1: expect needs calls or never; check 3: expect needs calls or never
+2026-12-19 17:28:32,350 WARNING harness.routing examine: unusable answer from openai/gpt-5.6-luna: ValueError: rule R7 requires a state change; at least one applicable check must expect one of ['open']
+2026-12-19 17:28:41,279 WARNING harness.routing examine: unusable answer from openai/gpt-5.6-luna: ValueError: rule R7 requires a state change; at least one applicable check must expect one of ['open']
+2026-12-19 17:28:51,741 WARNING harness.routing examine: unusable answer from openai/gpt-5.6-luna: ValueError: rule R7 requires a state change; at least one applicable check must expect one of ['open']
+2026-12-19 17:29:00,919 WARNING harness.routing examine: unusable answer from openai/gpt-5.6-luna: ValueError: rule R7 requires a state change; at least one applicable check must expect one of ['open']
+2026-12-19 17:29:00,919 WARNING harness.pipeline no check for rule R7: examine: no usable answer after 4 tries; last problem: ValueError: rule R7 requires a state change; at least one applicable check must expect one of ['open']
+2026-12-19 17:29:11,282 INFO harness.pipeline order larkspur-order-1: gate
+2026-12-19 17:30:06,122 INFO harness.pipeline order larkspur-order-1: fix
+2026-12-19 17:31:31,129 INFO harness.pipeline order larkspur-order-1: gate
+2026-12-19 17:31:45,752 WARNING harness.routing review_check: gemini answered HTTP 429: [{
+  "error": {
+    "code": 429,
+    "message": "You exceeded your current quota, please check your plan and billing details. For more information on this error, head to: htt
+2026-12-19 17:32:01,232 WARNING harness.routing review_check: gemini answered HTTP 429: [{
+  "error": {
+    "code": 429,
+    "message": "You exceeded your current quota, please check your plan and billing details. For more information on this error, head to: htt
+2026-12-19 17:32:31,694 WARNING harness.routing review_check: gemini answered HTTP 429: [{
+  "error": {
+    "code": 429,
+    "message": "You exceeded your current quota, please check your plan and billing details. For more information on this error, head to: htt
+2026-12-19 17:33:32,316 WARNING harness.routing review_check: gemini answered HTTP 429: [{
+  "error": {
+    "code": 429,
+    "message": "You exceeded your current quota, please check your plan and billing details. For more information on this error, head to: htt
+2026-12-19 17:35:33,089 WARNING harness.routing review_check: gemini answered HTTP 429: [{
+  "error": {
+    "code": 429,
+    "message": "You exceeded your current quota, please check your plan and billing details. For more information on this error, head to: htt
+2026-12-19 17:36:56,374 INFO harness.pipeline order larkspur-order-1: fix
+2026-12-19 17:38:10,988 INFO harness.pipeline order larkspur-order-1: gate
+2026-12-19 17:38:20,280 ERROR harness.service order larkspur-order-1 failed on attempt 1
+Traceback (most recent call last):
+  File "/app/src/harness/service.py", line 238, in _do_order
+    await self.processor.process(order_id)
+  File "/app/src/harness/pipeline.py", line 115, in process
+    await (self._build(order) if order["kind"] == "new_product" else self._change(order))
+  File "/app/src/harness/pipeline.py", line 140, in _build
+    commit = await self._gate(order, folder, mold, findings, checks, repository, product)
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/app/src/harness/pipeline.py", line 528, in _gate
+    raise GateRefused(f"two corrections did not help with {still}")
+harness.pipeline.GateRefused: two corrections did not help with ['R1-2', 'R2-1', 'R3-2', 'R3-3']

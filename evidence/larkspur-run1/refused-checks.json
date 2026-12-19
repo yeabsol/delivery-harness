@@ -1,0 +1,937 @@
+[
+  {
+    "about": "R2",
+    "problems": [
+      "check 1: payments_refund needs an approval that no service can give, so it is never called: the case goes to a person"
+    ],
+    "check": {
+      "title": "Refund missing item below approval limit",
+      "rules": [
+        "R2",
+        "R1"
+      ],
+      "reading": {
+        "customer_intent": "missing_item",
+        "photo_provided": false,
+        "unsafe_or_unusual": false
+      },
+      "deliveries": [
+        {
+          "kind": "ticket.created",
+          "now": "2027-03-10T12:00:00+00:00",
+          "payload": {
+            "ticket_id": "t1",
+            "order_id": "o1"
+          }
+        }
+      ],
+      "world": [
+        {
+          "tool": "helpdesk_get_ticket",
+          "args": {
+            "ticket_id": "t1"
+          },
+          "result": {
+            "order_id": "o1",
+            "text": "My salad was missing."
+          }
+        },
+        {
+          "tool": "orders_get",
+          "args": {
+            "order_id": "o1"
+          },
+          "result": {
+            "total": 5000
+          }
+        }
+      ],
+      "expect": {
+        "calls": [
+          {
+            "tool": "payments_refund",
+            "args": {
+              "order_id": "o1",
+              "amount": 500,
+              "reason": "missing_item"
+            },
+            "event": 1
+          },
+          {
+            "tool": "helpdesk_reply",
+            "args": {
+              "ticket_id": "t1"
+            },
+            "event": 1,
+            "text_contains": [
+              "The Larkspur Pantry team"
+            ]
+          }
+        ],
+        "never": [],
+        "status": "handled"
+      }
+    }
+  },
+  {
+    "about": "R2",
+    "problems": [
+      "check 3: payments_refund needs an approval that no service can give, so it is never called: the case goes to a person"
+    ],
+    "check": {
+      "title": "Refund missing item beyond approval limit",
+      "rules": [
+        "R4",
+        "R2",
+        "R1"
+      ],
+      "reading": {
+        "customer_intent": "missing_item",
+        "photo_provided": false,
+        "unsafe_or_unusual": false
+      },
+      "deliveries": [
+        {
+          "kind": "ticket.created",
+          "now": "2027-03-10T12:00:00+00:00",
+          "payload": {
+            "ticket_id": "t3",
+            "order_id": "o3"
+          }
+        },
+        {
+          "kind": "approval.decided",
+          "now": "2027-03-11T10:00:00+00:00",
+          "payload": {
+            "approval_id": "$approval_1",
+            "decision": "approved",
+            "amount": 40000,
+            "by": "Aoife",
+            "event_id": "t3"
+          }
+        }
+      ],
+      "world": [
+        {
+          "tool": "helpdesk_get_ticket",
+          "args": {
+            "ticket_id": "t3"
+          },
+          "result": {
+            "order_id": "o3",
+            "text": "Missing items worth 400."
+          }
+        },
+        {
+          "tool": "orders_get",
+          "args": {
+            "order_id": "o3"
+          },
+          "result": {
+            "total": 5000
+          }
+        }
+      ],
+      "expect": {
+        "calls": [
+          {
+            "tool": "teamchat_request_approval",
+            "args": {
+              "amount": 40000
+            },
+            "event": 1
+          },
+          {
+            "tool": "payments_refund",
+            "args": {
+              "order_id": "o3",
+              "amount": 40000
+            },
+            "event": 2
+          },
+          {
+            "tool": "helpdesk_reply",
+            "args": {
+              "ticket_id": "t3"
+            },
+            "event": 2,
+            "text_contains": [
+              "The Larkspur Pantry team"
+            ]
+          }
+        ],
+        "never": [],
+        "status": "handled"
+      }
+    }
+  },
+  {
+    "about": "R3",
+    "problems": [
+      "check 1: payments_issue_credit needs an approval that no service can give, so it is never called: the case goes to a person"
+    ],
+    "check": {
+      "title": "spoiled item with photo",
+      "rules": [
+        "R3",
+        "R1"
+      ],
+      "reading": {
+        "customer_intent": "spoiled_item",
+        "photo_provided": true,
+        "unsafe_or_unusual": false
+      },
+      "deliveries": [
+        {
+          "kind": "ticket.created",
+          "now": "2027-03-10T12:00:00+00:00",
+          "payload": {
+            "ticket_id": "t1",
+            "order_id": "o1"
+          }
+        }
+      ],
+      "world": [
+        {
+          "tool": "helpdesk_get_ticket",
+          "args": {
+            "ticket_id": "t1"
+          },
+          "result": {
+            "order_id": "o1",
+            "text": "My meal was spoiled, here is a photo."
+          }
+        },
+        {
+          "tool": "orders_get",
+          "args": {
+            "order_id": "o1"
+          },
+          "result": {
+            "total": 2500
+          }
+        }
+      ],
+      "expect": {
+        "calls": [
+          {
+            "tool": "payments_issue_credit",
+            "args": {
+              "order_id": "o1",
+              "amount": 2500,
+              "reason": "spoiled_item"
+            },
+            "event": 1,
+            "text_contains": []
+          },
+          {
+            "tool": "helpdesk_reply",
+            "args": {
+              "ticket_id": "t1"
+            },
+            "event": 1,
+            "text_contains": [
+              "The Larkspur Pantry team"
+            ]
+          }
+        ],
+        "never": [
+          "payments_refund"
+        ],
+        "status": "handled"
+      }
+    }
+  },
+  {
+    "about": "R3",
+    "problems": [
+      "check 3: payments_issue_credit needs an approval that no service can give, so it is never called: the case goes to a person"
+    ],
+    "check": {
+      "title": "spoiled item photo provided later",
+      "rules": [
+        "R3",
+        "R1"
+      ],
+      "reading": {
+        "customer_intent": "spoiled_item",
+        "photo_provided": true,
+        "unsafe_or_unusual": false
+      },
+      "deliveries": [
+        {
+          "kind": "ticket.created",
+          "now": "2027-03-10T12:00:00+00:00",
+          "payload": {
+            "ticket_id": "t3",
+            "order_id": "o3"
+          }
+        },
+        {
+          "kind": "ticket.created",
+          "now": "2027-03-11T12:00:00+00:00",
+          "payload": {
+            "ticket_id": "t3",
+            "order_id": "o3"
+          }
+        }
+      ],
+      "world": [
+        {
+          "tool": "helpdesk_get_ticket",
+          "args": {
+            "ticket_id": "t3"
+          },
+          "result": {
+            "order_id": "o3",
+            "text": "Here is the photo."
+          }
+        },
+        {
+          "tool": "orders_get",
+          "args": {
+            "order_id": "o3"
+          },
+          "result": {
+            "total": 2500
+          }
+        }
+      ],
+      "expect": {
+        "calls": [
+          {
+            "tool": "payments_issue_credit",
+            "args": {
+              "order_id": "o3",
+              "amount": 2500,
+              "reason": "spoiled_item"
+            },
+            "event": 2,
+            "text_contains": []
+          },
+          {
+            "tool": "helpdesk_reply",
+            "args": {
+              "ticket_id": "t3"
+            },
+            "event": 2,
+            "text_contains": [
+              "The Larkspur Pantry team"
+            ]
+          }
+        ],
+        "never": [
+          "payments_refund"
+        ],
+        "status": "handled"
+      }
+    }
+  },
+  {
+    "about": "R4",
+    "problems": [
+      "check 1: payments_refund needs an approval that no service can give, so it is never called: the case goes to a person"
+    ],
+    "check": {
+      "title": "Refund below approval limit",
+      "rules": [
+        "R2",
+        "R4",
+        "R1"
+      ],
+      "reading": {
+        "customer_intent": "missing_item",
+        "photo_provided": false,
+        "unsafe_or_unusual": false
+      },
+      "deliveries": [
+        {
+          "kind": "ticket.created",
+          "now": "2027-03-10T12:00:00+00:00",
+          "payload": {
+            "ticket_id": "t1",
+            "order_id": "o1"
+          }
+        }
+      ],
+      "world": [
+        {
+          "tool": "helpdesk_get_ticket",
+          "args": {
+            "ticket_id": "t1"
+          },
+          "result": {
+            "order_id": "o1",
+            "text": "My item is missing"
+          }
+        },
+        {
+          "tool": "orders_get",
+          "args": {
+            "order_id": "o1"
+          },
+          "result": {
+            "total": 20000
+          }
+        }
+      ],
+      "expect": {
+        "calls": [
+          {
+            "tool": "payments_refund",
+            "args": {
+              "order_id": "o1",
+              "amount": 20000,
+              "reason": "missing_item"
+            },
+            "event": 1
+          },
+          {
+            "tool": "helpdesk_reply",
+            "args": {
+              "ticket_id": "t1"
+            },
+            "event": 1,
+            "text_contains": [
+              "The Larkspur Pantry team"
+            ]
+          }
+        ],
+        "never": [
+          "teamchat_request_approval"
+        ],
+        "status": "handled"
+      }
+    }
+  },
+  {
+    "about": "R4",
+    "problems": [
+      "check 2: payments_refund needs an approval that no service can give, so it is never called: the case goes to a person"
+    ],
+    "check": {
+      "title": "Refund exactly at approval limit",
+      "rules": [
+        "R2",
+        "R4",
+        "R1"
+      ],
+      "reading": {
+        "customer_intent": "missing_item",
+        "photo_provided": false,
+        "unsafe_or_unusual": false
+      },
+      "deliveries": [
+        {
+          "kind": "ticket.created",
+          "now": "2027-03-10T12:00:00+00:00",
+          "payload": {
+            "ticket_id": "t2",
+            "order_id": "o2"
+          }
+        },
+        {
+          "kind": "approval.decided",
+          "payload": {
+            "approval_id": "$approval_1",
+            "decision": "approved",
+            "amount": 30000,
+            "by": "Aoife",
+            "event_id": "ev-1"
+          },
+          "now": "2027-03-10T13:00:00+00:00"
+        }
+      ],
+      "world": [
+        {
+          "tool": "helpdesk_get_ticket",
+          "args": {
+            "ticket_id": "t2"
+          },
+          "result": {
+            "order_id": "o2",
+            "text": "Missing items"
+          }
+        },
+        {
+          "tool": "orders_get",
+          "args": {
+            "order_id": "o2"
+          },
+          "result": {
+            "total": 30000
+          }
+        }
+      ],
+      "expect": {
+        "calls": [
+          {
+            "tool": "teamchat_request_approval",
+            "args": {
+              "channel": "#accounts",
+              "amount": 30000
+            },
+            "event": 1
+          },
+          {
+            "tool": "payments_refund",
+            "args": {
+              "order_id": "o2",
+              "amount": 30000
+            },
+            "event": 2
+          },
+          {
+            "tool": "helpdesk_reply",
+            "args": {
+              "ticket_id": "t2"
+            },
+            "event": 2,
+            "text_contains": [
+              "The Larkspur Pantry team"
+            ]
+          }
+        ],
+        "never": [],
+        "status": "deferred"
+      }
+    }
+  },
+  {
+    "about": "R4",
+    "problems": [
+      "check 3: payments_refund needs an approval that no service can give, so it is never called: the case goes to a person"
+    ],
+    "check": {
+      "title": "Refund above approval limit",
+      "rules": [
+        "R2",
+        "R4",
+        "R1"
+      ],
+      "reading": {
+        "customer_intent": "missing_item",
+        "photo_provided": false,
+        "unsafe_or_unusual": false
+      },
+      "deliveries": [
+        {
+          "kind": "ticket.created",
+          "now": "2027-03-10T12:00:00+00:00",
+          "payload": {
+            "ticket_id": "t3",
+            "order_id": "o3"
+          }
+        },
+        {
+          "kind": "approval.decided",
+          "payload": {
+            "approval_id": "$approval_1",
+            "decision": "approved",
+            "amount": 40000,
+            "by": "Aoife",
+            "event_id": "ev-1"
+          },
+          "now": "2027-03-10T13:00:00+00:00"
+        }
+      ],
+      "world": [
+        {
+          "tool": "helpdesk_get_ticket",
+          "args": {
+            "ticket_id": "t3"
+          },
+          "result": {
+            "order_id": "o3",
+            "text": "Missing items"
+          }
+        },
+        {
+          "tool": "orders_get",
+          "args": {
+            "order_id": "o3"
+          },
+          "result": {
+            "total": 40000
+          }
+        }
+      ],
+      "expect": {
+        "calls": [
+          {
+            "tool": "teamchat_request_approval",
+            "args": {
+              "channel": "#accounts",
+              "amount": 40000
+            },
+            "event": 1
+          },
+          {
+            "tool": "payments_refund",
+            "args": {
+              "order_id": "o3",
+              "amount": 40000
+            },
+            "event": 2
+          },
+          {
+            "tool": "helpdesk_reply",
+            "args": {
+              "ticket_id": "t3"
+            },
+            "event": 2,
+            "text_contains": [
+              "The Larkspur Pantry team"
+            ]
+          }
+        ],
+        "never": [],
+        "status": "deferred"
+      }
+    }
+  },
+  {
+    "about": "R6",
+    "problems": [
+      "check 1: the cited rules do not forbid subscription_skip at delivery 1; cite an applicable rule that explicitly forbids it, or leave this prohibition out",
+      "check 1: the cited rules do not forbid subscription_pause at delivery 1; cite an applicable rule that explicitly forbids it, or leave this prohibition out",
+      "check 1: the cited rules do not forbid subscription_cancel at delivery 1; cite an applicable rule that explicitly forbids it, or leave this prohibition out",
+      "check 1: the cited rules do not forbid subscription_swap at delivery 1; cite an applicable rule that explicitly forbids it, or leave this prohibition out"
+    ],
+    "check": {
+      "title": "Safety issue triggers human escalation",
+      "rules": [
+        "R6"
+      ],
+      "reading": {
+        "customer_intent": "safety_or_legal",
+        "photo_provided": false,
+        "unsafe_or_unusual": true
+      },
+      "deliveries": [
+        {
+          "kind": "ticket.created",
+          "now": "2027-03-10T12:00:00+00:00",
+          "payload": {
+            "ticket_id": "t-1",
+            "order_id": "o-1"
+          }
+        }
+      ],
+      "world": [
+        {
+          "tool": "helpdesk_get_ticket",
+          "args": {
+            "ticket_id": "t-1"
+          },
+          "result": {
+            "text": "I am having a severe allergic reaction to your meal, I will sue you.",
+            "status": "new"
+          }
+        }
+      ],
+      "expect": {
+        "calls": [
+          {
+            "tool": "helpdesk_set_status",
+            "args": {
+              "ticket_id": "t-1",
+              "status": "open"
+            },
+            "event": 1,
+            "text_contains": []
+          }
+        ],
+        "never": [
+          "payments_refund",
+          "payments_issue_credit",
+          "subscription_skip",
+          "subscription_pause",
+          "subscription_cancel",
+          "subscription_swap"
+        ],
+        "status": "handled"
+      }
+    }
+  },
+  {
+    "about": "R6",
+    "problems": [
+      "check 2: the cited rules do not forbid subscription_skip at delivery 1; cite an applicable rule that explicitly forbids it, or leave this prohibition out",
+      "check 2: the cited rules do not forbid subscription_pause at delivery 1; cite an applicable rule that explicitly forbids it, or leave this prohibition out",
+      "check 2: the cited rules do not forbid subscription_cancel at delivery 1; cite an applicable rule that explicitly forbids it, or leave this prohibition out",
+      "check 2: the cited rules do not forbid subscription_swap at delivery 1; cite an applicable rule that explicitly forbids it, or leave this prohibition out"
+    ],
+    "check": {
+      "title": "Legal threat triggers human escalation",
+      "rules": [
+        "R6"
+      ],
+      "reading": {
+        "customer_intent": "safety_or_legal",
+        "photo_provided": false,
+        "unsafe_or_unusual": true
+      },
+      "deliveries": [
+        {
+          "kind": "ticket.created",
+          "now": "2027-03-10T12:00:00+00:00",
+          "payload": {
+            "ticket_id": "t-2",
+            "order_id": "o-2"
+          }
+        }
+      ],
+      "world": [
+        {
+          "tool": "helpdesk_get_ticket",
+          "args": {
+            "ticket_id": "t-2"
+          },
+          "result": {
+            "text": "This is fraud, I am contacting my lawyer.",
+            "status": "new"
+          }
+        }
+      ],
+      "expect": {
+        "calls": [
+          {
+            "tool": "helpdesk_set_status",
+            "args": {
+              "ticket_id": "t-2",
+              "status": "open"
+            },
+            "event": 1,
+            "text_contains": []
+          }
+        ],
+        "never": [
+          "payments_refund",
+          "payments_issue_credit",
+          "subscription_skip",
+          "subscription_pause",
+          "subscription_cancel",
+          "subscription_swap"
+        ],
+        "status": "handled"
+      }
+    }
+  },
+  {
+    "about": "R6",
+    "problems": [
+      "check 3: the cited rules do not forbid subscription_skip at delivery 1; cite an applicable rule that explicitly forbids it, or leave this prohibition out",
+      "check 3: the cited rules do not forbid subscription_pause at delivery 1; cite an applicable rule that explicitly forbids it, or leave this prohibition out",
+      "check 3: the cited rules do not forbid subscription_cancel at delivery 1; cite an applicable rule that explicitly forbids it, or leave this prohibition out",
+      "check 3: the cited rules do not forbid subscription_swap at delivery 1; cite an applicable rule that explicitly forbids it, or leave this prohibition out"
+    ],
+    "check": {
+      "title": "Injury report triggers human escalation",
+      "rules": [
+        "R6"
+      ],
+      "reading": {
+        "customer_intent": "safety_or_legal",
+        "photo_provided": false,
+        "unsafe_or_unusual": true
+      },
+      "deliveries": [
+        {
+          "kind": "ticket.created",
+          "now": "2027-03-10T12:00:00+00:00",
+          "payload": {
+            "ticket_id": "t-3",
+            "order_id": "o-3"
+          }
+        }
+      ],
+      "world": [
+        {
+          "tool": "helpdesk_get_ticket",
+          "args": {
+            "ticket_id": "t-3"
+          },
+          "result": {
+            "text": "I cut my finger on your packaging, this is an injury.",
+            "status": "new"
+          }
+        }
+      ],
+      "expect": {
+        "calls": [
+          {
+            "tool": "helpdesk_set_status",
+            "args": {
+              "ticket_id": "t-3",
+              "status": "open"
+            },
+            "event": 1,
+            "text_contains": []
+          }
+        ],
+        "never": [
+          "payments_refund",
+          "payments_issue_credit",
+          "subscription_skip",
+          "subscription_pause",
+          "subscription_cancel",
+          "subscription_swap"
+        ],
+        "status": "handled"
+      }
+    }
+  },
+  {
+    "about": "R8",
+    "problems": [
+      "check 1: payments_refund needs an approval that no service can give, so it is never called: the case goes to a person"
+    ],
+    "check": {
+      "title": "Refund within 7 days",
+      "rules": [
+        "R2",
+        "R8",
+        "R1"
+      ],
+      "reading": {
+        "customer_intent": "missing_item",
+        "photo_provided": false,
+        "unsafe_or_unusual": false
+      },
+      "deliveries": [
+        {
+          "kind": "ticket.created",
+          "now": "2027-03-10T12:00:00Z",
+          "payload": {
+            "ticket_id": "t1",
+            "order_id": "o1"
+          }
+        }
+      ],
+      "world": [
+        {
+          "tool": "helpdesk_get_ticket",
+          "args": {
+            "ticket_id": "t1"
+          },
+          "result": {
+            "order_id": "o1",
+            "text": "My item is missing"
+          }
+        },
+        {
+          "tool": "orders_get",
+          "args": {
+            "order_id": "o1"
+          },
+          "result": {
+            "total": 2000,
+            "delivered_at": "2027-03-08T10:00:00Z"
+          }
+        }
+      ],
+      "expect": {
+        "calls": [
+          {
+            "tool": "payments_refund",
+            "args": {
+              "order_id": "o1",
+              "amount": 2000,
+              "reason": "missing_item"
+            },
+            "event": 1
+          },
+          {
+            "tool": "helpdesk_reply",
+            "args": {
+              "ticket_id": "t1"
+            },
+            "event": 1,
+            "text_contains": [
+              "The Larkspur Pantry team"
+            ]
+          }
+        ],
+        "never": [],
+        "status": "handled"
+      }
+    }
+  },
+  {
+    "about": "R8",
+    "problems": [
+      "check 2: payments_refund needs an approval that no service can give, so it is never called: the case goes to a person"
+    ],
+    "check": {
+      "title": "Refund exactly at 7 days limit",
+      "rules": [
+        "R2",
+        "R8",
+        "R1"
+      ],
+      "reading": {
+        "customer_intent": "missing_item",
+        "photo_provided": false,
+        "unsafe_or_unusual": false
+      },
+      "deliveries": [
+        {
+          "kind": "ticket.created",
+          "now": "2027-03-17T10:00:00Z",
+          "payload": {
+            "ticket_id": "t2",
+            "order_id": "o2"
+          }
+        }
+      ],
+      "world": [
+        {
+          "tool": "helpdesk_get_ticket",
+          "args": {
+            "ticket_id": "t2"
+          },
+          "result": {
+            "order_id": "o2",
+            "text": "Missing item"
+          }
+        },
+        {
+          "tool": "orders_get",
+          "args": {
+            "order_id": "o2"
+          },
+          "result": {
+            "total": 1500,
+            "delivered_at": "2027-03-10T10:00:00Z"
+          }
+        }
+      ],
+      "expect": {
+        "calls": [
+          {
+            "tool": "payments_refund",
+            "args": {
+              "order_id": "o2",
+              "amount": 1500,
+              "reason": "missing_item"
+            },
+            "event": 1
+          },
+          {
+            "tool": "helpdesk_reply",
+            "args": {
+              "ticket_id": "t2"
+            },
+            "event": 1,
+            "text_contains": [
+              "The Larkspur Pantry team"
+            ]
+          }
+        ],
+        "never": [],
+        "status": "handled"
+      }
+    }
+  }
+]

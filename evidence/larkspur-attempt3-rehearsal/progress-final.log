@@ -1,0 +1,150 @@
+2026-12-19 12:57:24,723 INFO uvicorn.error Started server process [1]
+2026-12-19 12:57:24,723 INFO uvicorn.error Waiting for application startup.
+2026-12-19 12:57:24,723 INFO uvicorn.error Application startup complete.
+2026-12-19 12:57:24,724 INFO uvicorn.error Uvicorn running on http://127.0.0.1:37819 (Press CTRL+C to quit)
+2026-12-19 12:57:30,148 INFO httpx2 HTTP Request: POST https://api.groq.com/openai/v1/chat/completions "HTTP/1.1 200 OK"
+2026-12-19 12:57:30,160 WARNING harness.routing examine: unusable answer from openai/gpt-oss-120b: ValueError: the answer was cut off; give a shorter one
+2026-12-19 12:57:36,965 INFO httpx2 HTTP Request: POST https://generativelanguage.googleapis.com/v1beta/openai/chat/completions "HTTP/1.1 200 OK"
+2026-12-19 12:57:36,994 WARNING harness.routing examine: unusable answer from gemini-3.8-flash: ValueError: check 1: payments_refund of 30000 has no settled limit, so it needs teamchat_request_approval in expect.calls and a delivery approval.decided with decision approved; or expect only the request; or use an amount within the limit
+2026-12-19 12:57:48,761 INFO httpx2 HTTP Request: POST https://generativelanguage.googleapis.com/v1beta/openai/chat/completions "HTTP/1.1 200 OK"
+2026-12-19 12:57:48,784 WARNING harness.routing examine: unusable answer from gemini-3.8-flash: ValueError: check 2: payments_refund of 30000 has no settled limit, so it needs teamchat_request_approval in expect.calls and a delivery approval.decided with decision approved; or expect only the request; or use an amount within the limit
+2026-12-19 12:57:48,785 WARNING harness.pipeline no check for rule R1: examine: no usable answer after 3 tries; last problem: ValueError: check 2: payments_refund of 30000 has no settled limit, so it needs teamchat_request_approval in expect.calls and a delivery approval.decided with decision approved; or expect only the request; or use an amount within the limit
+2026-12-19 12:58:06,765 INFO httpx2 HTTP Request: POST https://generativelanguage.googleapis.com/v1beta/openai/chat/completions "HTTP/1.1 200 OK"
+2026-12-19 12:58:06,779 WARNING harness.routing examine: unusable answer from gemini-3.8-flash: ValueError: check 1: payments_refund of 1200 has no settled limit, so it needs teamchat_request_approval in expect.calls and a delivery approval.decided with decision approved; or expect only the request; or use an amount within the limit; check 2: payments_refund of 30000 has no settled limit, so i
+2026-12-19 12:58:08,453 INFO httpx2 HTTP Request: POST https://generativelanguage.googleapis.com/v1beta/openai/chat/completions "HTTP/1.1 200 OK"
+2026-12-19 12:58:19,574 INFO httpx2 HTTP Request: POST https://generativelanguage.googleapis.com/v1beta/openai/chat/completions "HTTP/1.1 200 OK"
+2026-12-19 12:58:19,619 WARNING harness.routing examine: unusable answer from gemini-3.8-flash: ValueError: check 1: payments_issue_credit of 1200 has no settled limit, so it needs teamchat_request_approval in expect.calls and a delivery approval.decided with decision approved; or expect only the request; or use an amount within the limit; check 2: payments_issue_credit of 30000 has no settled
+2026-12-19 12:58:30,517 INFO httpx2 HTTP Request: POST https://api.groq.com/openai/v1/chat/completions "HTTP/1.1 200 OK"
+2026-12-19 12:58:30,529 WARNING harness.routing examine: unusable answer from openai/gpt-oss-120b: ValueError: the answer was cut off; give a shorter one
+2026-12-19 12:58:44,807 INFO httpx2 HTTP Request: POST https://generativelanguage.googleapis.com/v1beta/openai/chat/completions "HTTP/1.1 200 OK"
+2026-12-19 12:58:44,826 WARNING harness.routing examine: unusable answer from gemini-3.8-flash: ValueError: check 1: payments_issue_credit of 1250 has no settled limit, so it needs teamchat_request_approval in expect.calls and a delivery approval.decided with decision approved; or expect only the request; or use an amount within the limit; check 3: payments_refund of 1400 has no settled limit,
+2026-12-19 12:58:44,827 WARNING harness.pipeline no check for rule R3: examine: no usable answer after 3 tries; last problem: ValueError: check 1: payments_issue_credit of 1250 has no settled limit, so it needs teamchat_request_approval in expect.calls and a delivery approval.decided with decision approved; or expect only the request; or use an amount within the limit; check 3: payments_refund of 1400 has no settled limit, so it needs teamchat_request_approval in expect.calls and a delivery approval.decided with decision approved; or expect only the request; or use an amount within the limit
+2026-12-19 12:58:49,966 INFO httpx2 HTTP Request: POST https://generativelanguage.googleapis.com/v1beta/openai/chat/completions "HTTP/1.1 503 Service Unavailable"
+2026-12-19 12:58:49,973 WARNING harness.routing examine: gemini answered HTTP 503: [{
+  "error": {
+    "code": 503,
+    "message": "This model is currently experiencing high demand. Spikes in demand are usually temporary. Please try again later.",
+    "stat
+2026-12-19 12:59:16,811 INFO httpx2 HTTP Request: POST https://generativelanguage.googleapis.com/v1beta/openai/chat/completions "HTTP/1.1 200 OK"
+2026-12-19 12:59:16,830 WARNING harness.routing examine: unusable answer from gemini-3.8-flash: ValueError: check 3: payments_issue_credit of 1400 has no settled limit, so it needs teamchat_request_approval in expect.calls and a delivery approval.decided with decision approved; or expect only the request; or use an amount within the limit
+2026-12-19 12:59:31,132 INFO httpx2 HTTP Request: POST https://api.groq.com/openai/v1/chat/completions "HTTP/1.1 200 OK"
+2026-12-19 12:59:31,140 WARNING harness.routing examine: unusable answer from openai/gpt-oss-120b: ValueError: the answer was cut off; give a shorter one
+2026-12-19 13:00:16,799 INFO httpx2 HTTP Request: POST https://generativelanguage.googleapis.com/v1beta/openai/chat/completions "HTTP/1.1 200 OK"
+2026-12-19 13:00:16,820 WARNING harness.routing examine: unusable answer from gemini-3.8-flash: ValueError: check 2: the cited rules do not forbid helpdesk_reply at delivery 1; remove these clauses and keep the rest of the check; check 3: the cited rules do not forbid helpdesk_reply at delivery 1; remove these clauses and keep the rest of the check
+2026-12-19 13:00:16,820 WARNING harness.pipeline no check for rule R4: examine: no usable answer after 3 tries; last problem: ValueError: check 2: the cited rules do not forbid helpdesk_reply at delivery 1; remove these clauses and keep the rest of the check; check 3: the cited rules do not forbid helpdesk_reply at delivery 1; remove these clauses and keep the rest of the check
+2026-12-19 13:00:29,919 INFO httpx2 HTTP Request: POST https://api.groq.com/openai/v1/chat/completions "HTTP/1.1 200 OK"
+2026-12-19 13:00:29,948 WARNING harness.routing examine: unusable answer from openai/gpt-oss-120b: ValueError: check 1: subscription_skip needs an approval that no service can give, so it is never called: the case goes to a person; check 2: subscription_skip needs an approval that no service can give, so it is never called: the case goes to a person
+2026-12-19 13:02:32,126 INFO httpx2 HTTP Request: POST https://generativelanguage.googleapis.com/v1beta/openai/chat/completions "HTTP/1.1 200 OK"
+2026-12-19 13:02:32,159 WARNING harness.routing examine: unusable answer from gemini-3.8-flash: ValueError: check 2: each entry of never_at needs "event", the number of a delivery, and "tools"
+2026-12-19 13:02:35,355 INFO httpx2 HTTP Request: POST https://api.groq.com/openai/v1/chat/completions "HTTP/1.1 200 OK"
+2026-12-19 13:02:35,403 WARNING harness.routing examine: unusable answer from openai/gpt-oss-120b: ValueError: check 1: helpdesk_get_ticket: event record has no matching discovery result; provide a complete world fixture or an explicit lookup error; check 2: helpdesk_get_ticket: event record has no matching discovery result; provide a complete world fixture or an explicit lookup error; rule R5 mu
+2026-12-19 13:02:35,403 WARNING harness.pipeline no check for rule R5: examine: no usable answer after 3 tries; last problem: ValueError: check 1: helpdesk_get_ticket: event record has no matching discovery result; provide a complete world fixture or an explicit lookup error; check 2: helpdesk_get_ticket: event record has no matching discovery result; provide a complete world fixture or an explicit lookup error; rule R5 must decide the result of at least one check; change a situation until it does
+2026-12-19 13:02:41,387 INFO httpx2 HTTP Request: POST https://generativelanguage.googleapis.com/v1beta/openai/chat/completions "HTTP/1.1 503 Service Unavailable"
+2026-12-19 13:02:41,397 WARNING harness.routing examine: gemini answered HTTP 503: [{
+  "error": {
+    "code": 503,
+    "message": "This model is currently experiencing high demand. Spikes in demand are usually temporary. Please try again later.",
+    "stat
+2026-12-19 13:02:46,442 INFO httpx2 HTTP Request: POST https://generativelanguage.googleapis.com/v1beta/openai/chat/completions "HTTP/1.1 503 Service Unavailable"
+2026-12-19 13:02:46,452 WARNING harness.routing examine: gemini answered HTTP 503: [{
+  "error": {
+    "code": 503,
+    "message": "This model is currently experiencing high demand. Spikes in demand are usually temporary. Please try again later.",
+    "stat
+2026-12-19 13:02:53,594 INFO httpx2 HTTP Request: POST https://generativelanguage.googleapis.com/v1beta/openai/chat/completions "HTTP/1.1 503 Service Unavailable"
+2026-12-19 13:02:53,603 WARNING harness.routing examine: gemini answered HTTP 503: [{
+  "error": {
+    "code": 503,
+    "message": "This model is currently experiencing high demand. Spikes in demand are usually temporary. Please try again later.",
+    "stat
+2026-12-19 13:03:34,745 INFO httpx2 HTTP Request: POST https://api.groq.com/openai/v1/chat/completions "HTTP/1.1 200 OK"
+2026-12-19 13:03:34,759 WARNING harness.routing examine: unusable answer from openai/gpt-oss-120b: ValueError: check 1: orders_get: event record has no matching discovery result; provide a complete world fixture or an explicit lookup error
+2026-12-19 13:04:35,191 INFO httpx2 HTTP Request: POST https://api.groq.com/openai/v1/chat/completions "HTTP/1.1 200 OK"
+2026-12-19 13:04:35,210 WARNING harness.routing examine: unusable answer from openai/gpt-oss-120b: ValueError: check 1: orders_get: event record has no matching discovery result; provide a complete world fixture or an explicit lookup error
+2026-12-19 13:05:36,783 INFO httpx2 HTTP Request: POST https://api.groq.com/openai/v1/chat/completions "HTTP/1.1 200 OK"
+2026-12-19 13:06:38,013 INFO httpx2 HTTP Request: POST https://api.groq.com/openai/v1/chat/completions "HTTP/1.1 200 OK"
+2026-12-19 13:07:38,166 INFO httpx2 HTTP Request: POST https://api.groq.com/openai/v1/chat/completions "HTTP/1.1 200 OK"
+2026-12-19 13:07:38,181 WARNING harness.routing examine: unusable answer from openai/gpt-oss-120b: ValueError: check 1: payments_refund of 1500 has no settled limit, so it needs teamchat_request_approval in expect.calls and a delivery approval.decided with decision approved; or expect only the request; or use an amount within the limit
+2026-12-19 13:08:39,853 INFO httpx2 HTTP Request: POST https://api.groq.com/openai/v1/chat/completions "HTTP/1.1 200 OK"
+2026-12-19 13:08:39,877 WARNING harness.routing examine: unusable answer from openai/gpt-oss-120b: ValueError: check 1: payments_refund of 1500 has no settled limit, so it needs teamchat_request_approval in expect.calls and a delivery approval.decided with decision approved; or expect only the request; or use an amount within the limit
+2026-12-19 13:09:40,353 INFO httpx2 HTTP Request: POST https://api.groq.com/openai/v1/chat/completions "HTTP/1.1 200 OK"
+2026-12-19 13:09:40,589 INFO harness.pipeline order local-recorded-order: gate
+2026-12-19 13:09:41,320 INFO httpx2 HTTP Request: GET http://127.0.0.1:41281/health "HTTP/1.0 200 OK"
+2026-12-19 13:09:41,590 INFO httpx2 HTTP Request: POST http://127.0.0.1:41281/deliver "HTTP/1.0 200 OK"
+2026-12-19 13:09:41,859 INFO httpx2 HTTP Request: POST http://127.0.0.1:41281/deliver "HTTP/1.0 200 OK"
+2026-12-19 13:09:41,967 INFO httpx2 HTTP Request: POST http://127.0.0.1:41281/deliver "HTTP/1.0 200 OK"
+2026-12-19 13:09:42,366 INFO httpx2 HTTP Request: POST http://127.0.0.1:41281/deliver "HTTP/1.0 200 OK"
+2026-12-19 13:09:42,878 INFO httpx2 HTTP Request: POST http://127.0.0.1:41281/deliver "HTTP/1.0 200 OK"
+2026-12-19 13:09:43,031 INFO httpx2 HTTP Request: POST http://127.0.0.1:41281/deliver "HTTP/1.0 200 OK"
+2026-12-19 13:09:43,462 INFO httpx2 HTTP Request: POST http://127.0.0.1:41281/deliver "HTTP/1.0 200 OK"
+2026-12-19 13:09:43,775 INFO httpx2 HTTP Request: POST http://127.0.0.1:41281/deliver "HTTP/1.0 200 OK"
+2026-12-19 13:09:43,856 INFO httpx2 HTTP Request: POST http://127.0.0.1:41281/deliver "HTTP/1.0 200 OK"
+2026-12-19 13:09:44,121 INFO httpx2 HTTP Request: POST http://127.0.0.1:41281/deliver "HTTP/1.0 200 OK"
+2026-12-19 13:09:44,385 INFO httpx2 HTTP Request: POST http://127.0.0.1:41281/deliver "HTTP/1.0 200 OK"
+2026-12-19 13:09:44,457 INFO httpx2 HTTP Request: POST http://127.0.0.1:41281/deliver "HTTP/1.0 200 OK"
+2026-12-19 13:09:44,705 INFO httpx2 HTTP Request: POST http://127.0.0.1:41281/deliver "HTTP/1.0 200 OK"
+2026-12-19 13:09:44,969 INFO httpx2 HTTP Request: POST http://127.0.0.1:41281/deliver "HTTP/1.0 200 OK"
+2026-12-19 13:09:45,103 INFO httpx2 HTTP Request: POST http://127.0.0.1:41281/deliver "HTTP/1.0 200 OK"
+2026-12-19 13:10:38,414 INFO httpx2 HTTP Request: POST https://api.groq.com/openai/v1/chat/completions "HTTP/1.1 200 OK"
+2026-12-19 13:11:38,199 INFO httpx2 HTTP Request: POST https://api.groq.com/openai/v1/chat/completions "HTTP/1.1 200 OK"
+2026-12-19 13:12:38,910 INFO httpx2 HTTP Request: POST https://api.groq.com/openai/v1/chat/completions "HTTP/1.1 200 OK"
+2026-12-19 13:13:40,580 INFO httpx2 HTTP Request: POST https://api.groq.com/openai/v1/chat/completions "HTTP/1.1 200 OK"
+2026-12-19 13:13:40,623 WARNING harness.routing review_check: unusable answer from openai/gpt-oss-120b: ValueError: check 1: payments_refund of 15005 has no settled limit, so it needs teamchat_request_approval in expect.calls and a delivery approval.decided with decision approved; or expect only the request; or use an amount within the limit
+2026-12-19 13:14:41,314 INFO httpx2 HTTP Request: POST https://api.groq.com/openai/v1/chat/completions "HTTP/1.1 200 OK"
+2026-12-19 13:14:41,340 WARNING harness.routing review_check: unusable answer from openai/gpt-oss-120b: ValueError: check 1: payments_refund of 15005 has no settled limit, so it needs teamchat_request_approval in expect.calls and a delivery approval.decided with decision approved; or expect only the request; or use an amount within the limit
+2026-12-19 13:15:41,933 INFO httpx2 HTTP Request: POST https://api.groq.com/openai/v1/chat/completions "HTTP/1.1 200 OK"
+2026-12-19 13:15:41,953 WARNING harness.routing review_check: unusable answer from openai/gpt-oss-120b: ValueError: check 1: payments_refund of 15005 has no settled limit, so it needs teamchat_request_approval in expect.calls and a delivery approval.decided with decision approved; or expect only the request; or use an amount within the limit
+2026-12-19 13:15:41,954 WARNING harness.pipeline check R8-1 could not be looked at again: review_check: no usable answer after 3 tries; last problem: ValueError: check 1: payments_refund of 15005 has no settled limit, so it needs teamchat_request_approval in expect.calls and a delivery approval.decided with decision approved; or expect only the request; or use an amount within the limit
+2026-12-19 13:15:42,555 INFO httpx2 HTTP Request: GET http://127.0.0.1:47103/health "HTTP/1.0 200 OK"
+2026-12-19 13:15:42,776 INFO httpx2 HTTP Request: POST http://127.0.0.1:47103/deliver "HTTP/1.0 200 OK"
+2026-12-19 13:15:42,990 INFO httpx2 HTTP Request: POST http://127.0.0.1:47103/deliver "HTTP/1.0 200 OK"
+2026-12-19 13:15:43,093 INFO httpx2 HTTP Request: POST http://127.0.0.1:47103/deliver "HTTP/1.0 200 OK"
+2026-12-19 13:15:43,363 INFO httpx2 HTTP Request: POST http://127.0.0.1:47103/deliver "HTTP/1.0 200 OK"
+2026-12-19 13:15:43,672 INFO httpx2 HTTP Request: POST http://127.0.0.1:47103/deliver "HTTP/1.0 200 OK"
+2026-12-19 13:15:43,765 INFO httpx2 HTTP Request: POST http://127.0.0.1:47103/deliver "HTTP/1.0 200 OK"
+2026-12-19 13:15:43,982 INFO httpx2 HTTP Request: POST http://127.0.0.1:47103/deliver "HTTP/1.0 200 OK"
+2026-12-19 13:15:44,337 INFO httpx2 HTTP Request: POST http://127.0.0.1:47103/deliver "HTTP/1.0 200 OK"
+2026-12-19 13:15:44,411 INFO httpx2 HTTP Request: POST http://127.0.0.1:47103/deliver "HTTP/1.0 200 OK"
+2026-12-19 13:15:44,738 INFO httpx2 HTTP Request: POST http://127.0.0.1:47103/deliver "HTTP/1.0 200 OK"
+2026-12-19 13:15:44,993 INFO httpx2 HTTP Request: POST http://127.0.0.1:47103/deliver "HTTP/1.0 200 OK"
+2026-12-19 13:15:45,067 INFO httpx2 HTTP Request: POST http://127.0.0.1:47103/deliver "HTTP/1.0 200 OK"
+2026-12-19 13:15:45,448 INFO harness.pipeline order local-recorded-order: fix
+2026-12-19 13:16:37,359 INFO httpx2 HTTP Request: POST https://generativelanguage.googleapis.com/v1beta/openai/chat/completions "HTTP/1.1 200 OK"
+2026-12-19 13:16:39,297 INFO harness.pipeline order local-recorded-order: gate
+2026-12-19 13:16:40,224 INFO httpx2 HTTP Request: GET http://127.0.0.1:44191/health "HTTP/1.0 200 OK"
+2026-12-19 13:16:40,609 INFO httpx2 HTTP Request: POST http://127.0.0.1:44191/deliver "HTTP/1.0 200 OK"
+2026-12-19 13:16:40,868 INFO httpx2 HTTP Request: POST http://127.0.0.1:44191/deliver "HTTP/1.0 200 OK"
+2026-12-19 13:16:40,941 INFO httpx2 HTTP Request: POST http://127.0.0.1:44191/deliver "HTTP/1.0 200 OK"
+2026-12-19 13:16:41,221 INFO httpx2 HTTP Request: POST http://127.0.0.1:44191/deliver "HTTP/1.0 200 OK"
+2026-12-19 13:16:41,530 INFO httpx2 HTTP Request: POST http://127.0.0.1:44191/deliver "HTTP/1.0 200 OK"
+2026-12-19 13:16:41,639 INFO httpx2 HTTP Request: POST http://127.0.0.1:44191/deliver "HTTP/1.0 200 OK"
+2026-12-19 13:16:42,247 INFO httpx2 HTTP Request: POST http://127.0.0.1:44191/deliver "HTTP/1.0 200 OK"
+2026-12-19 13:16:42,708 INFO httpx2 HTTP Request: POST http://127.0.0.1:44191/deliver "HTTP/1.0 200 OK"
+2026-12-19 13:16:42,821 INFO httpx2 HTTP Request: POST http://127.0.0.1:44191/deliver "HTTP/1.0 200 OK"
+2026-12-19 13:16:43,119 INFO httpx2 HTTP Request: POST http://127.0.0.1:44191/deliver "HTTP/1.0 200 OK"
+2026-12-19 13:16:43,420 INFO httpx2 HTTP Request: POST http://127.0.0.1:44191/deliver "HTTP/1.0 200 OK"
+2026-12-19 13:16:43,505 INFO httpx2 HTTP Request: POST http://127.0.0.1:44191/deliver "HTTP/1.0 200 OK"
+2026-12-19 13:16:43,627 WARNING harness.pipeline check R7-1 could not be looked at again: review_check: every model is used up for today or too small for this request; last: no model is configured for this stage
+2026-12-19 13:16:44,520 INFO httpx2 HTTP Request: GET http://127.0.0.1:47413/health "HTTP/1.0 200 OK"
+2026-12-19 13:16:44,784 INFO httpx2 HTTP Request: POST http://127.0.0.1:47413/deliver "HTTP/1.0 200 OK"
+2026-12-19 13:16:45,036 INFO httpx2 HTTP Request: POST http://127.0.0.1:47413/deliver "HTTP/1.0 200 OK"
+2026-12-19 13:16:45,134 INFO httpx2 HTTP Request: POST http://127.0.0.1:47413/deliver "HTTP/1.0 200 OK"
+2026-12-19 13:16:45,812 INFO httpx2 HTTP Request: POST http://127.0.0.1:47413/deliver "HTTP/1.0 200 OK"
+2026-12-19 13:16:46,314 INFO httpx2 HTTP Request: POST http://127.0.0.1:47413/deliver "HTTP/1.0 200 OK"
+2026-12-19 13:16:46,389 INFO httpx2 HTTP Request: POST http://127.0.0.1:47413/deliver "HTTP/1.0 200 OK"
+2026-12-19 13:16:46,641 INFO httpx2 HTTP Request: POST http://127.0.0.1:47413/deliver "HTTP/1.0 200 OK"
+2026-12-19 13:16:46,913 INFO httpx2 HTTP Request: POST http://127.0.0.1:47413/deliver "HTTP/1.0 200 OK"
+2026-12-19 13:16:47,020 INFO httpx2 HTTP Request: POST http://127.0.0.1:47413/deliver "HTTP/1.0 200 OK"
+2026-12-19 13:16:52,359 INFO httpx2 HTTP Request: POST https://api.groq.com/openai/v1/chat/completions "HTTP/1.1 200 OK"
+2026-12-19 13:16:52,367 WARNING harness.routing examine: unusable answer from openai/gpt-oss-120b: ValueError: the answer was cut off; give a shorter one
+2026-12-19 13:17:51,775 INFO httpx2 HTTP Request: POST https://api.groq.com/openai/v1/chat/completions "HTTP/1.1 200 OK"
+2026-12-19 13:17:51,795 WARNING harness.routing examine: unusable answer from openai/gpt-oss-120b: ValueError: check 2: payments_refund of 30000 has no settled limit, so it needs teamchat_request_approval in expect.calls and a delivery approval.decided with decision approved; or expect only the request; or use an amount within the limit
+2026-12-19 13:18:51,822 INFO httpx2 HTTP Request: POST https://api.groq.com/openai/v1/chat/completions "HTTP/1.1 200 OK"
+2026-12-19 13:18:51,855 WARNING harness.routing examine: unusable answer from openai/gpt-oss-120b: ValueError: check 2: payments_refund of 30000 has no settled limit, so it needs teamchat_request_approval in expect.calls and a delivery approval.decided with decision approved; or expect only the request; or use an amount within the limit
+2026-12-19 13:18:51,855 WARNING harness.pipeline no check for rule R1: examine: no usable answer after 3 tries; last problem: ValueError: check 2: payments_refund of 30000 has no settled limit, so it needs teamchat_request_approval in expect.calls and a delivery approval.decided with decision approved; or expect only the request; or use an amount within the limit
+2026-12-19 13:19:53,605 INFO httpx2 HTTP Request: POST https://api.groq.com/openai/v1/chat/completions "HTTP/1.1 200 OK"
+2026-12-19 13:19:53,621 WARNING harness.routing examine: unusable answer from openai/gpt-oss-120b: ValueError: check 1: payments_issue_credit of 1200 has no settled limit, so it needs teamchat_request_approval in expect.calls and a delivery approval.decided with decision approved; or expect only the request; or use an amount within the limit; check 2: payments_issue_credit of 30000 has no settled
+2026-12-19 13:20:17,896 INFO uvicorn.error Shutting down
+2026-12-19 13:20:17,997 INFO uvicorn.error Waiting for application shutdown.
+2026-12-19 13:20:17,998 INFO uvicorn.error Application shutdown complete.
+2026-12-19 13:20:17,998 INFO uvicorn.error Finished server process [1]

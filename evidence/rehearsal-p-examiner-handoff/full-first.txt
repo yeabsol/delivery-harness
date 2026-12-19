@@ -1,0 +1,63 @@
+........................................................................ [  6%]
+........................................................................ [ 12%]
+........................................................................ [ 18%]
+........................................................................ [ 25%]
+........................................................................ [ 31%]
+........................................................................ [ 37%]
+........................................................................ [ 44%]
+........................................................................ [ 50%]
+................................F....................................... [ 56%]
+........................................................................ [ 62%]
+........................................................................ [ 69%]
+........................................................................ [ 75%]
+........................................................................ [ 81%]
+........................................................................ [ 88%]
+........................................................................ [ 94%]
+.................................................................        [100%]
+=================================== FAILURES ===================================
+____ test_health_is_answered_within_a_second_when_new_connections_are_slow _____
+
+tmp_path = PosixPath('/tmp/pytest-of-root/pytest-0/test_health_is_answered_within0')
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x749b72961e50>
+
+    def test_health_is_answered_within_a_second_when_new_connections_are_slow(tmp_path, monkeypatch):
+        """16 December 2026: opening a connection took 2.4 s, so every answer to a health check came too late."""
+        monkeypatch.setattr("harness.relay.WARM_EVERY_S", 0.5)
+    
+        async def go():
+            relay, app, opened = FakeRelay(), FakeRelay.app, {}
+    
+            def slow_to_open():
+                inner = app(relay)
+    
+                async def door(scope, receive, send):
+                    if scope["type"] == "http" and tuple(scope["client"]) not in opened:
+                        opened[tuple(scope["client"])] = True
+                        await asyncio.sleep(2.4)
+                    return await inner(scope, receive, send)
+                return door
+            relay.app = slow_to_open
+            async with relay.running(), harness_on(relay, tmp_path):
+                await until(lambda: relay.polls > 2, 20)
+                await asyncio.sleep(3.5)
+                times = []
+                for number in range(3):
+                    started = time.monotonic()
+                    relay.offer(f"h{number}", kind="health")
+                    await relay.answer(f"h{number}")
+                    times.append(time.monotonic() - started)
+                    await asyncio.sleep(0.5)
+                return times
+>       assert max(asyncio.run(go())) < 1
+E       assert 2.6697725650010398 < 1
+E        +  where 2.6697725650010398 = max([2.6697725650010398, 0.04554565100261243, 0.05314080900279805])
+E        +    where [2.6697725650010398, 0.04554565100261243, 0.05314080900279805] = <function run at 0x749b75ff8f40>(<coroutine object test_health_is_answered_within_a_second_when_new_connections_are_slow.<locals>.go at 0x749b72b3f640>)
+E        +      where <function run at 0x749b75ff8f40> = asyncio.run
+E        +      and   <coroutine object test_health_is_answered_within_a_second_when_new_connections_are_slow.<locals>.go at 0x749b72b3f640> = <function test_health_is_answered_within_a_second_when_new_connections_are_slow.<locals>.go at 0x749b729a5440>()
+
+tests/test_relay.py:602: AssertionError
+------------------------------ Captured log call -------------------------------
+WARNING  harness.relay:relay.py:270 reply to relay message h0 was not accepted (TimeoutError)
+=========================== short test summary info ============================
+FAILED tests/test_relay.py::test_health_is_answered_within_a_second_when_new_connections_are_slow
+1 failed, 1144 passed in 619.97s (0:10:19)

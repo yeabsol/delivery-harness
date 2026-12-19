@@ -1,0 +1,56 @@
+{
+ "rules": {
+  "R1": {
+   "mode": "legacy",
+   "tests": 2,
+   "valid": 2,
+   "regenerated": 0,
+   "uncovered": []
+  },
+  "R2": {
+   "mode": "legacy",
+   "tests": 1,
+   "valid": 1,
+   "regenerated": 0,
+   "uncovered": []
+  },
+  "R3": {
+   "mode": "legacy",
+   "tests": 4,
+   "valid": 4,
+   "regenerated": 0,
+   "uncovered": []
+  },
+  "R4": {
+   "mode": "legacy",
+   "tests": 3,
+   "valid": 3,
+   "regenerated": 0,
+   "uncovered": []
+  },
+  "R5": {
+   "mode": "legacy",
+   "tests": 1,
+   "valid": 1,
+   "regenerated": 3,
+   "uncovered": []
+  },
+  "R6": {
+   "mode": "legacy",
+   "tests": 2,
+   "valid": 2,
+   "regenerated": 0,
+   "uncovered": []
+  },
+  "R8": {
+   "mode": "legacy",
+   "tests": 1,
+   "valid": 1,
+   "regenerated": 0,
+   "uncovered": []
+  }
+ },
+ "mode": "legacy",
+ "bundles": [],
+ "refused_joins": []
+}

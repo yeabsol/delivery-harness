@@ -1,0 +1,20 @@
+{"bug": "a text argument that names a record is overlooked", "file": "identity.py", "caught": true, "by": "tests/test_graded_blockers.py::test_a_payment_for_another_record_is_held_whatever_its_argument_is_called[L-A-L-B-target]"}
+{"bug": "an unconnected record is paid", "file": "identity.py", "caught": true, "by": "tests/test_graded_blockers.py::test_a_payment_for_another_record_is_held_whatever_its_argument_is_called[L-A-L-B-target]"}
+{"bug": "another record of the same kind is paid", "file": "identity.py", "caught": true, "by": "tests/test_graded_blockers.py::test_a_message_leads_to_its_loan_through_the_number_or_the_sender[The drill of loan L-A is back.-L-A]"}
+{"bug": "what the app sends connects records", "file": "identity.py", "caught": true, "by": "tests/test_graded_blockers.py::test_what_the_app_wrote_into_a_reply_does_not_lead_to_a_record"}
+{"bug": "one of several records is guessed", "file": "identity.py", "caught": true, "by": "tests/test_graded_blockers.py::test_a_message_leads_to_its_loan_through_the_number_or_the_sender[My drill is back.-None]"}
+{"bug": "the number in the message does not decide", "file": "identity.py", "caught": true, "by": "tests/test_graded_blockers.py::test_a_returns_desk_can_pay_the_line_of_its_own_order[named2]"}
+{"bug": "records under their own numbers are unknown", "file": "identity.py", "caught": true, "by": "tests/test_graded_blockers.py::test_a_returns_desk_can_pay_the_line_of_its_own_order[named0]"}
+{"bug": "any person may be paid", "file": "identity.py", "caught": true, "by": "tests/test_graded_blockers.py::test_a_returns_desk_can_pay_the_line_of_its_own_order[named0]"}
+{"bug": "an unknown event may pay", "file": "identity.py", "caught": true, "by": "tests/test_graded_blockers.py::test_a_payment_without_a_known_event_is_held"}
+{"bug": "any channel may approve", "file": "consent.py", "caught": true, "by": "tests/test_graded_blockers.py::test_another_channel_cannot_approve"}
+{"bug": "anybody may approve", "file": "consent.py", "caught": true, "by": "tests/test_graded_blockers.py::test_only_the_person_whom_the_client_names_can_approve[pia-False]"}
+{"bug": "cents and dollars are the same", "file": "approvals.py", "caught": true, "by": "tests/test_graded_blockers.py::test_money_is_converted_exactly_or_not_at_all[18000-source0-target0-180]"}
+{"bug": "a decision is read in the wrong unit", "file": "consent.py", "caught": true, "by": "tests/test_graded_blockers.py::test_the_approval_service_gets_the_amount_in_its_own_unit[18000-False]"}
+{"bug": "a nested failure is a reset", "file": "discovery.py", "caught": true, "by": "tests/test_graded_blockers.py::test_a_reset_that_contradicts_itself_or_is_a_bare_error_does_not_count[answer0]"}
+{"bug": "a bare 503 is a reset", "file": "discovery.py", "caught": true, "by": "tests/test_graded_blockers.py::test_a_reset_that_contradicts_itself_or_is_a_bare_error_does_not_count[503_0]"}
+{"bug": "the stop is not asked when the client is ready", "file": "models.py", "caught": true, "by": "tests/test_graded_blockers.py::test_the_question_is_asked_again_when_the_connection_stands"}
+{"bug": "a reserved request leaves after a stop", "file": "routing.py", "caught": true, "by": "tests/test_graded_blockers.py::test_a_stop_after_the_reservation_holds_the_request_and_gives_the_place_back"}
+{"bug": "a check takes another record's fields", "file": "checks.py", "caught": true, "by": "tests/test_rehearsal_m.py::test_a_field_that_the_check_leaves_out_comes_from_the_same_record"}
+{"bug": "a reply that no rule demands", "file": "checks.py", "caught": true, "by": "tests/test_rehearsal_m.py::test_a_rule_about_the_look_of_replies_demands_none_after_a_rejection"}
+{"planted": 19, "caught": 19}

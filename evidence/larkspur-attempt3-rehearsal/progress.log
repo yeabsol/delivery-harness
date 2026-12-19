@@ -1,0 +1,24 @@
+2026-12-19 12:49:43,776 INFO uvicorn.error Started server process [1]
+2026-12-19 12:49:43,777 INFO uvicorn.error Waiting for application startup.
+2026-12-19 12:49:43,777 INFO uvicorn.error Application startup complete.
+2026-12-19 12:49:43,781 INFO uvicorn.error Uvicorn running on http://127.0.0.1:44285 (Press CTRL+C to quit)
+2026-12-19 12:50:33,042 INFO httpx2 HTTP Request: POST https://generativelanguage.googleapis.com/v1beta/openai/chat/completions "HTTP/1.1 200 OK"
+2026-12-19 12:50:33,106 WARNING harness.routing mold: unusable answer from gemini-3.6-flash: ValueError: R1: a rule from a person must name the answer, such as Q4; R2: a rule from a person must name the answer, such as Q4; R3: a rule from a person must name the answer, such as Q4; R4: a rule from a person must name the answer, such as Q4; R5: a rule from a person must name the answer, such 
+2026-12-19 12:51:09,631 INFO httpx2 HTTP Request: POST https://generativelanguage.googleapis.com/v1beta/openai/chat/completions "HTTP/1.1 200 OK"
+2026-12-19 12:51:09,672 WARNING harness.routing mold: unusable answer from gemini-3.6-flash: ValueError: guard of payments_refund: no confirmed rule of ['R1'] states the limit 30000 for this payment, with its unit and as the amount above which an approval is needed. If the client did not settle it, set limit to null: then every use waits for a person's approval
+2026-12-19 12:51:29,396 INFO httpx2 HTTP Request: POST https://generativelanguage.googleapis.com/v1beta/openai/chat/completions "HTTP/1.1 200 OK"
+2026-12-19 12:51:30,679 INFO httpx2 HTTP Request: POST https://generativelanguage.googleapis.com/v1beta/openai/chat/completions "HTTP/1.1 200 OK"
+2026-12-19 12:51:33,230 INFO httpx2 HTTP Request: POST https://generativelanguage.googleapis.com/v1beta/openai/chat/completions "HTTP/1.1 200 OK"
+2026-12-19 12:52:57,612 INFO httpx2 HTTP Request: POST https://generativelanguage.googleapis.com/v1beta/openai/chat/completions "HTTP/1.1 200 OK"
+2026-12-19 12:53:43,186 INFO httpx2 HTTP Request: POST https://generativelanguage.googleapis.com/v1beta/openai/chat/completions "HTTP/1.1 503 Service Unavailable"
+2026-12-19 12:53:43,197 WARNING harness.routing implement: gemini answered HTTP 503: [{
+  "error": {
+    "code": 503,
+    "message": "This model is currently experiencing high demand. Spikes in demand are usually temporary. Please try again later.",
+    "stat
+2026-12-19 12:54:59,580 INFO httpx2 HTTP Request: POST https://generativelanguage.googleapis.com/v1beta/openai/chat/completions "HTTP/1.1 200 OK"
+2026-12-19 12:55:02,365 INFO uvicorn.error Shutting down
+2026-12-19 12:55:02,465 INFO uvicorn.error Waiting for application shutdown.
+2026-12-19 12:55:02,466 INFO uvicorn.error Application shutdown complete.
+2026-12-19 12:55:02,466 INFO uvicorn.error Finished server process [1]
+{"gate": "NOT TESTED", "stage": "examine", "build_seconds": 202.34, "wall_seconds": 319.88, "model_errors": {"HTTP 503": 1}}

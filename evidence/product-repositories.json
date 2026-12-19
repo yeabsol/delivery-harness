@@ -1,0 +1,167 @@
+[
+ {
+  "repository": "https://github.com/yeabsol-harness/larkspur-pantry-0a0304a8a666",
+  "private": true,
+  "created_at": "2026-12-19T17:26:38Z",
+  "commits": [
+   {
+    "sha": "9a5eb7aaa8ef2a0666f2f2c74f000d8512895f5e",
+    "committed_at": "2026-12-19T17:38:09Z",
+    "message": "Correct the rules that the gate refused in round 2\n\nIssue: #4\nRun: 01a28f53-3ac0-7180-91ec-48b61045126e"
+   },
+   {
+    "sha": "cd3cda533c3aa2c383dc6c92e46c5efe1b42ff2b",
+    "committed_at": "2026-12-19T17:31:29Z",
+    "message": "Correct the rules that the gate refused in round 1\n\nIssue: #3\nRun: 01a28f53-3ac0-7180-91ec-48b61045126e"
+   },
+   {
+    "sha": "0bae0f1cf40403d40af87a18192daa3443b0abf1",
+    "committed_at": "2026-12-19T17:29:05Z",
+    "message": "Safety Interlocks, Missing Pricing Data, and Manual Review Routing\n\nIssue: #2\nRun: 01a28f53-3ac0-7180-91ec-48b61045126e"
+   },
+   {
+    "sha": "aaef7a270ea6a6250779eb5fc440b34acea89fdf",
+    "committed_at": "2026-12-19T17:28:17Z",
+    "message": "Core Ticketing, Operations, Cutoffs, and Standard Financial Approvals\n\nIssue: #1\nRun: 01a28f53-3ac0-7180-91ec-48b61045126e"
+   },
+   {
+    "sha": "7768069afb0f6e1f333bc284da196ad280634792",
+    "committed_at": "2026-12-19T17:26:46Z",
+    "message": "Add the mold 1.0.0 and the skeleton\n\nIssue: #1\nRun: 01a28f53-3ac0-7180-91ec-48b61045126e"
+   }
+  ]
+ },
+ {
+  "repository": "https://github.com/yeabsol-harness/larkspur-pantry-1c540812999a",
+  "private": true,
+  "created_at": "2026-12-19T10:12:20Z",
+  "commits": [
+   {
+    "sha": "cc72ad8a1bba4e23eeb1bb6f2517e90ba9b2d0aa",
+    "committed_at": "2026-12-19T10:32:35Z",
+    "message": "Correct the rules that the gate refused in round 2\n\nIssue: #4\nRun: 01a28dc0-bf06-7586-b562-39e6595ed21d"
+   },
+   {
+    "sha": "e2a586f728a6167a687c85504881cef2c1f6182a",
+    "committed_at": "2026-12-19T10:21:45Z",
+    "message": "Correct the rules that the gate refused in round 1\n\nIssue: #3\nRun: 01a28dc0-bf06-7586-b562-39e6595ed21d"
+   },
+   {
+    "sha": "e4ddb47d170935d2fa8a7b79bc4f81a1caa64071",
+    "committed_at": "2026-12-19T10:17:23Z",
+    "message": "Spoiled Items, Approvals, and Safety Escalations\n\nIssue: #2\nRun: 01a28dc0-bf06-7586-b562-39e6595ed21d"
+   },
+   {
+    "sha": "c778c34fc09cbad1276b94f35ce083553b7755ca",
+    "committed_at": "2026-12-19T10:14:09Z",
+    "message": "Core Ticket Processing, Cutoffs, and Standard Refunds\n\nIssue: #1\nRun: 01a28dc0-bf06-7586-b562-39e6595ed21d"
+   },
+   {
+    "sha": "df029df5d69f658ea6001e5fa1251c7f1a8710bf",
+    "committed_at": "2026-12-19T10:12:27Z",
+    "message": "Add the mold 1.0.0 and the skeleton\n\nIssue: #1\nRun: 01a28dc0-bf06-7586-b562-39e6595ed21d"
+   }
+  ]
+ },
+ {
+  "repository": "https://github.com/yeabsol-harness/interim-prd-1b44019e4ecb",
+  "private": true,
+  "created_at": "2026-12-16T18:21:42Z",
+  "commits": [
+   {
+    "sha": "48aa45cf9889269990357c6a34204246f1dc5cc6",
+    "committed_at": "2026-12-16T18:26:31Z",
+    "message": "Record interim direct-answer configuration 1.1.0\n\nIssue: #2\nRun: 01a28014-8432-75fe-ac2c-b35db5d83e9b"
+   },
+   {
+    "sha": "3024685562fc1408ede13357657c3b53a7985678",
+    "committed_at": "2026-12-16T18:21:46Z",
+    "message": "Record interim direct-answer configuration 1.0.0\n\nIssue: #1\nRun: 01a28014-8432-75fe-ac2c-b35db5d83e9b"
+   }
+  ]
+ },
+ {
+  "repository": "https://github.com/yeabsol-harness/interim-prd-3a9ea7638b64",
+  "private": true,
+  "created_at": "2026-12-16T17:36:36Z",
+  "commits": [
+   {
+    "sha": "795fac05f8f8ce112b4c481fb377702d91c6c404",
+    "committed_at": "2026-12-16T17:43:22Z",
+    "message": "Record interim direct-answer configuration 1.1.0\n\nIssue: #2\nRun: 01a27fea-aaf7-75ba-831b-d36996fb980d"
+   },
+   {
+    "sha": "99a053ce798bdf614a0355ff11b598dd9c324ecd",
+    "committed_at": "2026-12-16T17:36:40Z",
+    "message": "Record interim direct-answer configuration 1.0.0\n\nIssue: #1\nRun: 01a27fea-aaf7-75ba-831b-d36996fb980d"
+   }
+  ]
+ },
+ {
+  "repository": "https://github.com/yeabsol-harness/interim-prd-97cec92618f2",
+  "private": true,
+  "created_at": "2026-12-16T16:08:55Z",
+  "commits": [
+   {
+    "sha": "8c22af7db8771131c545b9776f28ca30e3dc30f4",
+    "committed_at": "2026-12-16T16:14:23Z",
+    "message": "Record interim direct-answer configuration 1.1.0\n\nIssue: #2\nRun: 01a27f9c-8dd3-73cf-8b59-75e6c2fecef6"
+   },
+   {
+    "sha": "cd159bab478a743f1b8d512a069c2c2e6d765ed1",
+    "committed_at": "2026-12-16T16:09:02Z",
+    "message": "Record interim direct-answer configuration 1.0.0\n\nIssue: #1\nRun: 01a27f9c-8dd3-73cf-8b59-75e6c2fecef6"
+   }
+  ]
+ },
+ {
+  "repository": "https://github.com/yeabsol-harness/interim-prd-57572c5eaeab",
+  "private": true,
+  "created_at": "2026-12-16T15:40:41Z",
+  "commits": [
+   {
+    "sha": "8e92e9ecf71b0f6e4e2b623d65f6968ac7f14c5a",
+    "committed_at": "2026-12-16T15:41:07Z",
+    "message": "Record interim direct-answer configuration 1.1.0\n\nIssue: #2\nRun: 01a27f82-4020-7215-8339-f3b616b783f5"
+   },
+   {
+    "sha": "e69cecc6eb95efe9b4c593f018bd4951b0399a85",
+    "committed_at": "2026-12-16T15:40:45Z",
+    "message": "Record interim direct-answer configuration 1.0.0\n\nIssue: #1\nRun: 01a27f82-4020-7215-8339-f3b616b783f5"
+   }
+  ]
+ },
+ {
+  "repository": "https://github.com/yeabsol-harness/juniper-tool-library-synthetic-44c360e2a8ef",
+  "private": true,
+  "created_at": "2026-12-16T11:24:07Z",
+  "commits": [
+   {
+    "sha": "2f16b744e24aa709eb7791dcfeb6fd980134d0b8",
+    "committed_at": "2026-12-16T11:38:33Z",
+    "message": "Correct the rules that the gate refused in round 1\n\nIssue: #3\nRun: rehearsal-run-0a293233"
+   },
+   {
+    "sha": "019b0f1e9bfb0d54d587bff262f1ef7e91cf114b",
+    "committed_at": "2026-12-16T11:33:17Z",
+    "message": "Staff approvals for high-value refunds and rejection handling\n\nIssue: #2\nRun: rehearsal-run-0a293233"
+   },
+   {
+    "sha": "6df2632776991a3045e5aa5c368af7672d9c8d31",
+    "committed_at": "2026-12-16T11:28:41Z",
+    "message": "Core deposit refunds, standard message handling, and safety overrides\n\nIssue: #1\nRun: rehearsal-run-0a293233"
+   },
+   {
+    "sha": "812f014ba0226b6dabc2bf9e41a83d273b4607b1",
+    "committed_at": "2026-12-16T11:24:19Z",
+    "message": "Add the mold 1.0.0 and the skeleton\n\nIssue: #1\nRun: rehearsal-run-0a293233"
+   }
+  ]
+ },
+ {
+  "repository": "https://github.com/yeabsol-harness/harness-selftest-20261215t100024z",
+  "private": true,
+  "created_at": "2026-12-15T10:00:25Z",
+  "commits": []
+ }
+]

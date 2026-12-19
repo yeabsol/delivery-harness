@@ -1,0 +1,75 @@
+........................................................................ [  5%]
+........................................................................ [ 11%]
+FF...............F...................................................... [ 16%]
+........................................................................ [ 22%]
+........................................................................ [ 28%]
+........................................................................ [ 33%]
+........................................................................ [ 39%]
+........................................................................ [ 45%]
+........................................................................ [ 50%]
+........................................................................ [ 56%]
+.F...................................................................... [ 62%]
+........................................................................ [ 67%]
+...............................FF....................................... [ 73%]
+........................................................................ [ 79%]
+........................................................................ [ 84%]
+........................................................................ [ 90%]
+........................................................................ [ 96%]
+................................................                         [100%]
+=================================== FAILURES ===================================
+_______________ test_a_known_event_uses_its_own_discovery_record _______________
+tests/test_examiner_fixtures.py:62: in test_a_known_event_uses_its_own_discovery_record
+    result = checked(scenario())
+             ^^^^^^^^^^^^^^^^^^^
+tests/test_examiner_fixtures.py:58: in checked
+    return check_checks({"checks": [check]}, rule_ids={"R1"}, about="R1", mold=MOLD, tools=tools, samples=SAMPLES)[0]
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+src/harness/checks.py:976: in check_checks
+    raise ValueError("; ".join(problems[:10]))
+E   ValueError: check 1: payments_refund expects amount 20, but no record, event or rule of this check shows that number or what it is worked out from. Put the price into the record in which the service shows it, or write the amount as a sum of shown numbers
+_______ test_a_complete_synthetic_event_can_declare_its_own_relationship _______
+tests/test_examiner_fixtures.py:68: in test_a_complete_synthetic_event_can_declare_its_own_relationship
+    assert checked(scenario("N-200", OTHER, notice))["world"][-1]["result"] == notice
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tests/test_examiner_fixtures.py:58: in checked
+    return check_checks({"checks": [check]}, rule_ids={"R1"}, about="R1", mold=MOLD, tools=tools, samples=SAMPLES)[0]
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+src/harness/checks.py:976: in check_checks
+    raise ValueError("; ".join(problems[:10]))
+E   ValueError: check 1: payments_refund expects amount 20, but no record, event or rule of this check shows that number or what it is worked out from. Put the price into the record in which the service shows it, or write the amount as a sum of shown numbers
+____ test_the_examiner_can_complete_both_aliases_after_the_fixture_feedback ____
+tests/test_examiner_fixtures.py:156: in test_the_examiner_can_complete_both_aliases_after_the_fixture_feedback
+    result = check_checks({"checks": [scenario(notice=notice)]}, rule_ids={"R1"}, about="R1",
+src/harness/checks.py:976: in check_checks
+    raise ValueError("; ".join(problems[:10]))
+E   ValueError: check 1: payments_refund expects amount 20, but no record, event or rule of this check shows that number or what it is worked out from. Put the price into the record in which the service shows it, or write the amount as a sum of shown numbers
+____ test_health_is_answered_within_a_second_when_new_connections_are_slow _____
+tests/test_relay.py:602: in test_health_is_answered_within_a_second_when_new_connections_are_slow
+    assert max(asyncio.run(go())) < 1
+E   assert 2.647724649999873 < 1
+E    +  where 2.647724649999873 = max([2.647724649999873, 0.0418780500003777, 0.041913480003131554])
+E    +    where [2.647724649999873, 0.0418780500003777, 0.041913480003131554] = <function run at 0x74205ba80f40>(<coroutine object test_health_is_answered_within_a_second_when_new_connections_are_slow.<locals>.go at 0x742058061d80>)
+E    +      where <function run at 0x74205ba80f40> = asyncio.run
+E    +      and   <coroutine object test_health_is_answered_within_a_second_when_new_connections_are_slow.<locals>.go at 0x742058061d80> = <function test_health_is_answered_within_a_second_when_new_connections_are_slow.<locals>.go at 0x74205833a5c0>()
+------------------------------ Captured log call -------------------------------
+WARNING  harness.relay:relay.py:270 reply to relay message h0 was not accepted (TimeoutError)
+_ test_discovery_is_complete_only_after_the_samples_and_the_reset_also_across_restarts[broken0] _
+tests/test_review_5878c6f.py:296: in test_discovery_is_complete_only_after_the_samples_and_the_reset_also_across_restarts
+    assert saved["finished"] and not saved["complete"]
+E   assert (False)
+------------------------------ Captured log call -------------------------------
+WARNING  harness.discovery:discovery.py:579 practice call a_get gave no answer: 503
+_ test_discovery_is_complete_only_after_the_samples_and_the_reset_also_across_restarts[broken1] _
+tests/test_review_5878c6f.py:296: in test_discovery_is_complete_only_after_the_samples_and_the_reset_also_across_restarts
+    assert saved["finished"] and not saved["complete"]
+E   assert (False)
+------------------------------ Captured log call -------------------------------
+WARNING  harness.discovery:discovery.py:587 practice call a_get answered with a passing error: {"error": "temporarily unavailable"}
+=========================== short test summary info ============================
+FAILED tests/test_examiner_fixtures.py::test_a_known_event_uses_its_own_discovery_record
+FAILED tests/test_examiner_fixtures.py::test_a_complete_synthetic_event_can_declare_its_own_relationship
+FAILED tests/test_examiner_fixtures.py::test_the_examiner_can_complete_both_aliases_after_the_fixture_feedback
+FAILED tests/test_relay.py::test_health_is_answered_within_a_second_when_new_connections_are_slow
+FAILED tests/test_review_5878c6f.py::test_discovery_is_complete_only_after_the_samples_and_the_reset_also_across_restarts[broken0]
+FAILED tests/test_review_5878c6f.py::test_discovery_is_complete_only_after_the_samples_and_the_reset_also_across_restarts[broken1]
+6 failed, 1266 passed in 1046.04s (0:17:26)

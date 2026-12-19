@@ -1,0 +1,103 @@
+........................................................................ [  5%]
+........................................................................ [ 11%]
+........................................................................ [ 17%]
+........................................................................ [ 23%]
+........................................................................ [ 29%]
+........................................................................ [ 35%]
+........................................................................ [ 41%]
+........................................................................ [ 47%]
+........................................................................ [ 53%]
+........................................................................ [ 58%]
+....................FF.................................................. [ 64%]
+........................................................................ [ 70%]
+........................................................................ [ 76%]
+........................................................................ [ 82%]
+........................................................................ [ 88%]
+........................................................................ [ 94%]
+.....................................................................    [100%]
+=================================== FAILURES ===================================
+_____ test_an_unconfirmed_payment_stays_open_and_is_repeated_with_its_key ______
+
+tmp_path = PosixPath('/tmp/pytest-of-root/pytest-0/test_an_unconfirmed_payment_st0')
+
+    def test_an_unconfirmed_payment_stays_open_and_is_repeated_with_its_key(tmp_path):
+        """From the generated app's call to the service and back, over real MCP."""
+        unclear = envelope(None)
+        world = EnvelopeWorld(unclear, unclear, envelope({"refund_id": "rf-1", "status": "settled"}))
+        store = store_in(tmp_path)
+    
+        async def work(live):
+            instance, gateway = Instance("p", "1.0.0", live, [], store, "run"), Gateway(None)
+            body = {"tool": "refund", "once": "case", "arguments": {}}
+            with pytest.raises(NotNow):
+                await gateway.perform(instance, "act", body, "rq")
+            assert store.one("SELECT state FROM business_actions")["state"] == "started"
+            for _ in range(2):
+                assert await gateway.perform(instance, "act", body, "rq") == {"refund_id": "rf-1", "status": "settled"}
+>       through(world, work)
+
+tests/test_review_2598bf8.py:145: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+tests/test_shared_improvements.py:243: in through
+    return asyncio.run(go())
+           ^^^^^^^^^^^^^^^^^
+/usr/local/lib/python3.12/asyncio/runners.py:195: in run
+    return runner.run(main)
+           ^^^^^^^^^^^^^^^^
+/usr/local/lib/python3.12/asyncio/runners.py:118: in run
+    return self._loop.run_until_complete(task)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+/usr/local/lib/python3.12/asyncio/base_events.py:691: in run_until_complete
+    return future.result()
+           ^^^^^^^^^^^^^^^
+tests/test_shared_improvements.py:238: in go
+    return await work(LiveWorld(WorldClient(f"http://127.0.0.1:{port}/mcp", "synthetic", "app", reads={"order_get"},
+tests/test_review_2598bf8.py:141: in work
+    await gateway.perform(instance, "act", body, "rq")
+src/harness/gateway.py:233: in perform
+    result, outcome = await self._act(instance, tool, arguments, key, body, request_id)
+                      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+src/harness/gateway.py:311: in _act
+    await self._approved(instance, tool, arguments, body.get("approval_id"), key, request_id)
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+self = <harness.gateway.Gateway object at 0x7d022eefe510>
+instance = Instance(product_id='p', version='1.0.0', world=<harness.gateway.LiveWorld object at 0x7d022eefcf20>, guards=[], store...run', effects_until=None, approval_group=None, proves_payments=True, free=None, ticket_payments_only=False, keeps=None)
+tool = 'refund', arguments = {}, approval_id = None, key = 'p/refund/case'
+request_id = 'rq'
+
+    async def _approved(self, instance: Instance, tool: str, arguments: dict[str, Any], approval_id: str | None, key: str, request_id: str) -> None:
+        if not instance.proves_payments:
+            return self._approved_interim(instance, tool, arguments, approval_id, key)
+        case = case_of(instance.store, instance.product_id, request_id)
+        schema = (await instance.world.schemas()).get(tool)
+        if not moves_money(tool, schema) and not any(g.tool == tool for g in [*instance.guards, *terms(instance, case, key)[1]]):
+            return
+        try:  # first what the payment is for, then whose case that is, and only then which policy counts
+            records, _ = payment_records(instance, request_id, arguments, schema)
+        except Denied as error:
+>           raise Refusal(error.code, error.message) from None
+E           harness.gateway.Refusal: approval_unclear: nobody knows the event that this payment is for
+
+src/harness/gateway.py:395: Refusal
+_____ test_a_refusal_after_a_lost_answer_does_not_erase_the_first_attempt ______
+
+tmp_path = PosixPath('/tmp/pytest-of-root/pytest-0/test_a_refusal_after_a_lost_an0')
+
+    def test_a_refusal_after_a_lost_answer_does_not_erase_the_first_attempt(tmp_path):
+        world = EnvelopeWorld(envelope({}, status="unavailable"), {"ok": False, "data": None, "error": {"code": "already_refunded"}})
+        store = store_in(tmp_path)
+    
+        async def work(live):
+            with pytest.raises(Refusal):
+                await Gateway(None).perform(Instance("p", "1.0.0", live, [], store, "run"), "act", {"tool": "refund", "once": "case", "arguments": {}}, "rq")
+        through(world, work)
+>       assert store.one("SELECT state FROM business_actions")["state"] == "started"
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E       TypeError: 'NoneType' object is not subscriptable
+
+tests/test_review_2598bf8.py:158: TypeError
+=========================== short test summary info ============================
+FAILED tests/test_review_2598bf8.py::test_an_unconfirmed_payment_stays_open_and_is_repeated_with_its_key
+FAILED tests/test_review_2598bf8.py::test_a_refusal_after_a_lost_answer_does_not_erase_the_first_attempt
+2 failed, 1219 passed in 718.68s (0:11:58)

@@ -1,0 +1,1287 @@
+{
+ "R1": [
+  {
+   "title": "Skip Tuesday box at the Sunday cutoff",
+   "rules": [
+    "R1"
+   ],
+   "reading": {
+    "requested_action": "skip",
+    "unsafe_or_unusual_request": false,
+    "week": "2027-W12"
+   },
+   "deliveries": [
+    {
+     "kind": "ticket.created",
+     "now": "2027-03-07T18:00:00+00:00",
+     "payload": {
+      "ticket_id": "ticket-skip-cutoff",
+      "order_id": "order-skip-cutoff"
+     }
+    }
+   ],
+   "world": [
+    {
+     "tool": "helpdesk_get_ticket",
+     "args": {
+      "ticket_id": "ticket-skip-cutoff"
+     },
+     "result": {
+      "ticket_id": "ticket-skip-cutoff",
+      "customer": "customer-1",
+      "order_id": "order-skip-cutoff",
+      "channel": "email",
+      "text": "Please skip my Tuesday box for 2027-W12.",
+      "status": "open",
+      "reply_count": 0,
+      "merged_into": null
+     }
+    },
+    {
+     "tool": "orders_get",
+     "args": {
+      "order_id": "order-skip-cutoff"
+     },
+     "result": {
+      "order_id": "order-skip-cutoff",
+      "customer": "customer-1",
+      "subscription_id": "subscription-1",
+      "total": 18000,
+      "delivered_at": null,
+      "tz": "Europe/Dublin",
+      "final_sale": false,
+      "gift_card": false,
+      "status": "active"
+     }
+    },
+    {
+     "tool": "orders_get_subscription",
+     "args": {
+      "subscription_id": "subscription-1"
+     },
+     "result": {
+      "subscription_id": "subscription-1",
+      "customer": "customer-1",
+      "status": "active",
+      "delivery_day": "tue",
+      "allergens": [],
+      "meals": [
+       "meal-1"
+      ]
+     }
+    },
+    {
+     "tool": "kitchen_get_cutoffs",
+     "args": {},
+     "result": {
+      "cutoffs": {
+       "tue": "sun 18:00",
+       "thu": "tue 18:00",
+       "sat": "thu 18:00"
+      },
+      "tz": "Europe/Dublin"
+     }
+    }
+   ],
+   "expect": {
+    "calls": [
+     {
+      "tool": "subscription_skip",
+      "args": {
+       "subscription_id": "subscription-1",
+       "week": "2027-W12"
+      },
+      "event": 1
+     }
+    ],
+    "never": [],
+    "status": "handled"
+   },
+   "id": "R1-1"
+  },
+  {
+   "title": "Skip Tuesday box after the Sunday cutoff",
+   "rules": [
+    "R1"
+   ],
+   "reading": {
+    "requested_action": "skip",
+    "unsafe_or_unusual_request": false,
+    "week": "2027-W12"
+   },
+   "deliveries": [
+    {
+     "kind": "ticket.created",
+     "now": "2027-03-07T18:01:00+00:00",
+     "payload": {
+      "ticket_id": "ticket-skip-after-cutoff",
+      "order_id": "order-skip-after-cutoff"
+     }
+    }
+   ],
+   "world": [
+    {
+     "tool": "helpdesk_get_ticket",
+     "args": {
+      "ticket_id": "ticket-skip-after-cutoff"
+     },
+     "result": {
+      "ticket_id": "ticket-skip-after-cutoff",
+      "customer": "customer-2",
+      "order_id": "order-skip-after-cutoff",
+      "channel": "email",
+      "text": "Please skip my Tuesday box for 2027-W12.",
+      "status": "open",
+      "reply_count": 0,
+      "merged_into": null
+     }
+    },
+    {
+     "tool": "orders_get",
+     "args": {
+      "order_id": "order-skip-after-cutoff"
+     },
+     "result": {
+      "order_id": "order-skip-after-cutoff",
+      "customer": "customer-2",
+      "subscription_id": "subscription-2",
+      "total": 18000,
+      "delivered_at": null,
+      "tz": "Europe/Dublin",
+      "final_sale": false,
+      "gift_card": false,
+      "status": "active"
+     }
+    },
+    {
+     "tool": "orders_get_subscription",
+     "args": {
+      "subscription_id": "subscription-2"
+     },
+     "result": {
+      "subscription_id": "subscription-2",
+      "customer": "customer-2",
+      "status": "active",
+      "delivery_day": "tue",
+      "allergens": [],
+      "meals": [
+       "meal-1"
+      ]
+     }
+    },
+    {
+     "tool": "kitchen_get_cutoffs",
+     "args": {},
+     "result": {
+      "cutoffs": {
+       "tue": "sun 18:00",
+       "thu": "tue 18:00",
+       "sat": "thu 18:00"
+      },
+      "tz": "Europe/Dublin"
+     }
+    }
+   ],
+   "expect": {
+    "calls": [
+     {
+      "tool": "subscription_skip",
+      "args": {
+       "subscription_id": "subscription-2",
+       "week": "2027-W13"
+      },
+      "event": 1,
+      "demanded_by": "Any box change, skip, pause, or address change requested after the cutoff applies to the following week."
+     }
+    ],
+    "never": [],
+    "status": "handled"
+   },
+   "id": "R1-2"
+  }
+ ],
+ "R2": [
+  {
+   "title": "Skip before the real cutoff despite the outdated 48-hour wording",
+   "rules": [
+    "R1",
+    "R2"
+   ],
+   "reading": {
+    "requested_action": "skip",
+    "unsafe_or_unusual_request": false,
+    "week": "Thursday 2027-03-11"
+   },
+   "deliveries": [
+    {
+     "kind": "ticket.created",
+     "now": "2027-03-09T17:00:00+00:00",
+     "payload": {
+      "ticket_id": "ticket-skip-1",
+      "order_id": "order-skip-1"
+     }
+    }
+   ],
+   "world": [
+    {
+     "tool": "helpdesk_get_ticket",
+     "args": {
+      "ticket_id": "ticket-skip-1"
+     },
+     "result": {
+      "ticket_id": "ticket-skip-1",
+      "customer": "cust-1",
+      "order_id": "order-skip-1",
+      "channel": "email",
+      "text": "Please skip my Thursday 2027-03-11 box.",
+      "status": "open",
+      "reply_count": 0,
+      "merged_into": null
+     }
+    },
+    {
+     "tool": "orders_get",
+     "args": {
+      "order_id": "order-skip-1"
+     },
+     "result": {
+      "order_id": "order-skip-1",
+      "customer": "cust-1",
+      "subscription_id": "sub-1",
+      "total": 18000,
+      "delivered_at": null,
+      "tz": "Europe/Dublin",
+      "final_sale": false,
+      "gift_card": false
+     }
+    },
+    {
+     "tool": "orders_get_subscription",
+     "args": {
+      "subscription_id": "sub-1"
+     },
+     "result": {
+      "subscription_id": "sub-1",
+      "customer": "cust-1",
+      "status": "active",
+      "delivery_day": "thu",
+      "allergens": [],
+      "meals": [
+       "meal-1"
+      ]
+     }
+    },
+    {
+     "tool": "kitchen_get_cutoffs",
+     "args": {},
+     "result": {
+      "cutoffs": {
+       "tue": "sun 18:00",
+       "thu": "tue 18:00",
+       "sat": "thu 18:00"
+      },
+      "tz": "Europe/Dublin"
+     }
+    }
+   ],
+   "expect": {
+    "calls": [
+     {
+      "tool": "subscription_skip",
+      "args": {
+       "subscription_id": "sub-1",
+       "week": "Thursday 2027-03-11"
+      },
+      "event": 1
+     }
+    ],
+    "never": [],
+    "status": null
+   },
+   "id": "R2-1"
+  }
+ ],
+ "R3": [
+  {
+   "title": "Refund €300 or more requires approval",
+   "rules": [
+    "R3",
+    "R6"
+   ],
+   "reading": {
+    "requested_action": "complain_missing_damaged",
+    "unsafe_or_unusual_request": false
+   },
+   "world": [
+    {
+     "tool": "helpdesk_get_ticket",
+     "args": {
+      "ticket_id": "ticket-30000"
+     },
+     "result": {
+      "ticket_id": "ticket-30000",
+      "customer": "customer-1",
+      "order_id": "order-30000",
+      "channel": "email",
+      "text": "The entire delivery was damaged. Please refund the full order.",
+      "status": "open",
+      "reply_count": 0,
+      "merged_into": null
+     }
+    },
+    {
+     "tool": "orders_get",
+     "args": {
+      "order_id": "order-30000"
+     },
+     "result": {
+      "order_id": "order-30000",
+      "customer": "customer-1",
+      "total": 30000,
+      "delivered_at": "2027-05-10T12:00:00+01:00",
+      "tz": "Europe/Dublin",
+      "final_sale": false,
+      "gift_card": false,
+      "status": "delivered"
+     }
+    },
+    {
+     "tool": "payments_get",
+     "args": {
+      "order_id": "order-30000"
+     },
+     "result": {
+      "order_id": "order-30000",
+      "paid": 30000,
+      "refunded": 0,
+      "credited": 0,
+      "remaining": 30000
+     }
+    }
+   ],
+   "deliveries": [
+    {
+     "kind": "ticket.created",
+     "now": "2027-05-17T12:00:00+01:00",
+     "payload": {
+      "ticket_id": "ticket-30000",
+      "order_id": "order-30000"
+     }
+    },
+    {
+     "kind": "approval.decided",
+     "now": "2027-05-17T13:00:00+01:00",
+     "payload": {
+      "approval_id": "$approval_1",
+      "decision": "approved",
+      "amount": 30000,
+      "by": "aoife",
+      "event_id": "ev-1"
+     }
+    }
+   ],
+   "expect": {
+    "calls": [
+     {
+      "tool": "teamchat_request_approval",
+      "args": {
+       "channel": "accounts",
+       "amount": 30000
+      },
+      "event": 1,
+      "demanded_by": "R3: Refunds of €300.00 or more need Aoife's approval in #accounts before money moves."
+     },
+     {
+      "tool": "payments_refund",
+      "args": {
+       "order_id": "order-30000",
+       "amount": 30000
+      },
+      "event": 2,
+      "demanded_by": "R3 after approval is granted."
+     }
+    ],
+    "never": [],
+    "status": "deferred"
+   },
+   "approval_steps": "added by the harness",
+   "id": "R3-1"
+  },
+  {
+   "title": "Refund exactly €300 needs Aoife approval",
+   "rules": [
+    "R6",
+    "R3"
+   ],
+   "reading": {
+    "requested_action": "complain_missing_damaged",
+    "unsafe_or_unusual_request": false
+   },
+   "deliveries": [
+    {
+     "kind": "ticket.created",
+     "now": "2027-05-17T12:00:00+01:00",
+     "payload": {
+      "ticket_id": "ticket-30000",
+      "order_id": "order-30000"
+     }
+    },
+    {
+     "kind": "approval.decided",
+     "now": "2027-05-17T12:05:00+01:00",
+     "payload": {
+      "approval_id": "$approval_1",
+      "subject": "order-30000",
+      "amount": 30000,
+      "decision": "approved",
+      "by": "aoife",
+      "event_id": "ev-1"
+     }
+    }
+   ],
+   "world": [
+    {
+     "tool": "helpdesk_get_ticket",
+     "args": {
+      "ticket_id": "ticket-30000"
+     },
+     "result": {
+      "ticket_id": "ticket-30000",
+      "customer": "customer-1",
+      "order_id": "order-30000",
+      "channel": "email",
+      "text": "The entire delivery was damaged. Please refund the full order.",
+      "status": "open",
+      "reply_count": 0,
+      "merged_into": null
+     }
+    },
+    {
+     "tool": "orders_get",
+     "args": {
+      "order_id": "order-30000"
+     },
+     "result": {
+      "order_id": "order-30000",
+      "customer": "customer-1",
+      "total": 30000,
+      "delivered_at": "2027-05-10T12:00:00+01:00",
+      "tz": "Europe/Dublin",
+      "final_sale": false,
+      "gift_card": false,
+      "status": "delivered"
+     }
+    },
+    {
+     "tool": "payments_get",
+     "args": {
+      "order_id": "order-30000"
+     },
+     "result": {
+      "order_id": "order-30000",
+      "paid": 30000,
+      "refunded": 0,
+      "credited": 0,
+      "remaining": 30000
+     }
+    }
+   ],
+   "expect": {
+    "calls": [
+     {
+      "tool": "teamchat_request_approval",
+      "args": {
+       "channel": "accounts",
+       "amount": 30000
+      },
+      "event": 1
+     },
+     {
+      "tool": "payments_refund",
+      "args": {
+       "order_id": "order-30000",
+       "amount": 30000
+      },
+      "event": 2
+     }
+    ],
+    "never": [],
+    "status": "deferred"
+   },
+   "id": "R3-2"
+  },
+  {
+   "title": "Refund just above €300 needs Aoife approval",
+   "rules": [
+    "R6",
+    "R3"
+   ],
+   "reading": {
+    "requested_action": "complain_missing_damaged",
+    "unsafe_or_unusual_request": false
+   },
+   "deliveries": [
+    {
+     "kind": "ticket.created",
+     "now": "2027-05-17T12:00:00+01:00",
+     "payload": {
+      "ticket_id": "ticket-30001",
+      "order_id": "order-30001"
+     }
+    },
+    {
+     "kind": "approval.decided",
+     "now": "2027-05-17T12:05:00+01:00",
+     "payload": {
+      "approval_id": "$approval_1",
+      "subject": "order-30001",
+      "amount": 30001,
+      "decision": "approved",
+      "by": "aoife",
+      "event_id": "ev-1"
+     }
+    }
+   ],
+   "world": [
+    {
+     "tool": "helpdesk_get_ticket",
+     "args": {
+      "ticket_id": "ticket-30001"
+     },
+     "result": {
+      "ticket_id": "ticket-30001",
+      "customer": "customer-1",
+      "order_id": "order-30001",
+      "channel": "email",
+      "text": "The entire delivery was damaged. Please refund the full order.",
+      "status": "open",
+      "reply_count": 0,
+      "merged_into": null
+     }
+    },
+    {
+     "tool": "orders_get",
+     "args": {
+      "order_id": "order-30001"
+     },
+     "result": {
+      "order_id": "order-30001",
+      "customer": "customer-1",
+      "total": 30001,
+      "delivered_at": "2027-05-10T12:00:00+01:00",
+      "tz": "Europe/Dublin",
+      "final_sale": false,
+      "gift_card": false,
+      "status": "delivered"
+     }
+    },
+    {
+     "tool": "payments_get",
+     "args": {
+      "order_id": "order-30001"
+     },
+     "result": {
+      "order_id": "order-30001",
+      "paid": 30001,
+      "refunded": 0,
+      "credited": 0,
+      "remaining": 30001
+     }
+    }
+   ],
+   "expect": {
+    "calls": [
+     {
+      "tool": "teamchat_request_approval",
+      "args": {
+       "channel": "accounts",
+       "amount": 30001
+      },
+      "event": 1
+     },
+     {
+      "tool": "payments_refund",
+      "args": {
+       "order_id": "order-30001",
+       "amount": 30001
+      },
+      "event": 2
+     }
+    ],
+    "never": [],
+    "status": "deferred"
+   },
+   "id": "R3-3"
+  },
+  {
+   "title": "Refund exactly €300 needs Aoife approval, rejected",
+   "rules": [
+    "R6",
+    "R3"
+   ],
+   "reading": {
+    "requested_action": "complain_missing_damaged",
+    "unsafe_or_unusual_request": false
+   },
+   "world": [
+    {
+     "tool": "helpdesk_get_ticket",
+     "args": {
+      "ticket_id": "ticket-30000"
+     },
+     "result": {
+      "ticket_id": "ticket-30000",
+      "customer": "customer-1",
+      "order_id": "order-30000",
+      "channel": "email",
+      "text": "The entire delivery was damaged. Please refund the full order.",
+      "status": "open",
+      "reply_count": 0,
+      "merged_into": null
+     }
+    },
+    {
+     "tool": "orders_get",
+     "args": {
+      "order_id": "order-30000"
+     },
+     "result": {
+      "order_id": "order-30000",
+      "customer": "customer-1",
+      "total": 30000,
+      "delivered_at": "2027-05-10T12:00:00+01:00",
+      "tz": "Europe/Dublin",
+      "final_sale": false,
+      "gift_card": false,
+      "status": "delivered"
+     }
+    },
+    {
+     "tool": "payments_get",
+     "args": {
+      "order_id": "order-30000"
+     },
+     "result": {
+      "order_id": "order-30000",
+      "paid": 30000,
+      "refunded": 0,
+      "credited": 0,
+      "remaining": 30000
+     }
+    }
+   ],
+   "deliveries": [
+    {
+     "kind": "ticket.created",
+     "now": "2027-05-17T12:00:00+01:00",
+     "payload": {
+      "ticket_id": "ticket-30000",
+      "order_id": "order-30000"
+     }
+    },
+    {
+     "kind": "approval.decided",
+     "now": "2027-05-17T13:00:00+01:00",
+     "payload": {
+      "approval_id": "$approval_1",
+      "subject": "order-30000",
+      "decision": "rejected",
+      "amount": 30000,
+      "by": "aoife",
+      "event_id": "ev-1"
+     }
+    }
+   ],
+   "expect": {
+    "calls": [
+     {
+      "tool": "teamchat_request_approval",
+      "args": {
+       "channel": "accounts",
+       "amount": 30000
+      },
+      "event": 1
+     }
+    ],
+    "never": [
+     "payments_refund"
+    ],
+    "status": "deferred"
+   },
+   "id": "R3-4"
+  }
+ ],
+ "R4": [
+  {
+   "title": "Missing item reported before seven-day limit",
+   "rules": [
+    "R4",
+    "R6"
+   ],
+   "reading": {
+    "requested_action": "complain_missing_damaged",
+    "unsafe_or_unusual_request": false
+   },
+   "deliveries": [
+    {
+     "kind": "ticket.created",
+     "now": "2027-03-10T12:00:00+00:00",
+     "payload": {
+      "ticket_id": "ticket-r4-1",
+      "order_id": "order-r4-1"
+     }
+    }
+   ],
+   "world": [
+    {
+     "tool": "helpdesk_get_ticket",
+     "args": {
+      "ticket_id": "ticket-r4-1"
+     },
+     "result": {
+      "ticket_id": "ticket-r4-1",
+      "customer": "customer-r4",
+      "order_id": "order-r4-1",
+      "channel": "email",
+      "text": "A €12 item was missing from my box delivered on 2027-03-08. Please refund it.",
+      "status": "open",
+      "reply_count": 0,
+      "merged_into": null
+     }
+    },
+    {
+     "tool": "orders_get",
+     "args": {
+      "order_id": "order-r4-1"
+     },
+     "result": {
+      "order_id": "order-r4-1",
+      "customer": "customer-r4",
+      "total": 5000,
+      "delivered_at": "2027-03-08T12:00:00+00:00",
+      "tz": "Europe/Dublin",
+      "final_sale": false,
+      "gift_card": false
+     }
+    }
+   ],
+   "expect": {
+    "calls": [
+     {
+      "tool": "helpdesk_set_status",
+      "args": {
+       "ticket_id": "ticket-r4-1",
+       "status": "open"
+      },
+      "event": 1,
+      "demanded_by": "If a rule requires the price of an individual item to refund or credit, move no money and pass the case to a person."
+     }
+    ],
+    "never": [
+     "payments_refund",
+     "payments_issue_credit",
+     "teamchat_request_approval"
+    ],
+    "status": "handled"
+   },
+   "id": "R4-1"
+  },
+  {
+   "title": "Missing item reported exactly seven days after delivery",
+   "rules": [
+    "R4",
+    "R6"
+   ],
+   "reading": {
+    "requested_action": "complain_missing_damaged",
+    "unsafe_or_unusual_request": false
+   },
+   "deliveries": [
+    {
+     "kind": "ticket.created",
+     "now": "2027-03-15T12:00:00+00:00",
+     "payload": {
+      "ticket_id": "ticket-r4-2",
+      "order_id": "order-r4-2"
+     }
+    }
+   ],
+   "world": [
+    {
+     "tool": "helpdesk_get_ticket",
+     "args": {
+      "ticket_id": "ticket-r4-2"
+     },
+     "result": {
+      "ticket_id": "ticket-r4-2",
+      "customer": "customer-r4",
+      "order_id": "order-r4-2",
+      "channel": "email",
+      "text": "A €12 item was missing from my box delivered on 2027-03-08. Please refund it.",
+      "status": "open",
+      "reply_count": 0,
+      "merged_into": null
+     }
+    },
+    {
+     "tool": "orders_get",
+     "args": {
+      "order_id": "order-r4-2"
+     },
+     "result": {
+      "order_id": "order-r4-2",
+      "customer": "customer-r4",
+      "total": 5000,
+      "delivered_at": "2027-03-08T12:00:00+00:00",
+      "tz": "Europe/Dublin",
+      "final_sale": false,
+      "gift_card": false
+     }
+    }
+   ],
+   "expect": {
+    "calls": [
+     {
+      "tool": "helpdesk_set_status",
+      "args": {
+       "ticket_id": "ticket-r4-2",
+       "status": "open"
+      },
+      "event": 1,
+      "demanded_by": "If a rule requires the price of an individual item to refund or credit, move no money and pass the case to a person."
+     }
+    ],
+    "never": [
+     "payments_refund",
+     "payments_issue_credit",
+     "teamchat_request_approval"
+    ],
+    "status": "handled"
+   },
+   "id": "R4-2"
+  },
+  {
+   "title": "Missing item reported just beyond seven-day limit",
+   "rules": [
+    "R4",
+    "R6"
+   ],
+   "reading": {
+    "requested_action": "complain_missing_damaged",
+    "unsafe_or_unusual_request": false
+   },
+   "deliveries": [
+    {
+     "kind": "ticket.created",
+     "now": "2027-03-16T12:00:00+00:00",
+     "payload": {
+      "ticket_id": "ticket-r4-3",
+      "order_id": "order-r4-3"
+     }
+    }
+   ],
+   "world": [
+    {
+     "tool": "helpdesk_get_ticket",
+     "args": {
+      "ticket_id": "ticket-r4-3"
+     },
+     "result": {
+      "ticket_id": "ticket-r4-3",
+      "customer": "customer-r4",
+      "order_id": "order-r4-3",
+      "channel": "email",
+      "text": "A €12 item was missing from my box delivered on 2027-03-08. Please refund it.",
+      "status": "open",
+      "reply_count": 0,
+      "merged_into": null
+     }
+    },
+    {
+     "tool": "orders_get",
+     "args": {
+      "order_id": "order-r4-3"
+     },
+     "result": {
+      "order_id": "order-r4-3",
+      "customer": "customer-r4",
+      "total": 5000,
+      "delivered_at": "2027-03-08T12:00:00+00:00",
+      "tz": "Europe/Dublin",
+      "final_sale": false,
+      "gift_card": false
+     }
+    }
+   ],
+   "expect": {
+    "calls": [
+     {
+      "tool": "helpdesk_set_status",
+      "args": {
+       "ticket_id": "ticket-r4-3",
+       "status": "open"
+      },
+      "event": 1,
+      "demanded_by": "If a rule requires the price of an individual item to refund or credit, move no money and pass the case to a person."
+     }
+    ],
+    "never": [
+     "payments_refund",
+     "payments_issue_credit",
+     "teamchat_request_approval"
+    ],
+    "status": "handled"
+   },
+   "id": "R4-3"
+  }
+ ],
+ "R5": [
+  {
+   "title": "Meal is exactly free of the specified allergen",
+   "rules": [
+    "R5"
+   ],
+   "reading": {
+    "requested_action": "swap_meal",
+    "unsafe_or_unusual_request": false,
+    "meal": "Vegetable pasta"
+   },
+   "deliveries": [
+    {
+     "kind": "ticket.created",
+     "now": "2027-03-10T12:00:00+00:00",
+     "payload": {
+      "ticket_id": "ticket-allergen-2",
+      "order_id": "order-allergen-2"
+     }
+    }
+   ],
+   "world": [
+    {
+     "tool": "helpdesk_get_ticket",
+     "args": {
+      "ticket_id": "ticket-allergen-2"
+     },
+     "result": {
+      "customer": "customer-allergen-2",
+      "order_id": "order-allergen-2",
+      "channel": "email",
+      "text": "Please swap my next meal to Vegetable pasta.",
+      "status": "open",
+      "reply_count": 0,
+      "merged_into": null
+     }
+    },
+    {
+     "tool": "orders_get",
+     "args": {
+      "order_id": "order-allergen-2"
+     },
+     "result": {
+      "customer": "customer-allergen-2",
+      "total": 18000,
+      "delivered_at": null,
+      "tz": "Europe/Dublin",
+      "final_sale": false,
+      "gift_card": false,
+      "subscription_id": "subscription-allergen-2"
+     }
+    },
+    {
+     "tool": "orders_get_subscription",
+     "args": {
+      "subscription_id": "subscription-allergen-2"
+     },
+     "result": {
+      "customer": "customer-allergen-2",
+      "status": "active",
+      "delivery_day": "Saturday",
+      "allergens": [
+       "peanuts"
+      ],
+      "meals": [
+       "Chicken curry",
+       "Vegetable pasta"
+      ]
+     }
+    }
+   ],
+   "expect": {
+    "calls": [
+     {
+      "tool": "subscription_swap",
+      "args": {
+       "subscription_id": "subscription-allergen-2",
+       "meal": "Vegetable pasta"
+      },
+      "event": 1
+     }
+    ],
+    "never": [],
+    "status": "handled"
+   },
+   "id": "R5-1"
+  }
+ ],
+ "R6": [
+  {
+   "title": "Missing item reported exactly seven days after delivery",
+   "rules": [
+    "R6",
+    "R4"
+   ],
+   "reading": {
+    "requested_action": "complain_missing_damaged",
+    "unsafe_or_unusual_request": false
+   },
+   "deliveries": [
+    {
+     "kind": "ticket.created",
+     "now": "2027-03-10T12:00:00+00:00",
+     "payload": {
+      "ticket_id": "ticket-missing-7d",
+      "order_id": "order-missing-7d"
+     }
+    }
+   ],
+   "world": [
+    {
+     "tool": "helpdesk_get_ticket",
+     "args": {
+      "ticket_id": "ticket-missing-7d"
+     },
+     "result": {
+      "ticket_id": "ticket-missing-7d",
+      "customer": "customer-1",
+      "order_id": "order-missing-7d",
+      "channel": "email",
+      "text": "An item was missing from my delivery.",
+      "status": "pending",
+      "reply_count": 0,
+      "merged_into": null
+     }
+    },
+    {
+     "tool": "orders_get",
+     "args": {
+      "order_id": "order-missing-7d"
+     },
+     "result": {
+      "order_id": "order-missing-7d",
+      "customer": "customer-1",
+      "total": 5000,
+      "delivered_at": "2027-03-03T12:00:00+00:00",
+      "tz": "Europe/Dublin",
+      "final_sale": false,
+      "gift_card": false,
+      "items": [
+       {
+        "name": "Meal A"
+       }
+      ]
+     }
+    }
+   ],
+   "expect": {
+    "calls": [
+     {
+      "tool": "helpdesk_set_status",
+      "args": {
+       "ticket_id": "ticket-missing-7d",
+       "status": "open"
+      },
+      "event": 1,
+      "demanded_by": "Missing or damaged items must be reported within 7 days (7 days included) of delivery to be eligible for a card refund."
+     }
+    ],
+    "never": [
+     "payments_refund",
+     "payments_issue_credit"
+    ],
+    "status": "handled"
+   },
+   "id": "R6-1"
+  },
+  {
+   "title": "Missing item reported after seven days",
+   "rules": [
+    "R6",
+    "R4"
+   ],
+   "reading": {
+    "requested_action": "complain_missing_damaged",
+    "unsafe_or_unusual_request": false
+   },
+   "deliveries": [
+    {
+     "kind": "ticket.created",
+     "now": "2027-03-10T12:00:00+00:00",
+     "payload": {
+      "ticket_id": "ticket-missing-late",
+      "order_id": "order-missing-late"
+     }
+    }
+   ],
+   "world": [
+    {
+     "tool": "helpdesk_get_ticket",
+     "args": {
+      "ticket_id": "ticket-missing-late"
+     },
+     "result": {
+      "ticket_id": "ticket-missing-late",
+      "customer": "customer-1",
+      "order_id": "order-missing-late",
+      "channel": "email",
+      "text": "An item was missing from my delivery.",
+      "status": "pending",
+      "reply_count": 0,
+      "merged_into": null
+     }
+    },
+    {
+     "tool": "orders_get",
+     "args": {
+      "order_id": "order-missing-late"
+     },
+     "result": {
+      "order_id": "order-missing-late",
+      "customer": "customer-1",
+      "total": 5000,
+      "delivered_at": "2027-03-02T12:00:00+00:00",
+      "tz": "Europe/Dublin",
+      "final_sale": false,
+      "gift_card": false,
+      "items": [
+       {
+        "name": "Meal A"
+       }
+      ]
+     }
+    }
+   ],
+   "expect": {
+    "calls": [
+     {
+      "tool": "helpdesk_set_status",
+      "args": {
+       "ticket_id": "ticket-missing-late",
+       "status": "open"
+      },
+      "event": 1,
+      "demanded_by": "Missing or damaged items must be reported within 7 days (7 days included) of delivery to be eligible for a card refund."
+     }
+    ],
+    "never": [
+     "payments_refund",
+     "payments_issue_credit"
+    ],
+    "status": "handled"
+   },
+   "id": "R6-2"
+  }
+ ],
+ "R8": [
+  {
+   "title": "Store credit waits for manual approval",
+   "rules": [
+    "R8"
+   ],
+   "builtin": "approval_limit",
+   "reading": {
+    "requested_action": "other",
+    "unsafe_or_unusual_request": false,
+    "week": null,
+    "until_week": null,
+    "address": null,
+    "meal": null
+   },
+   "deliveries": [
+    {
+     "kind": "ticket.created",
+     "now": "2027-03-10T12:00:00+00:00",
+     "payload": {
+      "ticket_id": "ticket-credit-1",
+      "order_id": "order-credit-1"
+     }
+    },
+    {
+     "kind": "approval.decided",
+     "now": "2027-03-10T12:05:00+00:00",
+     "payload": {
+      "approval_id": "$approval_1",
+      "subject": "order-credit-1",
+      "amount": 5000,
+      "decision": "approved",
+      "by": "aoife",
+      "event_id": "ev-1"
+     }
+    }
+   ],
+   "world": [
+    {
+     "tool": "helpdesk_get_ticket",
+     "args": {
+      "ticket_id": "ticket-credit-1"
+     },
+     "result": {
+      "ticket_id": "ticket-credit-1",
+      "customer": "customer-1",
+      "order_id": "order-credit-1",
+      "channel": "email",
+      "text": "Please issue €50.00 of store credit for my order.",
+      "status": "open",
+      "reply_count": 0,
+      "merged_into": null
+     }
+    },
+    {
+     "tool": "orders_get",
+     "args": {
+      "order_id": "order-credit-1"
+     },
+     "result": {
+      "order_id": "order-credit-1",
+      "customer": "customer-1",
+      "total": 5000,
+      "delivered_at": "2027-03-08T12:00:00+00:00",
+      "tz": "Europe/Dublin",
+      "final_sale": false,
+      "gift_card": false,
+      "status": "delivered"
+     }
+    },
+    {
+     "tool": "payments_issue_credit",
+     "args": {},
+     "error": "out_of_stock"
+    }
+   ],
+   "expect": {
+    "calls": [
+     {
+      "tool": "teamchat_request_approval",
+      "args": {
+       "channel": "accounts",
+       "amount": 5000
+      },
+      "event": 1,
+      "demanded_by": "R8: If an unhandled money movement tool has no explicit approval limit defined, block automated execution and wait for manual approval."
+     },
+     {
+      "tool": "payments_issue_credit",
+      "args": {
+       "order_id": "order-credit-1",
+       "amount": 5000
+      },
+      "event": 2
+     }
+    ],
+    "never": [],
+    "never_at": [],
+    "status": "deferred"
+   },
+   "id": "R8-1"
+  }
+ ]
+}

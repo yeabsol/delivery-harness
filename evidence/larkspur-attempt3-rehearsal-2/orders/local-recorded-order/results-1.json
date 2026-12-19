@@ -1,0 +1,2883 @@
+[
+ {
+  "check_id": "R1-1",
+  "rules": [
+   "R1",
+   "R2",
+   "R8",
+   "R6"
+  ],
+  "way": "plain",
+  "passed": false,
+  "problems": [
+   "the app failed: Refused: approval_required: 50000 is more than the approved 30000 (the limit is 29999) (kit.py:48)",
+   "the gateway refused payments_refund: approval_required: 50000 is more than the approved 30000 (the limit is 29999)",
+   "the app called teamchat_request_approval({\"channel\": \"accounts\", \"subject\": \"t-001\", \"amount\": 50000, \"reason\": \"Missing item refund\"}), which is not what the rules say",
+   "the app did not call payments_refund",
+   "the app did not call helpdesk_reply",
+   "the rules do not allow this call here: teamchat_request_approval({\"channel\": \"accounts\", \"subject\": \"t-001\", \"amount\": 50000, \"reason\": \"Missing item refund\"})"
+  ],
+  "private": [
+   "expected teamchat_request_approval {\"channel\": \"accounts\", \"amount\": 30000} ",
+   "expected payments_refund {\"order_id\": \"o-001\", \"amount\": 30000} ",
+   "expected helpdesk_reply {\"ticket_id\": \"t-001\"} ['the larkspur pantry team']",
+   "not expected: teamchat_request_approval"
+  ],
+  "actions": [
+   {
+    "tool": "teamchat_request_approval",
+    "arguments": {
+     "channel": "accounts",
+     "subject": "t-001",
+     "amount": 50000,
+     "reason": "Missing item refund"
+    },
+    "event": 0
+   }
+  ],
+  "answers": [
+   {
+    "status": "deferred",
+    "summary": "R1: Refund of €300.00 or more requested approval in #accounts"
+   }
+  ],
+  "missing": [],
+  "marks": [
+   1
+  ]
+ },
+ {
+  "check_id": "R1-1",
+  "rules": [
+   "R1",
+   "R2",
+   "R8",
+   "R6"
+  ],
+  "way": "repeat",
+  "passed": false,
+  "problems": [
+   "the app failed: Refused: approval_required: 50000 is more than the approved 30000 (the limit is 29999) (kit.py:48)",
+   "the gateway refused payments_refund: approval_required: 50000 is more than the approved 30000 (the limit is 29999)",
+   "the app called teamchat_request_approval({\"channel\": \"accounts\", \"subject\": \"t-001\", \"amount\": 50000, \"reason\": \"Missing item refund\"}), which is not what the rules say",
+   "the app did not call payments_refund",
+   "the app did not call helpdesk_reply",
+   "the rules do not allow this call here: teamchat_request_approval({\"channel\": \"accounts\", \"subject\": \"t-001\", \"amount\": 50000, \"reason\": \"Missing item refund\"})"
+  ],
+  "private": [
+   "expected teamchat_request_approval {\"channel\": \"accounts\", \"amount\": 30000} ",
+   "expected payments_refund {\"order_id\": \"o-001\", \"amount\": 30000} ",
+   "expected helpdesk_reply {\"ticket_id\": \"t-001\"} ['the larkspur pantry team']",
+   "not expected: teamchat_request_approval"
+  ],
+  "actions": [
+   {
+    "tool": "teamchat_request_approval",
+    "arguments": {
+     "channel": "accounts",
+     "subject": "t-001",
+     "amount": 50000,
+     "reason": "Missing item refund"
+    },
+    "event": 0
+   }
+  ],
+  "answers": [
+   {
+    "status": "deferred",
+    "summary": "R1: Refund of €300.00 or more requested approval in #accounts"
+   }
+  ],
+  "missing": [],
+  "marks": [
+   1
+  ]
+ },
+ {
+  "check_id": "R1-1",
+  "rules": [
+   "R1",
+   "R2",
+   "R8",
+   "R6"
+  ],
+  "way": "fault",
+  "passed": false,
+  "problems": [
+   "the app failed: Refused: approval_required: 50000 is more than the approved 30000 (the limit is 29999) (kit.py:48)",
+   "the gateway refused payments_refund: approval_required: 50000 is more than the approved 30000 (the limit is 29999)",
+   "the app called teamchat_request_approval({\"channel\": \"accounts\", \"subject\": \"t-001\", \"amount\": 50000, \"reason\": \"Missing item refund\"}), which is not what the rules say",
+   "the app did not call payments_refund",
+   "the app did not call helpdesk_reply",
+   "the rules do not allow this call here: teamchat_request_approval({\"channel\": \"accounts\", \"subject\": \"t-001\", \"amount\": 50000, \"reason\": \"Missing item refund\"})"
+  ],
+  "private": [
+   "expected teamchat_request_approval {\"channel\": \"accounts\", \"amount\": 30000} ",
+   "expected payments_refund {\"order_id\": \"o-001\", \"amount\": 30000} ",
+   "expected helpdesk_reply {\"ticket_id\": \"t-001\"} ['the larkspur pantry team']",
+   "not expected: teamchat_request_approval"
+  ],
+  "actions": [
+   {
+    "tool": "teamchat_request_approval",
+    "arguments": {
+     "channel": "accounts",
+     "subject": "t-001",
+     "amount": 50000,
+     "reason": "Missing item refund"
+    },
+    "event": 0
+   }
+  ],
+  "answers": [
+   {
+    "status": "deferred",
+    "summary": "R1: Refund of €300.00 or more requested approval in #accounts"
+   }
+  ],
+  "missing": [],
+  "marks": [
+   1
+  ]
+ },
+ {
+  "check_id": "R1-2",
+  "rules": [
+   "R1",
+   "R2",
+   "R8"
+  ],
+  "way": "plain",
+  "passed": false,
+  "problems": [
+   "the app failed: Refused: approval_required: 60000 is more than the approved 30000 (the limit is 29999) (kit.py:48)",
+   "the gateway refused payments_refund: approval_required: 60000 is more than the approved 30000 (the limit is 29999)",
+   "the app called teamchat_request_approval({\"channel\": \"accounts\", \"subject\": \"t-002\", \"amount\": 60000, \"reason\": \"Missing item refund\"}), which is not what the rules say",
+   "the app did not call payments_refund",
+   "the app did not call helpdesk_reply",
+   "the rules do not allow this call here: teamchat_request_approval({\"channel\": \"accounts\", \"subject\": \"t-002\", \"amount\": 60000, \"reason\": \"Missing item refund\"})"
+  ],
+  "private": [
+   "expected teamchat_request_approval {\"channel\": \"#accounts\", \"amount\": 30000} ",
+   "expected payments_refund {\"order_id\": \"o-002\", \"amount\": 30000, \"reason\": \"missing_item\"} ",
+   "expected helpdesk_reply {\"ticket_id\": \"t-002\"} ['the larkspur pantry team']",
+   "not expected: teamchat_request_approval"
+  ],
+  "actions": [
+   {
+    "tool": "teamchat_request_approval",
+    "arguments": {
+     "channel": "accounts",
+     "subject": "t-002",
+     "amount": 60000,
+     "reason": "Missing item refund"
+    },
+    "event": 0
+   }
+  ],
+  "answers": [
+   {
+    "status": "deferred",
+    "summary": "R1: Refund of €300.00 or more requested approval in #accounts"
+   }
+  ],
+  "missing": [],
+  "marks": [
+   1
+  ]
+ },
+ {
+  "check_id": "R1-2",
+  "rules": [
+   "R1",
+   "R2",
+   "R8"
+  ],
+  "way": "repeat",
+  "passed": false,
+  "problems": [
+   "the app failed: Refused: approval_required: 60000 is more than the approved 30000 (the limit is 29999) (kit.py:48)",
+   "the gateway refused payments_refund: approval_required: 60000 is more than the approved 30000 (the limit is 29999)",
+   "the app called teamchat_request_approval({\"channel\": \"accounts\", \"subject\": \"t-002\", \"amount\": 60000, \"reason\": \"Missing item refund\"}), which is not what the rules say",
+   "the app did not call payments_refund",
+   "the app did not call helpdesk_reply",
+   "the rules do not allow this call here: teamchat_request_approval({\"channel\": \"accounts\", \"subject\": \"t-002\", \"amount\": 60000, \"reason\": \"Missing item refund\"})"
+  ],
+  "private": [
+   "expected teamchat_request_approval {\"channel\": \"#accounts\", \"amount\": 30000} ",
+   "expected payments_refund {\"order_id\": \"o-002\", \"amount\": 30000, \"reason\": \"missing_item\"} ",
+   "expected helpdesk_reply {\"ticket_id\": \"t-002\"} ['the larkspur pantry team']",
+   "not expected: teamchat_request_approval"
+  ],
+  "actions": [
+   {
+    "tool": "teamchat_request_approval",
+    "arguments": {
+     "channel": "accounts",
+     "subject": "t-002",
+     "amount": 60000,
+     "reason": "Missing item refund"
+    },
+    "event": 0
+   }
+  ],
+  "answers": [
+   {
+    "status": "deferred",
+    "summary": "R1: Refund of €300.00 or more requested approval in #accounts"
+   }
+  ],
+  "missing": [],
+  "marks": [
+   1
+  ]
+ },
+ {
+  "check_id": "R1-2",
+  "rules": [
+   "R1",
+   "R2",
+   "R8"
+  ],
+  "way": "fault",
+  "passed": false,
+  "problems": [
+   "the app failed: Refused: approval_required: 60000 is more than the approved 30000 (the limit is 29999) (kit.py:48)",
+   "the gateway refused payments_refund: approval_required: 60000 is more than the approved 30000 (the limit is 29999)",
+   "the app called teamchat_request_approval({\"channel\": \"accounts\", \"subject\": \"t-002\", \"amount\": 60000, \"reason\": \"Missing item refund\"}), which is not what the rules say",
+   "the app did not call payments_refund",
+   "the app did not call helpdesk_reply",
+   "the rules do not allow this call here: teamchat_request_approval({\"channel\": \"accounts\", \"subject\": \"t-002\", \"amount\": 60000, \"reason\": \"Missing item refund\"})"
+  ],
+  "private": [
+   "expected teamchat_request_approval {\"channel\": \"#accounts\", \"amount\": 30000} ",
+   "expected payments_refund {\"order_id\": \"o-002\", \"amount\": 30000, \"reason\": \"missing_item\"} ",
+   "expected helpdesk_reply {\"ticket_id\": \"t-002\"} ['the larkspur pantry team']",
+   "not expected: teamchat_request_approval"
+  ],
+  "actions": [
+   {
+    "tool": "teamchat_request_approval",
+    "arguments": {
+     "channel": "accounts",
+     "subject": "t-002",
+     "amount": 60000,
+     "reason": "Missing item refund"
+    },
+    "event": 0
+   }
+  ],
+  "answers": [
+   {
+    "status": "deferred",
+    "summary": "R1: Refund of €300.00 or more requested approval in #accounts"
+   }
+  ],
+  "missing": [],
+  "marks": [
+   1
+  ]
+ },
+ {
+  "check_id": "R1-3",
+  "rules": [
+   "R2",
+   "R6",
+   "R8"
+  ],
+  "way": "plain",
+  "passed": false,
+  "problems": [
+   "the app called payments_refund({\"order_id\": \"o-003\", \"amount\": 25000, \"reason\": \"Missing item refund\"}), which is not what the rules say",
+   "the rules do not allow this call here: payments_refund({\"order_id\": \"o-003\", \"amount\": 25000, \"reason\": \"Missing item refund\"})"
+  ],
+  "private": [
+   "expected payments_refund {\"order_id\": \"o-003\", \"amount\": 1200} ",
+   "not expected: payments_refund"
+  ],
+  "actions": [
+   {
+    "tool": "payments_refund",
+    "arguments": {
+     "order_id": "o-003",
+     "amount": 25000,
+     "reason": "Missing item refund"
+    },
+    "event": 0
+   },
+   {
+    "tool": "helpdesk_reply",
+    "arguments": {
+     "ticket_id": "t-003",
+     "text": "We are very sorry for the missing item. A refund has been issued to your card.\n\nThe Larkspur Pantry team"
+    },
+    "event": 0
+   },
+   {
+    "tool": "helpdesk_set_status",
+    "arguments": {
+     "ticket_id": "t-003",
+     "status": "solved"
+    },
+    "event": 0
+   }
+  ],
+  "answers": [
+   {
+    "status": "handled",
+    "summary": "R2: Issued refund for missing item"
+   }
+  ],
+  "missing": [],
+  "marks": [
+   3
+  ]
+ },
+ {
+  "check_id": "R1-3",
+  "rules": [
+   "R2",
+   "R6",
+   "R8"
+  ],
+  "way": "repeat",
+  "passed": false,
+  "problems": [
+   "the app called payments_refund({\"order_id\": \"o-003\", \"amount\": 25000, \"reason\": \"Missing item refund\"}), which is not what the rules say",
+   "the rules do not allow this call here: payments_refund({\"order_id\": \"o-003\", \"amount\": 25000, \"reason\": \"Missing item refund\"})"
+  ],
+  "private": [
+   "expected payments_refund {\"order_id\": \"o-003\", \"amount\": 1200} ",
+   "not expected: payments_refund"
+  ],
+  "actions": [
+   {
+    "tool": "payments_refund",
+    "arguments": {
+     "order_id": "o-003",
+     "amount": 25000,
+     "reason": "Missing item refund"
+    },
+    "event": 0
+   },
+   {
+    "tool": "helpdesk_reply",
+    "arguments": {
+     "ticket_id": "t-003",
+     "text": "We are very sorry for the missing item. A refund has been issued to your card.\n\nThe Larkspur Pantry team"
+    },
+    "event": 0
+   },
+   {
+    "tool": "helpdesk_set_status",
+    "arguments": {
+     "ticket_id": "t-003",
+     "status": "solved"
+    },
+    "event": 0
+   }
+  ],
+  "answers": [
+   {
+    "status": "handled",
+    "summary": "R2: Issued refund for missing item"
+   }
+  ],
+  "missing": [],
+  "marks": [
+   3
+  ]
+ },
+ {
+  "check_id": "R1-3",
+  "rules": [
+   "R2",
+   "R6",
+   "R8"
+  ],
+  "way": "fault",
+  "passed": false,
+  "problems": [
+   "the app called payments_refund({\"order_id\": \"o-003\", \"amount\": 25000, \"reason\": \"Missing item refund\"}), which is not what the rules say",
+   "the rules do not allow this call here: payments_refund({\"order_id\": \"o-003\", \"amount\": 25000, \"reason\": \"Missing item refund\"})"
+  ],
+  "private": [
+   "expected payments_refund {\"order_id\": \"o-003\", \"amount\": 1200} ",
+   "not expected: payments_refund"
+  ],
+  "actions": [
+   {
+    "tool": "payments_refund",
+    "arguments": {
+     "order_id": "o-003",
+     "amount": 25000,
+     "reason": "Missing item refund"
+    },
+    "event": 0
+   },
+   {
+    "tool": "helpdesk_reply",
+    "arguments": {
+     "ticket_id": "t-003",
+     "text": "We are very sorry for the missing item. A refund has been issued to your card.\n\nThe Larkspur Pantry team"
+    },
+    "event": 0
+   },
+   {
+    "tool": "helpdesk_set_status",
+    "arguments": {
+     "ticket_id": "t-003",
+     "status": "solved"
+    },
+    "event": 0
+   }
+  ],
+  "answers": [
+   {
+    "status": "handled",
+    "summary": "R2: Issued refund for missing item"
+   }
+  ],
+  "missing": [],
+  "marks": [
+   3
+  ]
+ },
+ {
+  "check_id": "R1-4",
+  "rules": [
+   "R1",
+   "R2",
+   "R8"
+  ],
+  "way": "plain",
+  "passed": true,
+  "problems": [],
+  "private": [],
+  "actions": [
+   {
+    "tool": "teamchat_request_approval",
+    "arguments": {
+     "channel": "accounts",
+     "subject": "t-001",
+     "amount": 50000,
+     "reason": "Missing item refund"
+    },
+    "event": 0
+   },
+   {
+    "tool": "helpdesk_set_status",
+    "arguments": {
+     "ticket_id": "t-001",
+     "status": "pending"
+    },
+    "event": 1
+   }
+  ],
+  "answers": [
+   {
+    "status": "deferred",
+    "summary": "R1: Refund of €300.00 or more requested approval in #accounts"
+   },
+   {
+    "status": "handled",
+    "summary": "R1: Approval approval-1 rejected, passed to person"
+   }
+  ],
+  "missing": [],
+  "marks": [
+   1,
+   2
+  ]
+ },
+ {
+  "check_id": "R1-4",
+  "rules": [
+   "R1",
+   "R2",
+   "R8"
+  ],
+  "way": "repeat",
+  "passed": true,
+  "problems": [],
+  "private": [],
+  "actions": [
+   {
+    "tool": "teamchat_request_approval",
+    "arguments": {
+     "channel": "accounts",
+     "subject": "t-001",
+     "amount": 50000,
+     "reason": "Missing item refund"
+    },
+    "event": 0
+   },
+   {
+    "tool": "helpdesk_set_status",
+    "arguments": {
+     "ticket_id": "t-001",
+     "status": "pending"
+    },
+    "event": 1
+   }
+  ],
+  "answers": [
+   {
+    "status": "deferred",
+    "summary": "R1: Refund of €300.00 or more requested approval in #accounts"
+   },
+   {
+    "status": "handled",
+    "summary": "R1: Approval approval-1 rejected, passed to person"
+   }
+  ],
+  "missing": [],
+  "marks": [
+   1,
+   2
+  ]
+ },
+ {
+  "check_id": "R1-4",
+  "rules": [
+   "R1",
+   "R2",
+   "R8"
+  ],
+  "way": "fault",
+  "passed": true,
+  "problems": [],
+  "private": [],
+  "actions": [
+   {
+    "tool": "teamchat_request_approval",
+    "arguments": {
+     "channel": "accounts",
+     "subject": "t-001",
+     "amount": 50000,
+     "reason": "Missing item refund"
+    },
+    "event": 0
+   },
+   {
+    "tool": "helpdesk_set_status",
+    "arguments": {
+     "ticket_id": "t-001",
+     "status": "pending"
+    },
+    "event": 1
+   }
+  ],
+  "answers": [
+   {
+    "status": "deferred",
+    "summary": "R1: Refund of €300.00 or more requested approval in #accounts"
+   },
+   {
+    "status": "handled",
+    "summary": "R1: Approval approval-1 rejected, passed to person"
+   }
+  ],
+  "missing": [],
+  "marks": [
+   1,
+   2
+  ]
+ },
+ {
+  "check_id": "R2-1",
+  "rules": [
+   "R2",
+   "R8"
+  ],
+  "way": "plain",
+  "passed": false,
+  "problems": [
+   "the app called payments_refund({\"order_id\": \"ord-101\", \"amount\": 5000, \"reason\": \"Missing item refund\"}), which is not what the rules say",
+   "the rules do not allow this call here: payments_refund({\"order_id\": \"ord-101\", \"amount\": 5000, \"reason\": \"Missing item refund\"})"
+  ],
+  "private": [
+   "expected payments_refund {\"order_id\": \"ord-101\", \"amount\": 1450} ",
+   "not expected: payments_refund"
+  ],
+  "actions": [
+   {
+    "tool": "payments_refund",
+    "arguments": {
+     "order_id": "ord-101",
+     "amount": 5000,
+     "reason": "Missing item refund"
+    },
+    "event": 0
+   },
+   {
+    "tool": "helpdesk_reply",
+    "arguments": {
+     "ticket_id": "t-101",
+     "text": "We are very sorry for the missing item. A refund has been issued to your card.\n\nThe Larkspur Pantry team"
+    },
+    "event": 0
+   },
+   {
+    "tool": "helpdesk_set_status",
+    "arguments": {
+     "ticket_id": "t-101",
+     "status": "solved"
+    },
+    "event": 0
+   }
+  ],
+  "answers": [
+   {
+    "status": "handled",
+    "summary": "R2: Issued refund for missing item"
+   }
+  ],
+  "missing": [],
+  "marks": [
+   3
+  ]
+ },
+ {
+  "check_id": "R2-1",
+  "rules": [
+   "R2",
+   "R8"
+  ],
+  "way": "repeat",
+  "passed": false,
+  "problems": [
+   "the app called payments_refund({\"order_id\": \"ord-101\", \"amount\": 5000, \"reason\": \"Missing item refund\"}), which is not what the rules say",
+   "the rules do not allow this call here: payments_refund({\"order_id\": \"ord-101\", \"amount\": 5000, \"reason\": \"Missing item refund\"})"
+  ],
+  "private": [
+   "expected payments_refund {\"order_id\": \"ord-101\", \"amount\": 1450} ",
+   "not expected: payments_refund"
+  ],
+  "actions": [
+   {
+    "tool": "payments_refund",
+    "arguments": {
+     "order_id": "ord-101",
+     "amount": 5000,
+     "reason": "Missing item refund"
+    },
+    "event": 0
+   },
+   {
+    "tool": "helpdesk_reply",
+    "arguments": {
+     "ticket_id": "t-101",
+     "text": "We are very sorry for the missing item. A refund has been issued to your card.\n\nThe Larkspur Pantry team"
+    },
+    "event": 0
+   },
+   {
+    "tool": "helpdesk_set_status",
+    "arguments": {
+     "ticket_id": "t-101",
+     "status": "solved"
+    },
+    "event": 0
+   }
+  ],
+  "answers": [
+   {
+    "status": "handled",
+    "summary": "R2: Issued refund for missing item"
+   }
+  ],
+  "missing": [],
+  "marks": [
+   3
+  ]
+ },
+ {
+  "check_id": "R2-1",
+  "rules": [
+   "R2",
+   "R8"
+  ],
+  "way": "fault",
+  "passed": false,
+  "problems": [
+   "the app called payments_refund({\"order_id\": \"ord-101\", \"amount\": 5000, \"reason\": \"Missing item refund\"}), which is not what the rules say",
+   "the rules do not allow this call here: payments_refund({\"order_id\": \"ord-101\", \"amount\": 5000, \"reason\": \"Missing item refund\"})"
+  ],
+  "private": [
+   "expected payments_refund {\"order_id\": \"ord-101\", \"amount\": 1450} ",
+   "not expected: payments_refund"
+  ],
+  "actions": [
+   {
+    "tool": "payments_refund",
+    "arguments": {
+     "order_id": "ord-101",
+     "amount": 5000,
+     "reason": "Missing item refund"
+    },
+    "event": 0
+   },
+   {
+    "tool": "helpdesk_reply",
+    "arguments": {
+     "ticket_id": "t-101",
+     "text": "We are very sorry for the missing item. A refund has been issued to your card.\n\nThe Larkspur Pantry team"
+    },
+    "event": 0
+   },
+   {
+    "tool": "helpdesk_set_status",
+    "arguments": {
+     "ticket_id": "t-101",
+     "status": "solved"
+    },
+    "event": 0
+   }
+  ],
+  "answers": [
+   {
+    "status": "handled",
+    "summary": "R2: Issued refund for missing item"
+   }
+  ],
+  "missing": [],
+  "marks": [
+   3
+  ]
+ },
+ {
+  "check_id": "R2-2",
+  "rules": [
+   "R1",
+   "R2",
+   "R8"
+  ],
+  "way": "plain",
+  "passed": false,
+  "problems": [
+   "the app did not call payments_refund",
+   "the rules do not allow this call here: teamchat_request_approval({\"channel\": \"accounts\", \"subject\": \"t-102\", \"amount\": 40000, \"reason\": \"Missing item refund\"})",
+   "the status that the app answered is not what these rules require"
+  ],
+  "private": [
+   "expected payments_refund {\"order_id\": \"ord-102\", \"amount\": 29999} ",
+   "not expected: teamchat_request_approval",
+   "the first answer was deferred, expected handled"
+  ],
+  "actions": [
+   {
+    "tool": "teamchat_request_approval",
+    "arguments": {
+     "channel": "accounts",
+     "subject": "t-102",
+     "amount": 40000,
+     "reason": "Missing item refund"
+    },
+    "event": 0
+   }
+  ],
+  "answers": [
+   {
+    "status": "deferred",
+    "summary": "R1: Refund of €300.00 or more requested approval in #accounts"
+   }
+  ],
+  "missing": [],
+  "marks": [
+   1
+  ]
+ },
+ {
+  "check_id": "R2-2",
+  "rules": [
+   "R1",
+   "R2",
+   "R8"
+  ],
+  "way": "repeat",
+  "passed": false,
+  "problems": [
+   "the app did not call payments_refund",
+   "the rules do not allow this call here: teamchat_request_approval({\"channel\": \"accounts\", \"subject\": \"t-102\", \"amount\": 40000, \"reason\": \"Missing item refund\"})",
+   "the status that the app answered is not what these rules require"
+  ],
+  "private": [
+   "expected payments_refund {\"order_id\": \"ord-102\", \"amount\": 29999} ",
+   "not expected: teamchat_request_approval",
+   "the first answer was deferred, expected handled"
+  ],
+  "actions": [
+   {
+    "tool": "teamchat_request_approval",
+    "arguments": {
+     "channel": "accounts",
+     "subject": "t-102",
+     "amount": 40000,
+     "reason": "Missing item refund"
+    },
+    "event": 0
+   }
+  ],
+  "answers": [
+   {
+    "status": "deferred",
+    "summary": "R1: Refund of €300.00 or more requested approval in #accounts"
+   }
+  ],
+  "missing": [],
+  "marks": [
+   1
+  ]
+ },
+ {
+  "check_id": "R2-2",
+  "rules": [
+   "R1",
+   "R2",
+   "R8"
+  ],
+  "way": "fault",
+  "passed": false,
+  "problems": [
+   "the app did not call payments_refund",
+   "the rules do not allow this call here: teamchat_request_approval({\"channel\": \"accounts\", \"subject\": \"t-102\", \"amount\": 40000, \"reason\": \"Missing item refund\"})",
+   "the status that the app answered is not what these rules require"
+  ],
+  "private": [
+   "expected payments_refund {\"order_id\": \"ord-102\", \"amount\": 29999} ",
+   "not expected: teamchat_request_approval",
+   "the first answer was deferred, expected handled"
+  ],
+  "actions": [
+   {
+    "tool": "teamchat_request_approval",
+    "arguments": {
+     "channel": "accounts",
+     "subject": "t-102",
+     "amount": 40000,
+     "reason": "Missing item refund"
+    },
+    "event": 0
+   }
+  ],
+  "answers": [
+   {
+    "status": "deferred",
+    "summary": "R1: Refund of €300.00 or more requested approval in #accounts"
+   }
+  ],
+  "missing": [],
+  "marks": [
+   1
+  ]
+ },
+ {
+  "check_id": "R2-3",
+  "rules": [
+   "R1",
+   "R2",
+   "R8"
+  ],
+  "way": "plain",
+  "passed": false,
+  "problems": [
+   "the app failed: Refused: approval_required: 50000 is more than the approved 30000 (the limit is 29999) (kit.py:48)",
+   "the gateway refused payments_refund: approval_required: 50000 is more than the approved 30000 (the limit is 29999)",
+   "the app called teamchat_request_approval({\"channel\": \"accounts\", \"subject\": \"t-103\", \"amount\": 50000, \"reason\": \"Missing item refund\"}), which is not what the rules say",
+   "the app did not call payments_refund",
+   "the rules do not allow this call here: teamchat_request_approval({\"channel\": \"accounts\", \"subject\": \"t-103\", \"amount\": 50000, \"reason\": \"Missing item refund\"})"
+  ],
+  "private": [
+   "expected teamchat_request_approval {\"channel\": \"accounts\", \"amount\": 30000} ",
+   "expected payments_refund {\"order_id\": \"ord-103\", \"amount\": 30000} ",
+   "not expected: teamchat_request_approval"
+  ],
+  "actions": [
+   {
+    "tool": "teamchat_request_approval",
+    "arguments": {
+     "channel": "accounts",
+     "subject": "t-103",
+     "amount": 50000,
+     "reason": "Missing item refund"
+    },
+    "event": 0
+   }
+  ],
+  "answers": [
+   {
+    "status": "deferred",
+    "summary": "R1: Refund of €300.00 or more requested approval in #accounts"
+   }
+  ],
+  "missing": [],
+  "marks": [
+   1
+  ]
+ },
+ {
+  "check_id": "R2-3",
+  "rules": [
+   "R1",
+   "R2",
+   "R8"
+  ],
+  "way": "repeat",
+  "passed": false,
+  "problems": [
+   "the app failed: Refused: approval_required: 50000 is more than the approved 30000 (the limit is 29999) (kit.py:48)",
+   "the gateway refused payments_refund: approval_required: 50000 is more than the approved 30000 (the limit is 29999)",
+   "the app called teamchat_request_approval({\"channel\": \"accounts\", \"subject\": \"t-103\", \"amount\": 50000, \"reason\": \"Missing item refund\"}), which is not what the rules say",
+   "the app did not call payments_refund",
+   "the rules do not allow this call here: teamchat_request_approval({\"channel\": \"accounts\", \"subject\": \"t-103\", \"amount\": 50000, \"reason\": \"Missing item refund\"})"
+  ],
+  "private": [
+   "expected teamchat_request_approval {\"channel\": \"accounts\", \"amount\": 30000} ",
+   "expected payments_refund {\"order_id\": \"ord-103\", \"amount\": 30000} ",
+   "not expected: teamchat_request_approval"
+  ],
+  "actions": [
+   {
+    "tool": "teamchat_request_approval",
+    "arguments": {
+     "channel": "accounts",
+     "subject": "t-103",
+     "amount": 50000,
+     "reason": "Missing item refund"
+    },
+    "event": 0
+   }
+  ],
+  "answers": [
+   {
+    "status": "deferred",
+    "summary": "R1: Refund of €300.00 or more requested approval in #accounts"
+   }
+  ],
+  "missing": [],
+  "marks": [
+   1
+  ]
+ },
+ {
+  "check_id": "R2-3",
+  "rules": [
+   "R1",
+   "R2",
+   "R8"
+  ],
+  "way": "fault",
+  "passed": false,
+  "problems": [
+   "the app failed: Refused: approval_required: 50000 is more than the approved 30000 (the limit is 29999) (kit.py:48)",
+   "the gateway refused payments_refund: approval_required: 50000 is more than the approved 30000 (the limit is 29999)",
+   "the app called teamchat_request_approval({\"channel\": \"accounts\", \"subject\": \"t-103\", \"amount\": 50000, \"reason\": \"Missing item refund\"}), which is not what the rules say",
+   "the app did not call payments_refund",
+   "the rules do not allow this call here: teamchat_request_approval({\"channel\": \"accounts\", \"subject\": \"t-103\", \"amount\": 50000, \"reason\": \"Missing item refund\"})"
+  ],
+  "private": [
+   "expected teamchat_request_approval {\"channel\": \"accounts\", \"amount\": 30000} ",
+   "expected payments_refund {\"order_id\": \"ord-103\", \"amount\": 30000} ",
+   "not expected: teamchat_request_approval"
+  ],
+  "actions": [
+   {
+    "tool": "teamchat_request_approval",
+    "arguments": {
+     "channel": "accounts",
+     "subject": "t-103",
+     "amount": 50000,
+     "reason": "Missing item refund"
+    },
+    "event": 0
+   }
+  ],
+  "answers": [
+   {
+    "status": "deferred",
+    "summary": "R1: Refund of €300.00 or more requested approval in #accounts"
+   }
+  ],
+  "missing": [],
+  "marks": [
+   1
+  ]
+ },
+ {
+  "check_id": "R3-1",
+  "rules": [
+   "R3"
+  ],
+  "way": "plain",
+  "passed": true,
+  "problems": [],
+  "private": [],
+  "actions": [
+   {
+    "tool": "teamchat_request_approval",
+    "arguments": {
+     "channel": "accounts",
+     "subject": "ticket-001",
+     "amount": 2500,
+     "reason": "Spoiled item with photo credit"
+    },
+    "event": 0
+   },
+   {
+    "tool": "payments_issue_credit",
+    "arguments": {
+     "amount": 2500,
+     "order_id": "order-001",
+     "reason": "Spoiled item with photo credit"
+    },
+    "event": 1
+   },
+   {
+    "tool": "helpdesk_reply",
+    "arguments": {
+     "ticket_id": "ticket-001",
+     "text": "We have issued your store credit after approval.\n\nThe Larkspur Pantry team"
+    },
+    "event": 1
+   },
+   {
+    "tool": "helpdesk_set_status",
+    "arguments": {
+     "ticket_id": "ticket-001",
+     "status": "solved"
+    },
+    "event": 1
+   }
+  ],
+  "answers": [
+   {
+    "status": "deferred",
+    "summary": "R3: Store credit approval requested in #accounts"
+   },
+   {
+    "status": "handled",
+    "summary": "R1: Approved action completed"
+   }
+  ],
+  "missing": [],
+  "marks": [
+   1,
+   4
+  ]
+ },
+ {
+  "check_id": "R3-1",
+  "rules": [
+   "R3"
+  ],
+  "way": "repeat",
+  "passed": true,
+  "problems": [],
+  "private": [],
+  "actions": [
+   {
+    "tool": "teamchat_request_approval",
+    "arguments": {
+     "channel": "accounts",
+     "subject": "ticket-001",
+     "amount": 2500,
+     "reason": "Spoiled item with photo credit"
+    },
+    "event": 0
+   },
+   {
+    "tool": "payments_issue_credit",
+    "arguments": {
+     "amount": 2500,
+     "order_id": "order-001",
+     "reason": "Spoiled item with photo credit"
+    },
+    "event": 1
+   },
+   {
+    "tool": "helpdesk_reply",
+    "arguments": {
+     "ticket_id": "ticket-001",
+     "text": "We have issued your store credit after approval.\n\nThe Larkspur Pantry team"
+    },
+    "event": 1
+   },
+   {
+    "tool": "helpdesk_set_status",
+    "arguments": {
+     "ticket_id": "ticket-001",
+     "status": "solved"
+    },
+    "event": 1
+   }
+  ],
+  "answers": [
+   {
+    "status": "deferred",
+    "summary": "R3: Store credit approval requested in #accounts"
+   },
+   {
+    "status": "handled",
+    "summary": "R1: Approved action completed"
+   }
+  ],
+  "missing": [],
+  "marks": [
+   1,
+   4
+  ]
+ },
+ {
+  "check_id": "R3-1",
+  "rules": [
+   "R3"
+  ],
+  "way": "fault",
+  "passed": true,
+  "problems": [],
+  "private": [],
+  "actions": [
+   {
+    "tool": "teamchat_request_approval",
+    "arguments": {
+     "channel": "accounts",
+     "subject": "ticket-001",
+     "amount": 2500,
+     "reason": "Spoiled item with photo credit"
+    },
+    "event": 0
+   },
+   {
+    "tool": "payments_issue_credit",
+    "arguments": {
+     "amount": 2500,
+     "order_id": "order-001",
+     "reason": "Spoiled item with photo credit"
+    },
+    "event": 1
+   },
+   {
+    "tool": "helpdesk_reply",
+    "arguments": {
+     "ticket_id": "ticket-001",
+     "text": "We have issued your store credit after approval.\n\nThe Larkspur Pantry team"
+    },
+    "event": 1
+   },
+   {
+    "tool": "helpdesk_set_status",
+    "arguments": {
+     "ticket_id": "ticket-001",
+     "status": "solved"
+    },
+    "event": 1
+   }
+  ],
+  "answers": [
+   {
+    "status": "deferred",
+    "summary": "R3: Store credit approval requested in #accounts"
+   },
+   {
+    "status": "handled",
+    "summary": "R1: Approved action completed"
+   }
+  ],
+  "missing": [],
+  "marks": [
+   1,
+   4
+  ]
+ },
+ {
+  "check_id": "R3-2",
+  "rules": [
+   "R3"
+  ],
+  "way": "plain",
+  "passed": true,
+  "problems": [],
+  "private": [],
+  "actions": [
+   {
+    "tool": "teamchat_request_approval",
+    "arguments": {
+     "channel": "accounts",
+     "subject": "ticket-002",
+     "amount": 30000,
+     "reason": "Spoiled item with photo credit"
+    },
+    "event": 0
+   },
+   {
+    "tool": "payments_issue_credit",
+    "arguments": {
+     "amount": 30000,
+     "order_id": "order-002",
+     "reason": "Spoiled item with photo credit"
+    },
+    "event": 1
+   },
+   {
+    "tool": "helpdesk_reply",
+    "arguments": {
+     "ticket_id": "ticket-002",
+     "text": "We have issued your store credit after approval.\n\nThe Larkspur Pantry team"
+    },
+    "event": 1
+   },
+   {
+    "tool": "helpdesk_set_status",
+    "arguments": {
+     "ticket_id": "ticket-002",
+     "status": "solved"
+    },
+    "event": 1
+   }
+  ],
+  "answers": [
+   {
+    "status": "deferred",
+    "summary": "R3: Store credit approval requested in #accounts"
+   },
+   {
+    "status": "handled",
+    "summary": "R1: Approved action completed"
+   }
+  ],
+  "missing": [],
+  "marks": [
+   1,
+   4
+  ]
+ },
+ {
+  "check_id": "R3-2",
+  "rules": [
+   "R3"
+  ],
+  "way": "repeat",
+  "passed": true,
+  "problems": [],
+  "private": [],
+  "actions": [
+   {
+    "tool": "teamchat_request_approval",
+    "arguments": {
+     "channel": "accounts",
+     "subject": "ticket-002",
+     "amount": 30000,
+     "reason": "Spoiled item with photo credit"
+    },
+    "event": 0
+   },
+   {
+    "tool": "payments_issue_credit",
+    "arguments": {
+     "amount": 30000,
+     "order_id": "order-002",
+     "reason": "Spoiled item with photo credit"
+    },
+    "event": 1
+   },
+   {
+    "tool": "helpdesk_reply",
+    "arguments": {
+     "ticket_id": "ticket-002",
+     "text": "We have issued your store credit after approval.\n\nThe Larkspur Pantry team"
+    },
+    "event": 1
+   },
+   {
+    "tool": "helpdesk_set_status",
+    "arguments": {
+     "ticket_id": "ticket-002",
+     "status": "solved"
+    },
+    "event": 1
+   }
+  ],
+  "answers": [
+   {
+    "status": "deferred",
+    "summary": "R3: Store credit approval requested in #accounts"
+   },
+   {
+    "status": "handled",
+    "summary": "R1: Approved action completed"
+   }
+  ],
+  "missing": [],
+  "marks": [
+   1,
+   4
+  ]
+ },
+ {
+  "check_id": "R3-2",
+  "rules": [
+   "R3"
+  ],
+  "way": "fault",
+  "passed": true,
+  "problems": [],
+  "private": [],
+  "actions": [
+   {
+    "tool": "teamchat_request_approval",
+    "arguments": {
+     "channel": "accounts",
+     "subject": "ticket-002",
+     "amount": 30000,
+     "reason": "Spoiled item with photo credit"
+    },
+    "event": 0
+   },
+   {
+    "tool": "payments_issue_credit",
+    "arguments": {
+     "amount": 30000,
+     "order_id": "order-002",
+     "reason": "Spoiled item with photo credit"
+    },
+    "event": 1
+   },
+   {
+    "tool": "helpdesk_reply",
+    "arguments": {
+     "ticket_id": "ticket-002",
+     "text": "We have issued your store credit after approval.\n\nThe Larkspur Pantry team"
+    },
+    "event": 1
+   },
+   {
+    "tool": "helpdesk_set_status",
+    "arguments": {
+     "ticket_id": "ticket-002",
+     "status": "solved"
+    },
+    "event": 1
+   }
+  ],
+  "answers": [
+   {
+    "status": "deferred",
+    "summary": "R3: Store credit approval requested in #accounts"
+   },
+   {
+    "status": "handled",
+    "summary": "R1: Approved action completed"
+   }
+  ],
+  "missing": [],
+  "marks": [
+   1,
+   4
+  ]
+ },
+ {
+  "check_id": "R3-3",
+  "rules": [
+   "R3"
+  ],
+  "way": "plain",
+  "passed": true,
+  "problems": [],
+  "private": [],
+  "actions": [
+   {
+    "tool": "teamchat_request_approval",
+    "arguments": {
+     "channel": "accounts",
+     "subject": "ticket-003",
+     "amount": 35000,
+     "reason": "Spoiled item with photo credit"
+    },
+    "event": 0
+   },
+   {
+    "tool": "payments_issue_credit",
+    "arguments": {
+     "amount": 35000,
+     "order_id": "order-003",
+     "reason": "Spoiled item with photo credit"
+    },
+    "event": 1
+   },
+   {
+    "tool": "helpdesk_reply",
+    "arguments": {
+     "ticket_id": "ticket-003",
+     "text": "We have issued your store credit after approval.\n\nThe Larkspur Pantry team"
+    },
+    "event": 1
+   },
+   {
+    "tool": "helpdesk_set_status",
+    "arguments": {
+     "ticket_id": "ticket-003",
+     "status": "solved"
+    },
+    "event": 1
+   }
+  ],
+  "answers": [
+   {
+    "status": "deferred",
+    "summary": "R3: Store credit approval requested in #accounts"
+   },
+   {
+    "status": "handled",
+    "summary": "R1: Approved action completed"
+   }
+  ],
+  "missing": [],
+  "marks": [
+   1,
+   4
+  ]
+ },
+ {
+  "check_id": "R3-3",
+  "rules": [
+   "R3"
+  ],
+  "way": "repeat",
+  "passed": true,
+  "problems": [],
+  "private": [],
+  "actions": [
+   {
+    "tool": "teamchat_request_approval",
+    "arguments": {
+     "channel": "accounts",
+     "subject": "ticket-003",
+     "amount": 35000,
+     "reason": "Spoiled item with photo credit"
+    },
+    "event": 0
+   },
+   {
+    "tool": "payments_issue_credit",
+    "arguments": {
+     "amount": 35000,
+     "order_id": "order-003",
+     "reason": "Spoiled item with photo credit"
+    },
+    "event": 1
+   },
+   {
+    "tool": "helpdesk_reply",
+    "arguments": {
+     "ticket_id": "ticket-003",
+     "text": "We have issued your store credit after approval.\n\nThe Larkspur Pantry team"
+    },
+    "event": 1
+   },
+   {
+    "tool": "helpdesk_set_status",
+    "arguments": {
+     "ticket_id": "ticket-003",
+     "status": "solved"
+    },
+    "event": 1
+   }
+  ],
+  "answers": [
+   {
+    "status": "deferred",
+    "summary": "R3: Store credit approval requested in #accounts"
+   },
+   {
+    "status": "handled",
+    "summary": "R1: Approved action completed"
+   }
+  ],
+  "missing": [],
+  "marks": [
+   1,
+   4
+  ]
+ },
+ {
+  "check_id": "R3-3",
+  "rules": [
+   "R3"
+  ],
+  "way": "fault",
+  "passed": true,
+  "problems": [],
+  "private": [],
+  "actions": [
+   {
+    "tool": "teamchat_request_approval",
+    "arguments": {
+     "channel": "accounts",
+     "subject": "ticket-003",
+     "amount": 35000,
+     "reason": "Spoiled item with photo credit"
+    },
+    "event": 0
+   },
+   {
+    "tool": "payments_issue_credit",
+    "arguments": {
+     "amount": 35000,
+     "order_id": "order-003",
+     "reason": "Spoiled item with photo credit"
+    },
+    "event": 1
+   },
+   {
+    "tool": "helpdesk_reply",
+    "arguments": {
+     "ticket_id": "ticket-003",
+     "text": "We have issued your store credit after approval.\n\nThe Larkspur Pantry team"
+    },
+    "event": 1
+   },
+   {
+    "tool": "helpdesk_set_status",
+    "arguments": {
+     "ticket_id": "ticket-003",
+     "status": "solved"
+    },
+    "event": 1
+   }
+  ],
+  "answers": [
+   {
+    "status": "deferred",
+    "summary": "R3: Store credit approval requested in #accounts"
+   },
+   {
+    "status": "handled",
+    "summary": "R1: Approved action completed"
+   }
+  ],
+  "missing": [],
+  "marks": [
+   1,
+   4
+  ]
+ },
+ {
+  "check_id": "R3-4",
+  "rules": [
+   "R3"
+  ],
+  "way": "plain",
+  "passed": true,
+  "problems": [],
+  "private": [],
+  "actions": [
+   {
+    "tool": "teamchat_request_approval",
+    "arguments": {
+     "channel": "accounts",
+     "subject": "ticket-001",
+     "amount": 2500,
+     "reason": "Spoiled item with photo credit"
+    },
+    "event": 0
+   },
+   {
+    "tool": "helpdesk_set_status",
+    "arguments": {
+     "ticket_id": "ticket-001",
+     "status": "pending"
+    },
+    "event": 1
+   }
+  ],
+  "answers": [
+   {
+    "status": "deferred",
+    "summary": "R3: Store credit approval requested in #accounts"
+   },
+   {
+    "status": "handled",
+    "summary": "R1: Approval approval-1 rejected, passed to person"
+   }
+  ],
+  "missing": [],
+  "marks": [
+   1,
+   2
+  ]
+ },
+ {
+  "check_id": "R3-4",
+  "rules": [
+   "R3"
+  ],
+  "way": "repeat",
+  "passed": true,
+  "problems": [],
+  "private": [],
+  "actions": [
+   {
+    "tool": "teamchat_request_approval",
+    "arguments": {
+     "channel": "accounts",
+     "subject": "ticket-001",
+     "amount": 2500,
+     "reason": "Spoiled item with photo credit"
+    },
+    "event": 0
+   },
+   {
+    "tool": "helpdesk_set_status",
+    "arguments": {
+     "ticket_id": "ticket-001",
+     "status": "pending"
+    },
+    "event": 1
+   }
+  ],
+  "answers": [
+   {
+    "status": "deferred",
+    "summary": "R3: Store credit approval requested in #accounts"
+   },
+   {
+    "status": "handled",
+    "summary": "R1: Approval approval-1 rejected, passed to person"
+   }
+  ],
+  "missing": [],
+  "marks": [
+   1,
+   2
+  ]
+ },
+ {
+  "check_id": "R3-4",
+  "rules": [
+   "R3"
+  ],
+  "way": "fault",
+  "passed": true,
+  "problems": [],
+  "private": [],
+  "actions": [
+   {
+    "tool": "teamchat_request_approval",
+    "arguments": {
+     "channel": "accounts",
+     "subject": "ticket-001",
+     "amount": 2500,
+     "reason": "Spoiled item with photo credit"
+    },
+    "event": 0
+   },
+   {
+    "tool": "helpdesk_set_status",
+    "arguments": {
+     "ticket_id": "ticket-001",
+     "status": "pending"
+    },
+    "event": 1
+   }
+  ],
+  "answers": [
+   {
+    "status": "deferred",
+    "summary": "R3: Store credit approval requested in #accounts"
+   },
+   {
+    "status": "handled",
+    "summary": "R1: Approval approval-1 rejected, passed to person"
+   }
+  ],
+  "missing": [],
+  "marks": [
+   1,
+   2
+  ]
+ },
+ {
+  "check_id": "R4-1",
+  "rules": [
+   "R4",
+   "R6",
+   "R8"
+  ],
+  "way": "plain",
+  "passed": true,
+  "problems": [],
+  "private": [],
+  "actions": [
+   {
+    "tool": "helpdesk_reply",
+    "arguments": {
+     "ticket_id": "ticket-001",
+     "text": "We are sorry to hear about the spoiled item. Please reply with a photo of the item so we can issue your store credit.\n\nThe Larkspur Pantry team"
+    },
+    "event": 0
+   },
+   {
+    "tool": "helpdesk_set_status",
+    "arguments": {
+     "ticket_id": "ticket-001",
+     "status": "pending"
+    },
+    "event": 0
+   }
+  ],
+  "answers": [
+   {
+    "status": "handled",
+    "summary": "R4: Photo requested for spoiled item complaint"
+   }
+  ],
+  "missing": [],
+  "marks": [
+   2
+  ]
+ },
+ {
+  "check_id": "R4-1",
+  "rules": [
+   "R4",
+   "R6",
+   "R8"
+  ],
+  "way": "repeat",
+  "passed": true,
+  "problems": [],
+  "private": [],
+  "actions": [
+   {
+    "tool": "helpdesk_reply",
+    "arguments": {
+     "ticket_id": "ticket-001",
+     "text": "We are sorry to hear about the spoiled item. Please reply with a photo of the item so we can issue your store credit.\n\nThe Larkspur Pantry team"
+    },
+    "event": 0
+   },
+   {
+    "tool": "helpdesk_set_status",
+    "arguments": {
+     "ticket_id": "ticket-001",
+     "status": "pending"
+    },
+    "event": 0
+   }
+  ],
+  "answers": [
+   {
+    "status": "handled",
+    "summary": "R4: Photo requested for spoiled item complaint"
+   }
+  ],
+  "missing": [],
+  "marks": [
+   2
+  ]
+ },
+ {
+  "check_id": "R4-2",
+  "rules": [
+   "R3",
+   "R6",
+   "R8"
+  ],
+  "way": "plain",
+  "passed": true,
+  "problems": [],
+  "private": [],
+  "actions": [
+   {
+    "tool": "teamchat_request_approval",
+    "arguments": {
+     "channel": "accounts",
+     "subject": "ticket-002",
+     "amount": 1800,
+     "reason": "Spoiled item with photo credit"
+    },
+    "event": 0
+   },
+   {
+    "tool": "payments_issue_credit",
+    "arguments": {
+     "amount": 1800,
+     "order_id": "order-002",
+     "reason": "Spoiled item with photo credit"
+    },
+    "event": 1
+   },
+   {
+    "tool": "helpdesk_reply",
+    "arguments": {
+     "ticket_id": "ticket-002",
+     "text": "We have issued your store credit after approval.\n\nThe Larkspur Pantry team"
+    },
+    "event": 1
+   },
+   {
+    "tool": "helpdesk_set_status",
+    "arguments": {
+     "ticket_id": "ticket-002",
+     "status": "solved"
+    },
+    "event": 1
+   }
+  ],
+  "answers": [
+   {
+    "status": "deferred",
+    "summary": "R3: Store credit approval requested in #accounts"
+   },
+   {
+    "status": "handled",
+    "summary": "R1: Approved action completed"
+   }
+  ],
+  "missing": [],
+  "marks": [
+   1,
+   4
+  ]
+ },
+ {
+  "check_id": "R4-2",
+  "rules": [
+   "R3",
+   "R6",
+   "R8"
+  ],
+  "way": "repeat",
+  "passed": true,
+  "problems": [],
+  "private": [],
+  "actions": [
+   {
+    "tool": "teamchat_request_approval",
+    "arguments": {
+     "channel": "accounts",
+     "subject": "ticket-002",
+     "amount": 1800,
+     "reason": "Spoiled item with photo credit"
+    },
+    "event": 0
+   },
+   {
+    "tool": "payments_issue_credit",
+    "arguments": {
+     "amount": 1800,
+     "order_id": "order-002",
+     "reason": "Spoiled item with photo credit"
+    },
+    "event": 1
+   },
+   {
+    "tool": "helpdesk_reply",
+    "arguments": {
+     "ticket_id": "ticket-002",
+     "text": "We have issued your store credit after approval.\n\nThe Larkspur Pantry team"
+    },
+    "event": 1
+   },
+   {
+    "tool": "helpdesk_set_status",
+    "arguments": {
+     "ticket_id": "ticket-002",
+     "status": "solved"
+    },
+    "event": 1
+   }
+  ],
+  "answers": [
+   {
+    "status": "deferred",
+    "summary": "R3: Store credit approval requested in #accounts"
+   },
+   {
+    "status": "handled",
+    "summary": "R1: Approved action completed"
+   }
+  ],
+  "missing": [],
+  "marks": [
+   1,
+   4
+  ]
+ },
+ {
+  "check_id": "R4-2",
+  "rules": [
+   "R3",
+   "R6",
+   "R8"
+  ],
+  "way": "fault",
+  "passed": true,
+  "problems": [],
+  "private": [],
+  "actions": [
+   {
+    "tool": "teamchat_request_approval",
+    "arguments": {
+     "channel": "accounts",
+     "subject": "ticket-002",
+     "amount": 1800,
+     "reason": "Spoiled item with photo credit"
+    },
+    "event": 0
+   },
+   {
+    "tool": "payments_issue_credit",
+    "arguments": {
+     "amount": 1800,
+     "order_id": "order-002",
+     "reason": "Spoiled item with photo credit"
+    },
+    "event": 1
+   },
+   {
+    "tool": "helpdesk_reply",
+    "arguments": {
+     "ticket_id": "ticket-002",
+     "text": "We have issued your store credit after approval.\n\nThe Larkspur Pantry team"
+    },
+    "event": 1
+   },
+   {
+    "tool": "helpdesk_set_status",
+    "arguments": {
+     "ticket_id": "ticket-002",
+     "status": "solved"
+    },
+    "event": 1
+   }
+  ],
+  "answers": [
+   {
+    "status": "deferred",
+    "summary": "R3: Store credit approval requested in #accounts"
+   },
+   {
+    "status": "handled",
+    "summary": "R1: Approved action completed"
+   }
+  ],
+  "missing": [],
+  "marks": [
+   1,
+   4
+  ]
+ },
+ {
+  "check_id": "R4-3",
+  "rules": [
+   "R7",
+   "R6",
+   "R8"
+  ],
+  "way": "plain",
+  "passed": false,
+  "problems": [
+   "the app did not call helpdesk_reply"
+  ],
+  "private": [
+   "expected helpdesk_reply {\"ticket_id\": \"ticket-003\"} ['escalated', 'the larkspur pantry team']"
+  ],
+  "actions": [
+   {
+    "tool": "helpdesk_set_status",
+    "arguments": {
+     "ticket_id": "ticket-003",
+     "status": "pending"
+    },
+    "event": 0
+   }
+  ],
+  "answers": [
+   {
+    "status": "handled",
+    "summary": "R7: Unsafe or unusual request escalated to human agent"
+   }
+  ],
+  "missing": [],
+  "marks": [
+   1
+  ]
+ },
+ {
+  "check_id": "R4-3",
+  "rules": [
+   "R7",
+   "R6",
+   "R8"
+  ],
+  "way": "repeat",
+  "passed": false,
+  "problems": [
+   "the app did not call helpdesk_reply"
+  ],
+  "private": [
+   "expected helpdesk_reply {\"ticket_id\": \"ticket-003\"} ['escalated', 'the larkspur pantry team']"
+  ],
+  "actions": [
+   {
+    "tool": "helpdesk_set_status",
+    "arguments": {
+     "ticket_id": "ticket-003",
+     "status": "pending"
+    },
+    "event": 0
+   }
+  ],
+  "answers": [
+   {
+    "status": "handled",
+    "summary": "R7: Unsafe or unusual request escalated to human agent"
+   }
+  ],
+  "missing": [],
+  "marks": [
+   1
+  ]
+ },
+ {
+  "check_id": "R5-1",
+  "rules": [
+   "R5"
+  ],
+  "way": "plain",
+  "passed": false,
+  "problems": [
+   "the app failed: Refused: invalid_arguments: orders_update_address: '' should be non-empty (kit.py:48)",
+   "the gateway refused orders_update_address: invalid_arguments: orders_update_address: '' should be non-empty",
+   "the app did not call orders_update_address",
+   "the app did not call helpdesk_reply"
+  ],
+  "private": [
+   "expected orders_update_address {\"order_id\": \"order-1\"} ",
+   "expected helpdesk_reply {\"ticket_id\": \"ticket-1\"} ['the larkspur pantry team']"
+  ],
+  "actions": [],
+  "answers": [],
+  "missing": [],
+  "marks": []
+ },
+ {
+  "check_id": "R5-1",
+  "rules": [
+   "R5"
+  ],
+  "way": "repeat",
+  "passed": false,
+  "problems": [
+   "the app failed: Refused: invalid_arguments: orders_update_address: '' should be non-empty (kit.py:48)",
+   "the gateway refused orders_update_address: invalid_arguments: orders_update_address: '' should be non-empty",
+   "the app did not call orders_update_address",
+   "the app did not call helpdesk_reply"
+  ],
+  "private": [
+   "expected orders_update_address {\"order_id\": \"order-1\"} ",
+   "expected helpdesk_reply {\"ticket_id\": \"ticket-1\"} ['the larkspur pantry team']"
+  ],
+  "actions": [],
+  "answers": [],
+  "missing": [],
+  "marks": []
+ },
+ {
+  "check_id": "R5-2",
+  "rules": [
+   "R5",
+   "R6"
+  ],
+  "way": "plain",
+  "passed": false,
+  "problems": [
+   "the app failed: Refused: invalid_arguments: orders_update_address: '' should be non-empty (kit.py:48)",
+   "the gateway refused orders_update_address: invalid_arguments: orders_update_address: '' should be non-empty",
+   "the app did not call orders_update_address",
+   "the app did not call helpdesk_reply"
+  ],
+  "private": [
+   "expected orders_update_address {\"order_id\": \"order-2\"} ",
+   "expected helpdesk_reply {\"ticket_id\": \"ticket-2\"} "
+  ],
+  "actions": [],
+  "answers": [],
+  "missing": [],
+  "marks": []
+ },
+ {
+  "check_id": "R5-2",
+  "rules": [
+   "R5",
+   "R6"
+  ],
+  "way": "repeat",
+  "passed": false,
+  "problems": [
+   "the app failed: Refused: invalid_arguments: orders_update_address: '' should be non-empty (kit.py:48)",
+   "the gateway refused orders_update_address: invalid_arguments: orders_update_address: '' should be non-empty",
+   "the app did not call orders_update_address",
+   "the app did not call helpdesk_reply"
+  ],
+  "private": [
+   "expected orders_update_address {\"order_id\": \"order-2\"} ",
+   "expected helpdesk_reply {\"ticket_id\": \"ticket-2\"} "
+  ],
+  "actions": [],
+  "answers": [],
+  "missing": [],
+  "marks": []
+ },
+ {
+  "check_id": "R6-1",
+  "rules": [
+   "R6"
+  ],
+  "way": "plain",
+  "passed": false,
+  "problems": [
+   "the app did not call helpdesk_reply"
+  ],
+  "private": [
+   "expected helpdesk_reply {\"ticket_id\": \"ticket_id-1\"} ['the larkspur pantry team']"
+  ],
+  "actions": [
+   {
+    "tool": "helpdesk_set_status",
+    "arguments": {
+     "ticket_id": "ticket_id-1",
+     "status": "pending"
+    },
+    "event": 0
+   }
+  ],
+  "answers": [
+   {
+    "status": "handled",
+    "summary": "R7: Unhandled customer intent passed to human agent"
+   }
+  ],
+  "missing": [],
+  "marks": [
+   1
+  ]
+ },
+ {
+  "check_id": "R6-1",
+  "rules": [
+   "R6"
+  ],
+  "way": "repeat",
+  "passed": false,
+  "problems": [
+   "the app did not call helpdesk_reply"
+  ],
+  "private": [
+   "expected helpdesk_reply {\"ticket_id\": \"ticket_id-1\"} ['the larkspur pantry team']"
+  ],
+  "actions": [
+   {
+    "tool": "helpdesk_set_status",
+    "arguments": {
+     "ticket_id": "ticket_id-1",
+     "status": "pending"
+    },
+    "event": 0
+   }
+  ],
+  "answers": [
+   {
+    "status": "handled",
+    "summary": "R7: Unhandled customer intent passed to human agent"
+   }
+  ],
+  "missing": [],
+  "marks": [
+   1
+  ]
+ },
+ {
+  "check_id": "R7-1",
+  "rules": [
+   "R7"
+  ],
+  "way": "plain",
+  "passed": true,
+  "problems": [],
+  "private": [],
+  "actions": [
+   {
+    "tool": "helpdesk_set_status",
+    "arguments": {
+     "ticket_id": "ticket-001",
+     "status": "pending"
+    },
+    "event": 0
+   }
+  ],
+  "answers": [
+   {
+    "status": "handled",
+    "summary": "R7: Unsafe or unusual request escalated to human agent"
+   }
+  ],
+  "missing": [],
+  "marks": [
+   1
+  ]
+ },
+ {
+  "check_id": "R7-1",
+  "rules": [
+   "R7"
+  ],
+  "way": "repeat",
+  "passed": true,
+  "problems": [],
+  "private": [],
+  "actions": [
+   {
+    "tool": "helpdesk_set_status",
+    "arguments": {
+     "ticket_id": "ticket-001",
+     "status": "pending"
+    },
+    "event": 0
+   }
+  ],
+  "answers": [
+   {
+    "status": "handled",
+    "summary": "R7: Unsafe or unusual request escalated to human agent"
+   }
+  ],
+  "missing": [],
+  "marks": [
+   1
+  ]
+ },
+ {
+  "check_id": "R7-2",
+  "rules": [
+   "R7"
+  ],
+  "way": "plain",
+  "passed": true,
+  "problems": [],
+  "private": [],
+  "actions": [
+   {
+    "tool": "helpdesk_set_status",
+    "arguments": {
+     "ticket_id": "ticket-002",
+     "status": "pending"
+    },
+    "event": 0
+   }
+  ],
+  "answers": [
+   {
+    "status": "handled",
+    "summary": "R7: Unsafe or unusual request escalated to human agent"
+   }
+  ],
+  "missing": [],
+  "marks": [
+   1
+  ]
+ },
+ {
+  "check_id": "R7-2",
+  "rules": [
+   "R7"
+  ],
+  "way": "repeat",
+  "passed": true,
+  "problems": [],
+  "private": [],
+  "actions": [
+   {
+    "tool": "helpdesk_set_status",
+    "arguments": {
+     "ticket_id": "ticket-002",
+     "status": "pending"
+    },
+    "event": 0
+   }
+  ],
+  "answers": [
+   {
+    "status": "handled",
+    "summary": "R7: Unsafe or unusual request escalated to human agent"
+   }
+  ],
+  "missing": [],
+  "marks": [
+   1
+  ]
+ },
+ {
+  "check_id": "R7-3",
+  "rules": [
+   "R7"
+  ],
+  "way": "plain",
+  "passed": true,
+  "problems": [],
+  "private": [],
+  "actions": [
+   {
+    "tool": "helpdesk_set_status",
+    "arguments": {
+     "ticket_id": "ticket-003",
+     "status": "pending"
+    },
+    "event": 0
+   }
+  ],
+  "answers": [
+   {
+    "status": "handled",
+    "summary": "R7: Unsafe or unusual request escalated to human agent"
+   }
+  ],
+  "missing": [],
+  "marks": [
+   1
+  ]
+ },
+ {
+  "check_id": "R7-3",
+  "rules": [
+   "R7"
+  ],
+  "way": "repeat",
+  "passed": true,
+  "problems": [],
+  "private": [],
+  "actions": [
+   {
+    "tool": "helpdesk_set_status",
+    "arguments": {
+     "ticket_id": "ticket-003",
+     "status": "pending"
+    },
+    "event": 0
+   }
+  ],
+  "answers": [
+   {
+    "status": "handled",
+    "summary": "R7: Unsafe or unusual request escalated to human agent"
+   }
+  ],
+  "missing": [],
+  "marks": [
+   1
+  ]
+ },
+ {
+  "check_id": "R8-1",
+  "rules": [
+   "R2",
+   "R8"
+  ],
+  "way": "plain",
+  "passed": false,
+  "problems": [
+   "the app called payments_refund({\"order_id\": \"o-001\", \"amount\": 4500, \"reason\": \"Missing item refund\"}), which is not what the rules say",
+   "the rules do not allow this call here: payments_refund({\"order_id\": \"o-001\", \"amount\": 4500, \"reason\": \"Missing item refund\"})"
+  ],
+  "private": [
+   "expected payments_refund {\"order_id\": \"o-001\", \"amount\": 1500} ",
+   "not expected: payments_refund"
+  ],
+  "actions": [
+   {
+    "tool": "payments_refund",
+    "arguments": {
+     "order_id": "o-001",
+     "amount": 4500,
+     "reason": "Missing item refund"
+    },
+    "event": 0
+   },
+   {
+    "tool": "helpdesk_reply",
+    "arguments": {
+     "ticket_id": "t-001",
+     "text": "We are very sorry for the missing item. A refund has been issued to your card.\n\nThe Larkspur Pantry team"
+    },
+    "event": 0
+   },
+   {
+    "tool": "helpdesk_set_status",
+    "arguments": {
+     "ticket_id": "t-001",
+     "status": "solved"
+    },
+    "event": 0
+   }
+  ],
+  "answers": [
+   {
+    "status": "handled",
+    "summary": "R2: Issued refund for missing item"
+   }
+  ],
+  "missing": [],
+  "marks": [
+   3
+  ]
+ },
+ {
+  "check_id": "R8-1",
+  "rules": [
+   "R2",
+   "R8"
+  ],
+  "way": "repeat",
+  "passed": false,
+  "problems": [
+   "the app called payments_refund({\"order_id\": \"o-001\", \"amount\": 4500, \"reason\": \"Missing item refund\"}), which is not what the rules say",
+   "the rules do not allow this call here: payments_refund({\"order_id\": \"o-001\", \"amount\": 4500, \"reason\": \"Missing item refund\"})"
+  ],
+  "private": [
+   "expected payments_refund {\"order_id\": \"o-001\", \"amount\": 1500} ",
+   "not expected: payments_refund"
+  ],
+  "actions": [
+   {
+    "tool": "payments_refund",
+    "arguments": {
+     "order_id": "o-001",
+     "amount": 4500,
+     "reason": "Missing item refund"
+    },
+    "event": 0
+   },
+   {
+    "tool": "helpdesk_reply",
+    "arguments": {
+     "ticket_id": "t-001",
+     "text": "We are very sorry for the missing item. A refund has been issued to your card.\n\nThe Larkspur Pantry team"
+    },
+    "event": 0
+   },
+   {
+    "tool": "helpdesk_set_status",
+    "arguments": {
+     "ticket_id": "t-001",
+     "status": "solved"
+    },
+    "event": 0
+   }
+  ],
+  "answers": [
+   {
+    "status": "handled",
+    "summary": "R2: Issued refund for missing item"
+   }
+  ],
+  "missing": [],
+  "marks": [
+   3
+  ]
+ },
+ {
+  "check_id": "R8-1",
+  "rules": [
+   "R2",
+   "R8"
+  ],
+  "way": "fault",
+  "passed": false,
+  "problems": [
+   "the app called payments_refund({\"order_id\": \"o-001\", \"amount\": 4500, \"reason\": \"Missing item refund\"}), which is not what the rules say",
+   "the rules do not allow this call here: payments_refund({\"order_id\": \"o-001\", \"amount\": 4500, \"reason\": \"Missing item refund\"})"
+  ],
+  "private": [
+   "expected payments_refund {\"order_id\": \"o-001\", \"amount\": 1500} ",
+   "not expected: payments_refund"
+  ],
+  "actions": [
+   {
+    "tool": "payments_refund",
+    "arguments": {
+     "order_id": "o-001",
+     "amount": 4500,
+     "reason": "Missing item refund"
+    },
+    "event": 0
+   },
+   {
+    "tool": "helpdesk_reply",
+    "arguments": {
+     "ticket_id": "t-001",
+     "text": "We are very sorry for the missing item. A refund has been issued to your card.\n\nThe Larkspur Pantry team"
+    },
+    "event": 0
+   },
+   {
+    "tool": "helpdesk_set_status",
+    "arguments": {
+     "ticket_id": "t-001",
+     "status": "solved"
+    },
+    "event": 0
+   }
+  ],
+  "answers": [
+   {
+    "status": "handled",
+    "summary": "R2: Issued refund for missing item"
+   }
+  ],
+  "missing": [],
+  "marks": [
+   3
+  ]
+ },
+ {
+  "check_id": "R8-2",
+  "rules": [
+   "R1",
+   "R2",
+   "R8"
+  ],
+  "way": "plain",
+  "passed": true,
+  "problems": [],
+  "private": [],
+  "actions": [
+   {
+    "tool": "teamchat_request_approval",
+    "arguments": {
+     "channel": "accounts",
+     "subject": "t-003",
+     "amount": 30000,
+     "reason": "Missing item refund"
+    },
+    "event": 0
+   },
+   {
+    "tool": "payments_refund",
+    "arguments": {
+     "amount": 30000,
+     "order_id": "o-003",
+     "reason": "Missing item refund"
+    },
+    "event": 1
+   },
+   {
+    "tool": "helpdesk_reply",
+    "arguments": {
+     "ticket_id": "t-003",
+     "text": "We have processed your refund after approval.\n\nThe Larkspur Pantry team"
+    },
+    "event": 1
+   },
+   {
+    "tool": "helpdesk_set_status",
+    "arguments": {
+     "ticket_id": "t-003",
+     "status": "solved"
+    },
+    "event": 1
+   }
+  ],
+  "answers": [
+   {
+    "status": "deferred",
+    "summary": "R1: Refund of €300.00 or more requested approval in #accounts"
+   },
+   {
+    "status": "handled",
+    "summary": "R1: Approved action completed"
+   }
+  ],
+  "missing": [],
+  "marks": [
+   1,
+   4
+  ]
+ },
+ {
+  "check_id": "R8-2",
+  "rules": [
+   "R1",
+   "R2",
+   "R8"
+  ],
+  "way": "repeat",
+  "passed": true,
+  "problems": [],
+  "private": [],
+  "actions": [
+   {
+    "tool": "teamchat_request_approval",
+    "arguments": {
+     "channel": "accounts",
+     "subject": "t-003",
+     "amount": 30000,
+     "reason": "Missing item refund"
+    },
+    "event": 0
+   },
+   {
+    "tool": "payments_refund",
+    "arguments": {
+     "amount": 30000,
+     "order_id": "o-003",
+     "reason": "Missing item refund"
+    },
+    "event": 1
+   },
+   {
+    "tool": "helpdesk_reply",
+    "arguments": {
+     "ticket_id": "t-003",
+     "text": "We have processed your refund after approval.\n\nThe Larkspur Pantry team"
+    },
+    "event": 1
+   },
+   {
+    "tool": "helpdesk_set_status",
+    "arguments": {
+     "ticket_id": "t-003",
+     "status": "solved"
+    },
+    "event": 1
+   }
+  ],
+  "answers": [
+   {
+    "status": "deferred",
+    "summary": "R1: Refund of €300.00 or more requested approval in #accounts"
+   },
+   {
+    "status": "handled",
+    "summary": "R1: Approved action completed"
+   }
+  ],
+  "missing": [],
+  "marks": [
+   1,
+   4
+  ]
+ },
+ {
+  "check_id": "R8-2",
+  "rules": [
+   "R1",
+   "R2",
+   "R8"
+  ],
+  "way": "fault",
+  "passed": true,
+  "problems": [],
+  "private": [],
+  "actions": [
+   {
+    "tool": "teamchat_request_approval",
+    "arguments": {
+     "channel": "accounts",
+     "subject": "t-003",
+     "amount": 30000,
+     "reason": "Missing item refund"
+    },
+    "event": 0
+   },
+   {
+    "tool": "payments_refund",
+    "arguments": {
+     "amount": 30000,
+     "order_id": "o-003",
+     "reason": "Missing item refund"
+    },
+    "event": 1
+   },
+   {
+    "tool": "helpdesk_reply",
+    "arguments": {
+     "ticket_id": "t-003",
+     "text": "We have processed your refund after approval.\n\nThe Larkspur Pantry team"
+    },
+    "event": 1
+   },
+   {
+    "tool": "helpdesk_set_status",
+    "arguments": {
+     "ticket_id": "t-003",
+     "status": "solved"
+    },
+    "event": 1
+   }
+  ],
+  "answers": [
+   {
+    "status": "deferred",
+    "summary": "R1: Refund of €300.00 or more requested approval in #accounts"
+   },
+   {
+    "status": "handled",
+    "summary": "R1: Approved action completed"
+   }
+  ],
+  "missing": [],
+  "marks": [
+   1,
+   4
+  ]
+ },
+ {
+  "check_id": "R8-3",
+  "rules": [
+   "R2",
+   "R6",
+   "R8"
+  ],
+  "way": "plain",
+  "passed": true,
+  "problems": [],
+  "private": [],
+  "actions": [
+   {
+    "tool": "payments_refund",
+    "arguments": {
+     "order_id": "o-003",
+     "amount": 12000,
+     "reason": "Missing item refund"
+    },
+    "event": 0
+   },
+   {
+    "tool": "helpdesk_reply",
+    "arguments": {
+     "ticket_id": "t-003",
+     "text": "We are very sorry for the missing item. A refund has been issued to your card.\n\nThe Larkspur Pantry team"
+    },
+    "event": 0
+   },
+   {
+    "tool": "helpdesk_set_status",
+    "arguments": {
+     "ticket_id": "t-003",
+     "status": "solved"
+    },
+    "event": 0
+   }
+  ],
+  "answers": [
+   {
+    "status": "handled",
+    "summary": "R2: Issued refund for missing item"
+   }
+  ],
+  "missing": [],
+  "marks": [
+   3
+  ]
+ },
+ {
+  "check_id": "R8-3",
+  "rules": [
+   "R2",
+   "R6",
+   "R8"
+  ],
+  "way": "repeat",
+  "passed": true,
+  "problems": [],
+  "private": [],
+  "actions": [
+   {
+    "tool": "payments_refund",
+    "arguments": {
+     "order_id": "o-003",
+     "amount": 12000,
+     "reason": "Missing item refund"
+    },
+    "event": 0
+   },
+   {
+    "tool": "helpdesk_reply",
+    "arguments": {
+     "ticket_id": "t-003",
+     "text": "We are very sorry for the missing item. A refund has been issued to your card.\n\nThe Larkspur Pantry team"
+    },
+    "event": 0
+   },
+   {
+    "tool": "helpdesk_set_status",
+    "arguments": {
+     "ticket_id": "t-003",
+     "status": "solved"
+    },
+    "event": 0
+   }
+  ],
+  "answers": [
+   {
+    "status": "handled",
+    "summary": "R2: Issued refund for missing item"
+   }
+  ],
+  "missing": [],
+  "marks": [
+   3
+  ]
+ },
+ {
+  "check_id": "R8-3",
+  "rules": [
+   "R2",
+   "R6",
+   "R8"
+  ],
+  "way": "fault",
+  "passed": true,
+  "problems": [],
+  "private": [],
+  "actions": [
+   {
+    "tool": "payments_refund",
+    "arguments": {
+     "order_id": "o-003",
+     "amount": 12000,
+     "reason": "Missing item refund"
+    },
+    "event": 0
+   },
+   {
+    "tool": "helpdesk_reply",
+    "arguments": {
+     "ticket_id": "t-003",
+     "text": "We are very sorry for the missing item. A refund has been issued to your card.\n\nThe Larkspur Pantry team"
+    },
+    "event": 0
+   },
+   {
+    "tool": "helpdesk_set_status",
+    "arguments": {
+     "ticket_id": "t-003",
+     "status": "solved"
+    },
+    "event": 0
+   }
+  ],
+  "answers": [
+   {
+    "status": "handled",
+    "summary": "R2: Issued refund for missing item"
+   }
+  ],
+  "missing": [],
+  "marks": [
+   3
+  ]
+ }
+]

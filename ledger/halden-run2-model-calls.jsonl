@@ -1,0 +1,6 @@
+{"stage": "interview", "model": "gemini:gemini-3.5-flash-lite", "outcome": "ok", "n": 1}
+{"stage": "mold", "model": "gemini:gemini-3.5-flash-lite", "outcome": "ok", "n": 3}
+{"stage": "read", "model": "gemini:gemini-3.1-flash-lite", "outcome": "failed", "n": 9}
+{"stage": "read", "model": "gemini:gemini-3.1-flash-lite", "outcome": "ok", "n": 59}
+{"stage": "read", "model": "gemini:gemini-3.5-flash-lite", "outcome": "failed", "n": 4}
+{"stage": "read", "model": "gemini:gemini-3.5-flash-lite", "outcome": "ok", "n": 2}
