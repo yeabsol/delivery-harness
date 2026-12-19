@@ -394,11 +394,13 @@ class Pipeline:
         testgen |= {"mode": "bundles" if examiner.bundles.bundles else "legacy", "bundles": [b.id for b in examiner.bundles.bundles],
                     "refused_joins": examiner.bundles.refused}
         lacking = uncovered(mold, findings.tools, checks) if examiner.bundles.bundles else {}
+        fixture_refusals = [r for r in refused if r.get("outcome") == "missing_fixture" and not r.get("regenerated")]
         removed = folder.read("corrections") or []
         missing_states = {rule for r in removed if r.get("outcome") == "review_unavailable"
                           for rule in r["before"]["rules"]
                           if missing_required_states(mold, findings.tools, rule, [c for group in checks.values() for c in group])}
-        for rule in (r for r in mold["rules"] if not checks.get(r["id"]) or lacking.get(r["id"]) or r["id"] in missing_states):
+        for rule in (r for r in mold["rules"] if not checks.get(r["id"]) or lacking.get(r["id"]) or r["id"] in missing_states
+                     or any(item["about"] == r["id"] for item in fixture_refusals)):
             have = checks.get(rule["id"], [])
             async with self._stage(order, "examine", route="examine") as entry:
                 entry["note"] = f"rule {rule['id']}"
@@ -417,7 +419,14 @@ class Pipeline:
                     if rule["id"] in examiner.report:
                         testgen["rules"][rule["id"]] = _accumulate(testgen["rules"].get(rule["id"]), examiner.report[rule["id"]])
                         folder.write("testgen", testgen)
-                start = max((int(c["id"].rpartition("-")[2]) for c in have if c["id"].rpartition("-")[2].isdigit()), default=0)
+                if written:
+                    for item in fixture_refusals:
+                        if item["about"] == rule["id"]:
+                            item["regenerated"] = True
+                    folder.write("refused-checks", refused)
+                prior = [r["check"] for r in fixture_refusals if r["about"] == rule["id"]]
+                start = max((int(c["id"].rpartition("-")[2]) for c in [*have, *prior]
+                             if c["id"].rpartition("-")[2].isdigit()), default=0)
                 checks[rule["id"]] = [*have, *(c | {"id": f"{rule['id']}-{start + n}"} for n, c in enumerate(written, 1))]
                 new.add(rule["id"])
                 entry["note"] += f": {len(written)} checks"
@@ -460,8 +469,10 @@ class Pipeline:
             self._state(order_id, "testing", "gate", f"Checking version {mold['version']}, round {len(gates) + 1}.")
             async with self._stage(order, "evaluate", route="review_check") as entry:
                 results = await self.run_checks(product, mold, findings, checks, live=live)
+                results = self._exclude_missing_fixtures(folder, checks, results)
                 if await self._look_again(mold, findings, checks, results, corrections, entry["call"]):
-                    results = await self.run_checks(product, mold, findings, checks, live=live)
+                    results = self._exclude_missing_fixtures(
+                        folder, checks, await self.run_checks(product, mold, findings, checks, live=live))
                 folder.write("corrections", corrections), folder.write("checks", checks)
                 commit = await asyncio.to_thread(self.forge.git.run, "rev-parse", "HEAD", cwd=product)
                 gate = verdict(mold, checks, results, folder.read("testgen"), findings.tools) | {"at": utc_now_iso(), "version": mold["version"], "commit": commit,
@@ -471,6 +482,12 @@ class Pipeline:
                         gate["rules_uncovered"].setdefault(rule, []).append("required status " + " or ".join(targets))
                         gate["test_data"][rule]["uncovered"] = gate["rules_uncovered"][rule]
                         gate["released"] = False
+                missing = [r for r in folder.read("refused-checks") or []
+                           if r.get("outcome") == "missing_fixture" and not r.get("regenerated")]
+                for refusal in missing:
+                    gate["rules_uncovered"].setdefault(refusal["about"], []).append("missing check fixtures")
+                if missing:
+                    gate["released"] = False
                 entry["commit"], entry["outcome"] = commit, "ok" if gate["released"] else "failed"
                 entry["note"] = (f"gate {'passed' if gate['released'] else 'refused'}: {gate['failed_runs']} of {gate['runs']} runs "
                                  f"failed, {len(gate['rules_without_check'])} rules without a check, {len(gate['rules_uncovered'])} with uncovered behaviours")
@@ -478,6 +495,9 @@ class Pipeline:
             folder.write("gates", gates), folder.write(f"results-{len(gates)}", [asdict(r) for r in results])
             if gate["released"]:
                 return commit
+            if missing and not written_again:
+                written_again, checks = True, await self._examine(order, folder, mold, findings)
+                continue
             if not gate["failed_runs"]:  # only checks are missing
                 if written_again:
                     raise GateRefused(f"rules without a check: {gate['rules_without_check']}; behaviours without a valid check: {gate['rules_uncovered']}")
@@ -499,6 +519,24 @@ class Pipeline:
                 "Find the cause in app/logic.py, compare it with the mold, and correct it without breaking other rules.\n\n"
                 f"{report}\n\nSend the complete corrected file app/logic.py.", issue,
                 f"Correct the rules that the gate refused in round {len(gates)}")
+
+    @staticmethod
+    def _exclude_missing_fixtures(folder, checks, results: list[Result]) -> list[Result]:
+        invalid = {result.check_id for result in results if result.missing}
+        if not invalid:
+            return results
+        refused = folder.read("refused-checks") or []
+        for rule, group in checks.items():
+            for check in group[:]:
+                if check["id"] not in invalid:
+                    continue
+                attempts = [r for r in results if r.check_id == check["id"]]
+                refused.append({"about": rule, "check": check, "outcome": "missing_fixture",
+                                "problems": sorted({f"Missing lookup fixture: {call}" for r in attempts for call in r.missing}),
+                                "runs": [asdict(r) for r in attempts]})
+                group.remove(check)
+        folder.write("refused-checks", refused)
+        return [result for result in results if result.check_id not in invalid]
 
     async def _look_again(self, mold, findings, checks, results: list[Result], corrections: list[dict[str, Any]], call: For) -> bool:
         """The examiner looks at most twice at each failed check, from the rules alone, before the builder is blamed.

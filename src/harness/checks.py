@@ -184,9 +184,11 @@ def add_event_records(check: dict[str, Any], tools: dict[str, dict[str, Any]], s
     world, problems = check.setdefault("world", []), []
     for delivery in check["deliveries"]:
         payload = delivery["payload"]
-        for tool in bases:
-            needed = tools[tool]["input_schema"].get("required") or []
-            if not needed or takes_key(tools[tool]) or not all(n in payload for n in needed):
+        for tool, schema in tools.items():
+            needed = schema["input_schema"].get("required") or []
+            if not needed or takes_key(schema) or not all(n in payload for n in needed):
+                continue
+            if tool not in bases and not any(_RECORD.search(n) for n in needed):
                 continue
             item = {"tool": tool, "args": {n: payload[n] for n in needed}}
             if any(i["tool"] == tool and (_matches(i["args"], item["args"]) or _matches(item["args"], i["args"]))
@@ -194,7 +196,7 @@ def add_event_records(check: dict[str, Any], tools: dict[str, dict[str, Any]], s
                 continue
             result = base_for(item, samples, bases)
             if result is not None:
-                if missing := same_shape(bases[tool]["result"], result):
+                if missing := same_shape(bases.get(tool, {}).get("result"), result):
                     problems.append(f"{tool}: discovery result is incomplete for this event fixture: {', '.join(missing[:6])}")
                 else:
                     world.append(item | {"result": result})
@@ -1024,7 +1026,7 @@ class Bench:
                 self._judge(check, store, world, result)
             finally:
                 store.close()
-        result.passed = not result.problems
+        result.passed = not result.problems and not result.missing
         return result
 
     async def handover(self, check: dict[str, Any], old: Bench) -> Result:

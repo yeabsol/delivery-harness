@@ -170,6 +170,7 @@ class Examiner:
         """Valid tests for this rule. `have` are valid tests that it already has: only what they do not show is asked for."""
         if not self.bundles.bundles:  # nothing to group: the examiner writes its own records, as before
             return await self._write_legacy(rule, call, others, prior_refusals)
+        fixture_feedback = self._fixture_feedback(rule["id"], prior_refusals)
         wanted = essential(self.mold, rule["id"])
         amount = ("three situations: one where the rule applies, one exactly at its limit, one just beyond the limit"
                   if rule["kind"] in ("decision", "money", "safety") else "one or two situations")
@@ -215,8 +216,8 @@ class Examiner:
         try:
             good = await self.router.complete_json(
                 "examine", f"{TASK_BUNDLE}\n\n{self._background()}\n\nWrite {amount} for rule {rule['id']}: {rule['text']}"
-                + (f"\nShow these behaviours, which are still missing: {', '.join(lacking([]))}." if have and lacking([]) else ""),
-                check, call=call, max_tokens=4200, tries=TRIES)
+                + (f"\nShow these behaviours, which are still missing: {', '.join(lacking([]))}." if have and lacking([]) else "")
+                + fixture_feedback, check, call=call, max_tokens=4200, tries=TRIES)
         except BaseException:
             self._note(rule["id"], state, 0, lacking([]))
             raise
@@ -228,6 +229,14 @@ class Examiner:
         self.report[rule] = {"mode": "bundles", "tests": before.get("tests", 0) + state["proposed"],
                              "valid": before.get("valid", 0) + valid,
                              "regenerated": before.get("regenerated", 0) + max(state["tried"] - 1, 0), "uncovered": missing}
+
+    @staticmethod
+    def _fixture_feedback(rule, refusals):
+        problems = sorted({problem for r in refusals if r.get("about") == rule
+                           and r.get("outcome") == "missing_fixture" and not r.get("regenerated")
+                           for problem in r["problems"]})
+        return ("\nReplace the incomplete situations. Use a bundle or complete explicit fixtures or service errors for:\n"
+                + "\n".join(problems)) if problems else ""
 
     async def _write_legacy(self, rule: dict[str, Any], call: For, others: list[dict[str, Any]] = (),
                             prior_refusals: list[dict[str, Any]] = ()) -> list[dict[str, Any]]:
@@ -242,8 +251,8 @@ class Examiner:
                                prior_refusals=[*prior_refusals, *self.refused])
 
         found = await self.router.complete_json(
-            "examine", f"{TASK}\n\n{self._background()}\n\nWrite {amount} for rule {rule['id']}: {rule['text']}",
-            check, call=call, max_tokens=3600)
+            "examine", f"{TASK}\n\n{self._background()}\n\nWrite {amount} for rule {rule['id']}: {rule['text']}"
+            + self._fixture_feedback(rule["id"], prior_refusals), check, call=call, max_tokens=3600)
         self.report[rule["id"]] = {"mode": "legacy", "tests": len(found), "valid": len(found), "regenerated": max(tried - 1, 0), "uncovered": []}
         return found
 
