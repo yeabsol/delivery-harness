@@ -115,7 +115,7 @@ def watch_dispatch(request: httpx2.Request, may_leave: Callable[[], None]) -> No
 
 async def ask(provider: Provider, model: str, prompt: str | list[dict[str, Any]], *, system: str | None = None,
               max_tokens: int = 1024, timeout_s: float = 60, temperature: float | None = None,
-              effort: str | None = None, transport: httpx2.AsyncBaseTransport | None = None,
+              effort: str | None = None, ceiling: tuple[float, float] | None = None, transport: httpx2.AsyncBaseTransport | None = None,
               may_leave: Callable[[], None] | None = None) -> ModelAnswer:
     """One request, no hidden retries: the caller owns the quota. `prompt` is a text or a list of messages. `may_leave` raises if the request
     must not leave any more. It is asked when the client is ready, and once more when the connection stands and the first byte would go out."""
@@ -138,6 +138,8 @@ async def ask(provider: Provider, model: str, prompt: str | list[dict[str, Any]]
         body["temperature"] = temperature
     if effort and provider.dialect != "anthropic":
         body["reasoning_effort"] = effort
+    if ceiling and provider.name == "openrouter":  # US dollars per million tokens; a dearer host of the same model is not used
+        body["provider"] = {"max_price": {"prompt": ceiling[0], "completion": ceiling[1]}}
 
     started = time.monotonic()
     try:

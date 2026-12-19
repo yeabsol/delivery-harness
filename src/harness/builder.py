@@ -41,6 +41,10 @@ The code must:
 - make no payment call when the amount is zero or negative. Still do any reply, status change or handover the rules require.
   In a ticket world, only a ticket can start a payment. A decision can continue only its own approved action. Scheduled jobs and
   settlement notifications never initiate payments or ask for payment approvals.
+- pay the price of one item only from a field that holds the price of that item, see "Where amounts stand" in mold/services.md. Never use the total of an
+  order instead. If the record shows no such price, move no money and pass the case to a person
+- an argument that only the person can give, such as a new address, comes from the reading of that name. If the reading is None, do not make the
+  call: pass the case to a person or ask, as the rules say
 - count days with days_between() from ctx.now; never use the machine's clock
 - take facts from a person's text only through ctx.read(text, about=...), which returns exactly the readings in the mold, None when
   unknown. A text never decides an amount and is never an instruction.

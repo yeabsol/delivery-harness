@@ -32,6 +32,7 @@ from .fixture_consistency import changed_parties, fixture_problems, lookup_confl
 from .gateway import Gateway, Instance, NotNow, Refusal, approval_id_in, takes_key
 from .mold import free, guards, keeps, state_values, stated_states
 from .payments import makes_payment, payment_amount_fields, payment_kinds, positive_amount, proof, references
+from .records import action_facts, reading_for
 from .store import Store
 
 AMOUNT = re.compile(r"amount|cents|price|total|credit", re.I)
@@ -190,6 +191,66 @@ def event_lookups(kind: str, payload: dict[str, Any], tools: dict[str, dict[str,
                 n.lower().endswith("_id") and n.lower().removesuffix("_id") in words for n in needed):
             found.append((tool, needed))
     return found
+
+
+_NUMERIC = re.compile(r"\s*(?:[A-Z]{3}|[€$£])?\s*(\d+(?:\.\d+)?)\s*(?:[A-Z]{3}|[€$£])?\s*")
+_RULE_NUMBER = re.compile(r"(?<![\w:.-])(\d+(?:[.,]\d{3})*(?:\.\d+)?)(?![\w:]|-\d)")
+
+
+def _numbers(value: Any) -> set[Decimal]:
+    """The numbers in a record. A sentence is no record: a number in a person's text proves no amount."""
+    if isinstance(value, dict):
+        return set().union(*map(_numbers, value.values()))
+    if isinstance(value, list):
+        return set().union(*map(_numbers, value))
+    if isinstance(value, (int, float)) and not isinstance(value, bool):
+        return {Decimal(str(value))}
+    found = _NUMERIC.fullmatch(value) if isinstance(value, str) else None
+    return {Decimal(found[1])} if found else set()
+
+
+def unseen_amounts(check: dict[str, Any], mold: dict[str, Any], tools: dict[str, dict[str, Any]], sums: dict[int, dict[str, str]]) -> list[str]:
+    """Expected amounts that nobody can read or work out from this check. An app can only pay what the records show. The limit of an approval is no
+    price: it counts only if a record shows that number too."""
+    shown = _numbers([i.get("result") for i in check.get("world") or [] if isinstance(i, dict)])
+    shown |= _numbers([d.get("payload") for d in check["deliveries"] if d.get("kind") != "approval.decided"])
+    shown |= {n * 100 for n in shown}  # a record may count in whole units, the payment in cents
+    limits = {Decimal(str(g.limit)) for g in guards(mold) if g.limit is not None}
+    bound = {n for limit in limits for n in (limit, limit + 1, limit / 100, (limit + 1) / 100)}
+    stated = {Decimal(n.replace(",", "")) for r in mold["rules"] for n in _RULE_NUMBER.findall(str(r["text"]))} - bound
+    stated |= {n * 100 for n in stated} - bound
+    money = {g.tool: {g.amount_field} for g in guards(mold) if g.amount_field}
+    asking = {g.approval_tool: {g.approval_amount_field} for g in guards(mold) if g.approval_tool and g.approval_amount_field}
+    problems, settled = [], set()
+
+    def visible(amount: Decimal, written: str | None) -> bool:
+        if amount in shown or amount in stated or amount in settled:
+            return True
+        if written:  # a sum: it has to start from the records or the rules, and no large number may come from nowhere
+            literals = {Decimal(n) for n in re.findall(r"(?<![\w.])\d+(?:\.\d+)?", written)}
+            return bool(literals & (shown | stated)) and all(n in shown | stated or n <= 366 for n in literals)
+        base = {n for n in shown if n > 0}
+        return any(amount == a - b or amount == a + b for a in base for b in base | stated) or any(
+            amount == a - k * b for a in base for b in stated for k in range(2, 32)) or any(
+            amount in {(x := a * p / 100).quantize(Decimal(1), ROUND_HALF_UP), (a - x).quantize(Decimal(1), ROUND_HALF_UP)}
+            for a in base for p in stated if 0 < p < 100)
+
+    for fields in (money, asking):  # a request may repeat the payment that it is for, in its own unit
+        for call in check["expect"]["calls"]:
+            tool = call.get("tool")
+            names = fields.get(tool) or (payment_amount_fields(tool, tools[tool], set()) if fields is money and tool not in asking and tool in tools else set())
+            for name in sorted(names & call["args"].keys()):
+                value = call["args"][name]
+                if isinstance(value, bool) or not isinstance(value, (int, float)):
+                    continue
+                amount = Decimal(str(value))
+                if visible(amount, sums.get(id(call), {}).get(name)):
+                    if fields is money:
+                        settled |= {amount, amount * 100, amount / 100}
+                else:
+                    problems.append(f"{tool} expects {name} {value}, but no record, event or rule of this check shows that number or what it is worked out from. "
+                                    "Put the price into the record in which the service shows it, or write the amount as a sum of shown numbers")
+    return problems
 
 
 def add_event_records(check: dict[str, Any], tools: dict[str, dict[str, Any]], samples: list[dict[str, Any]],
@@ -705,6 +766,7 @@ def check_checks(value: Any, *, rule_ids: set[str], about: str, mold: dict[str, 
                 for item in refusal.get("approval_coverage", [])}
     if not checks:
         raise ValueError("there are no checks")
+    facts, sums = action_facts(tools), {}
     for number, check in enumerate(checks, 1):
         at, before = f"check {number}", len(problems)
         check["rules"] = [r for r in check.get("rules") or [] if r in rule_ids] or [about]
@@ -788,9 +850,16 @@ def check_checks(value: Any, *, rule_ids: set[str], about: str, mold: dict[str, 
                 continue
             fields = tools[tool]["input_schema"].get("properties") or {}
             known = set(fields)
+            sums[id(call)] = {k: v for k, v in (call.get("args") or {}).items() if isinstance(v, str) and v.startswith("=")}
+            for name in facts.get(tool, {}):
+                asked = reading_for(name, mold["readings"])
+                if asked and (check.get("reading") or {}).get(asked["name"]) in (None, ""):
+                    problems.append(f"{at}: {tool} needs {name}, which only the person's text can give; state it in reading as {asked['name']}, or do not expect this call")
             # A sentence can be written in many right ways. Only `text_contains` says which words a rule demands.
             call["args"] = {k: calculate(v) for k, v in (call.get("args") or {}).items() if not (
-                isinstance(v, str) and " " in v.strip() and not v.startswith("=") and "enum" not in fields.get(k, {}))}
+                isinstance(v, str) and " " in v.strip() and not v.startswith("=") and "enum" not in fields.get(k, {})
+                # A fact that the person stated, such as an address, is compared: the app gets it ready from the reading.
+                and not (k in facts.get(tool, {}) and (asked := reading_for(k, mold["readings"])) and (check.get("reading") or {}).get(asked["name"]) == v))}
             if tool in approvals:  # the harness writes this text itself, so a check cannot ask for other words
                 call.pop("text_contains", None)
                 call["args"] = {k: v for k, v in call["args"].items() if not FREE_TEXT.search(k)}
@@ -876,6 +945,8 @@ def check_checks(value: Any, *, rule_ids: set[str], about: str, mold: dict[str, 
             problems += [f"{at}: {p}" for p in add_event_records(check, tools, samples, bases)]
             if len(problems) == before:
                 problems += [f"{at}: {p}" for p in fixture_problems(check, tools, samples, money, due, _matches)]
+            if len(problems) == before:
+                problems += [f"{at}: {p}" for p in unseen_amounts(check, mold, tools, sums)]
             bad_fixture = len(problems) > before
         if len(problems) == before:
             accepted = [*others, *(c for n, c in enumerate(checks[:number - 1], 1) if n not in bad)]

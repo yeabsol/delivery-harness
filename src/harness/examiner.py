@@ -19,6 +19,7 @@ from .discovery import describe_tools, real_answers
 from .gateway import takes_key
 from .models import ModelError
 from .mold import guards
+from .records import amounts_text
 from .routing import For, Router
 from .templates import approval_siblings, essential, make_check, tidy, uncovered
 
@@ -170,6 +171,7 @@ class Examiner:
                 for r in self.mold["readings"]),
             "EVENTS\n" + "\n".join(f"{e.get('kind')}: {json.dumps(e.get('payload', {}))}" for e in self.mold["events"]),
             "SERVICES\n" + describe_tools(tools, text=110), records,
+            "WHERE AMOUNTS STAND IN REAL RECORDS\n" + amounts_text(self.samples, self.tools),
             *self._duties(), "EVENT, an example\n" + json.dumps(example_event(self.mold))])
 
     def _duties(self) -> list[str]:
@@ -186,7 +188,8 @@ class Examiner:
                    for e in self.mold["events"] if isinstance(e.get("payload"), dict) and (found := event_lookups(e.get("kind"), e["payload"], self.tools))]
         return [*(["TERMS OF THE PAYMENTS (enforced by the harness)\n" + "\n".join(terms)
                    + "\nEvery amount that you expect follows from numbers in the records, the event or the rules of that same check, such as the price of the item in "
-                     "question. An amount that the records do not show is one that no app can know."] if terms else []),
+                     "question. An amount that the records do not show is one that no app can know. Write an amount that has to be worked out as a sum "
+                     "of numbers of the records and rules, such as \"=5000-2*500\"."] if terms else []),
                 *(["RECORDS THAT EVERY CHECK NEEDS IN \"world\" FOR ITS EVENTS, each complete, with the ids of the payload and the same customer in all of them\n"
                    + "\n".join(lookups)] if lookups and not self.bundles.bundles else [])]
 

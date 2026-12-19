@@ -146,7 +146,8 @@ LATEST = [
     ("a stop uses up the tries", "service.py", "            if waits:\n                self.store.uncount", "            if False:\n                self.store.uncount"),
     ("a stop uses up the tries of an event", "service.py", 'if getattr(error, "waits", False):\n                    self', 'if False:\n                    self'),
     ("an unknown price is zero", "routing.py", 'if run_id and used["unknown"]:', "if False:"),
-    ("a paid model is used", "routing.py", 'in known and is_free(n)]', 'in known]'),
+    ("a paid model is used", "routing.py", 'in known and (is_free(n) or n == first and self._paid(n))]', 'in known]'),
+    ("the cap on paid calls is not checked", "store.py", "if paid_cap is not None and db.execute(", "if False and db.execute("),
     ("a changing service is tried", "discovery.py", 'if takes_key(tools[name]) or tools[name].get("read_only") is False:', "if False:"),
     ("an unknown answer is not named", "discovery.py", "        if name in unknown:\n", "        if False:\n"),
 ]

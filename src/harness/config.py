@@ -11,6 +11,9 @@ from pathlib import Path
 from .redact import register_secret
 
 
+MOST_PAID_USD = 2.0  # coordinator decision of 19 December 2026, for run 2 in total
+
+
 def _optional(env: Mapping[str, str], name: str) -> str | None:
     return env.get(name, "").strip() or None
 
@@ -47,6 +50,7 @@ class Settings:
     model_anthropic_base_url: str | None = None
     model_api_key: str | None = field(default=None, repr=False)
     budget_usd: float | None = None
+    paid_cap_usd: float | None = None  # all paid calls of this harness together; without it no paid model is ever asked
     gemini_api_key: str | None = field(default=None, repr=False)
     groq_api_key: str | None = field(default=None, repr=False)
     openrouter_api_key: str | None = field(default=None, repr=False)
@@ -63,6 +67,7 @@ class Settings:
         secret_file = _optional(env, "HARNESS_REGISTRATION_SECRET_FILE")
         budget = _optional(env, "SIMHOURS_BUDGET_USD")
         relay_key_file = _optional(env, "HARNESS_RELAY_KEY_FILE")
+        cap = _optional(env, "HARNESS_PAID_CAP_USD")
         settings = cls(
             port=int(env.get("PORT") or 8080),
             workdir=Path(env.get("SIMHOURS_WORKDIR") or "data"),
@@ -83,6 +88,7 @@ class Settings:
             model_anthropic_base_url=_optional(env, "SIMHOURS_MODEL_ANTHROPIC_BASE_URL"),
             model_api_key=_optional(env, "SIMHOURS_MODEL_API_KEY"),
             budget_usd=float(budget) if budget else None,
+            paid_cap_usd=float(cap) if cap else None,
             gemini_api_key=_optional(env, "GEMINI_API_KEY"),
             groq_api_key=_optional(env, "GROQ_API_KEY"),
             openrouter_api_key=_optional(env, "OPENROUTER_API_KEY"),
@@ -94,6 +100,8 @@ class Settings:
         )
         if settings.deliver_deadline_s <= 0:
             raise ValueError("HARNESS_DELIVER_DEADLINE_S must be positive")
+        if settings.paid_cap_usd is not None and not 0 <= settings.paid_cap_usd <= MOST_PAID_USD:
+            raise ValueError(f"HARNESS_PAID_CAP_USD must be from 0 to {MOST_PAID_USD:g}")
         if not re.match(r"https://|http://127\.0\.0\.1:", settings.relay_url):
             raise ValueError("HARNESS_RELAY_URL must use https, because the key travels with every call")
         for secret in (

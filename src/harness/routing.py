@@ -37,6 +37,8 @@ class Limits:
     tpd: int | None = None
     reserves_output: bool = False  # the provider counts the allowed answer length before it answers
     longest: int | None = None  # longest answer that the provider lets a request allow
+    price: tuple[float, float] | None = None  # paid: US dollars per million tokens in and out, the most that we accept
+    thinking: int = 0  # room for hidden thinking on top of the answer, where the provider counts both together
     effort: str | None = None  # how much hidden thinking to ask for, where the provider's default is too much
 
 
@@ -50,6 +52,9 @@ LIMITS = {
     "openrouter:nvidia/nemotron-3-ultra-550b-a55b:free": OPENROUTER_FREE,
     "gemini:gemini-3.5-flash-lite": GEMINI_LITE, "gemini:gemini-3.1-flash-lite": GEMINI_LITE,
     "groq:openai/gpt-oss-120b": GROQ, "groq:qwen/qwen3.8-27b": Limits(10, 8_000, 100, 200_000, reserves_output=True, longest=1_000),
+    # Paid, read from OpenRouter's public list on 19 December 2026. Used only if the settings name them as builder or examiner and set a cap.
+    "openrouter:anthropic/claude-sonnet-5.5": Limits(20, price=(2.0, 10.0), effort="medium"),
+    "openrouter:openai/gpt-5.6-luna": Limits(30, price=(0.2, 1.2), thinking=4_000, effort="low"),
 }
 # Nemotron is the agreed backup (D28). Gemini 3.8 Flash comes later because it was overloaded on three days.
 STRONG = ("gemini:gemini-3.6-flash", "openrouter:nvidia/nemotron-3-ultra-550b-a55b:free",
@@ -114,12 +119,23 @@ class Router:
         if stage in EXAMINER_STAGES and first and "flash-lite" in first.casefold():
             first = None
         known = providers(self.settings)
-        # Free models only, also with a budget: several calls at once could pass a budget before the first one reports its price.
-        found = [n for n in dict.fromkeys([*([first] if first else []), *names]) if n.partition(":")[0] in known and is_free(n)]
+        # Free models, and one paid model that the settings name for this stage, if its price is known and a cap is set.
+        found = [n for n in dict.fromkeys([*([first] if first else []), *names]) if n.partition(":")[0] in known and (is_free(n) or n == first and self._paid(n))]
         if stage in EXAMINER_STAGES:  # whoever may write the code never judges it
             builders = {model_id(n) for s in ("implement", "fix") for n in self.candidates(s)}
             found = [n for n in found if model_id(n) not in builders]
         return found
+
+    def _paid(self, name: str) -> bool:
+        return bool(self.settings.paid_cap_usd) and not is_free(name) and self._limits(name).price is not None
+
+    def _worst(self, name: str, size_bytes: int, max_tokens: int) -> float:
+        """The most that this call can cost. No text has more tokens than bytes."""
+        into, out = self._limits(name).price
+        return (size_bytes * into + max_tokens * out) / 1_000_000
+
+    def _cap_left(self) -> float:
+        return (self.settings.paid_cap_usd or 0) - self.store.one("SELECT COALESCE(SUM(cost_usd),0) AS usd FROM model_calls")["usd"]
 
     def models(self) -> list[str]:
         return list(dict.fromkeys(n for stage in ROUTES for n in self.candidates(stage)))
@@ -166,6 +182,7 @@ class Router:
         With `whole`, an answer that was cut off counts as a failure."""
         names = [n for n in self.candidates(stage) if n not in avoid] or self.candidates(stage)
         size = len(system or "") + (len(prompt) if isinstance(prompt, str) else sum(len(str(t["content"])) for t in prompt))
+        size_bytes = len((system or "").encode()) + (len(prompt.encode()) if isinstance(prompt, str) else sum(len(str(t["content"]).encode()) for t in prompt)) + 2_000
         until, last = self.clock() + patience_s, "no model is configured for this stage"
         kept = self._recorded(stage, system, prompt)
         if kept:
@@ -179,6 +196,8 @@ class Router:
                 if limits.longest and max_tokens > limits.longest:
                     continue
                 sizes[name] = int(size / 3.3) + (max_tokens if limits.reserves_output else 0)
+                if not is_free(name) and self._worst(name, size_bytes, max_tokens + limits.thinking) > self._cap_left():
+                    continue  # the cap does not cover this call for certain: the free models take over
                 wait = self.wait_for(name, sizes[name])
                 if wait is not None:
                     waits[name] = wait
@@ -192,19 +211,21 @@ class Router:
                 await self.sleep(waits[name])
                 continue  # look again: another call may have taken the place
             started, limits = self.clock(), self._limits(name)
+            worst = None if is_free(name) else self._worst(name, size_bytes, max_tokens + limits.thinking)
             # The place is taken on disk before the call leaves. From `wait_for` to here nothing waits.
             reserved = self.store.reserve_model_call(
                 dict(at=started, run_id=call.run_id, product_id=call.product_id, entry_id=call.entry_id, request_id=call.request_id, stage=stage,
-                     model=name, cost_usd=0.0 if is_free(name) else None),
-                day=self._day_start(name), per_day=limits.rpd, per_minute=limits.rpm, per_run=self.max_calls_per_run)
+                     model=name, cost_usd=0.0 if worst is None else worst),
+                day=self._day_start(name), per_day=limits.rpd, per_minute=limits.rpm, per_run=self.max_calls_per_run,
+                paid_cap=None if worst is None else self.settings.paid_cap_usd or 0.0)
             if reserved is None:
                 await self.sleep(0.05)
                 continue
             self._held[reserved] = name, sizes[name]
             try:
                 provider, model = resolve(self.settings, name)
-                answer = await ask(provider, model, prompt, system=system, max_tokens=max_tokens, temperature=0,
-                                   effort=LIMITS.get(name, Limits()).effort,
+                answer = await ask(provider, model, prompt, system=system, max_tokens=max_tokens + limits.thinking,
+                                   temperature=0 if worst is None else None, effort=limits.effort, ceiling=limits.price,
                                    timeout_s=max(1.0, min(timeout_s, until - started)), transport=self.transport,
                                    may_leave=lambda: self._may_leave(call.run_id))
                 if not answer.text.strip():
@@ -217,13 +238,13 @@ class Router:
             except ModelError as error:
                 last = str(error)
                 self._close(name, error)
-                self._note(stage, name, call, "failed", None, self.clock() - started, last, reserved)
+                self._note(stage, name, call, "failed", None, self.clock() - started, last, reserved, worst)
                 log.warning("%s: %s", stage, last[:200])
                 continue
             finally:
                 self._held.pop(reserved, None)
             self._health[name] = _Health()
-            self._note(stage, name, call, "ok", answer, answer.latency_ms / 1000, reserved=reserved)
+            self._note(stage, name, call, "ok", answer, answer.latency_ms / 1000, reserved=reserved, worst=worst)
             self._record(stage, system, prompt, answer)
             return answer
 
@@ -278,12 +299,15 @@ class Router:
         health.closed_until = self.clock() + pause
 
     def _note(self, stage: str, name: str, call: For, outcome: str, answer: ModelAnswer | None, seconds: float,
-              note: str = "", reserved: int | None = None) -> None:
+              note: str = "", reserved: int | None = None, worst: float | None = None) -> None:
         free = is_free(name) or outcome == "recorded"
-        # A refused request is not charged. One that broke off may have been, so its price stays unknown.
-        refused = outcome != "ok" and re.search(r"answered HTTP \d", note)
+        # A refused request is not charged. One that broke off may have been: it counts with the most that it can have cost.
+        refused = outcome != "ok" and re.search(r"answered HTTP \d|: Connect(?:Error|Timeout)$", note)  # or no connection was ever made
+        told = answer.cost_usd if answer and answer.cost_usd is not None else worst
+        if not free and not refused and told is worst and worst is not None:
+            note = f"price not stated, counted as the most it can be. {note}"
         result = dict(input_tokens=answer.input_tokens if answer else None, output_tokens=answer.output_tokens if answer else None,
-                      cost_usd=0.0 if free or refused else answer.cost_usd if answer else None, latency_ms=round(seconds * 1000), outcome=outcome, note=note[:500])
+                      cost_usd=0.0 if free or refused else told, latency_ms=round(seconds * 1000), outcome=outcome, note=note[:500])
         if reserved is not None:
             return self.store.settle_model_call(reserved, **result)
         self.store.add_model_call(at=self.clock(), run_id=call.run_id, product_id=call.product_id, entry_id=call.entry_id,

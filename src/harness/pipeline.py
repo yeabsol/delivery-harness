@@ -30,6 +30,7 @@ from .gateway import Gateway, takes_key
 from .mold import check_approvals, defaults, render
 from .models import ModelError
 from .redact import redact_text
+from .records import amounts_text
 from .routing import For, RunStopped, Router
 from .store import CredentialStore, Store
 from .timeutil import utc_now_iso
@@ -253,6 +254,7 @@ class Pipeline:
             client.reads = await self._reads(client, order["product_id"])
             discovery = self._discovery(order, folder, client, found, entry)
             await discovery.survey()
+            closed = await discovery.find_records()
             await discovery.interview()
             unknown = await discovery.complete_samples()
             await discovery.reset_practice()
@@ -260,7 +262,8 @@ class Pipeline:
             folder.write("findings", asdict(found))
             entry["note"] = (f"{len(self.store.conversation(order['order_id']))} questions, "
                              f"{len(found.samples)} practice calls, {len(found.documents)} documents"
-                             + (f"; answers never seen: {', '.join(unknown)}" if unknown else ""))
+                             + (f"; answers never seen: {', '.join(unknown)}" if unknown else "")
+                             + (f"; no real record opened before the interview by: {', '.join(closed)}" if closed else ""))
         return found
 
     async def _reads(self, client: WorldClient, product_id: str) -> frozenset[str]:
@@ -337,7 +340,8 @@ class Pipeline:
                                             for r in self.store.conversation(order["order_id"])))
         write("services.md", "# The client's services\n\nRead from the world for this order. `?` marks an optional argument. The kit "
               f"adds the idempotency key.\n\n{describe_tools(findings.tools, text=400)}\n\n## What each service answers\n\n"
-              f"{answers_text(findings.tools, findings.samples)}\n\n## Real answers of the practice copy\n\n"
+              f"{answers_text(findings.tools, findings.samples)}\n\n## Where amounts stand\n\n"
+              f"{amounts_text(findings.samples, findings.tools)}\n\n## Real answers of the practice copy\n\n"
               f"```\n{samples_text(findings.samples, limit=1500)}\n```\n")
 
     async def _commit(self, order, product: Path, message: str, issue: str, empty: bool = False) -> str:

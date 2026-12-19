@@ -18,6 +18,8 @@ from typing import Any
 from .approvals import CONFIRMED, drop_unfounded, hold, name_proof, note_units, paying, settle_limits, settle_routes
 from .gateway import refusal_code, takes_key
 from .mold import SHAPE, check_approvals, check_mold, check_order, preserve_transitions, speaks_of_approval
+from .records import (PRICE_QUESTION, WHY_PRICE, WHY_RECORDS, add_readings, amounts_text, ids_in, one_key_readers,
+                      record_question)
 from .routing import For, Router
 from .store import RunStopped, Store, digest
 from .world import CONTROL_ONCE, CONTROL_REPEATABLE, OperationLog, WorldClient, WorldError, WorldOutcomeUnknown, WorldUnavailable
@@ -82,6 +84,9 @@ below. The people's answers and documents are the truth; do not add rules from y
 - "readings" are the facts that the product must take from a person's free text. Everything else comes from services and code. Give
   each one a closed question. The product never lets a text decide amounts or whether a rule applies. Include readings for
   everything on which a rule depends, such as what the person wants, and one for text that asks for something unsafe or unusual.
+  An action that needs a fact from the person, such as a new address, a week or a meal, needs a "text" reading with the name of that argument.
+- A rule that pays the price of one item says from which service and field that price comes, as seen on the practice copy. The total of an order
+  is not the price of an item. If the price was not seen in any record, say in the rule that the case goes to a person when no record shows it.
 - "guards": one for every tool that a rule about approvals concerns, also when that rule is a default, with the ids of all rules about that
   approval. The limit is in the service's unit and is the number that a confirmed rule states; an amount above it needs approval. If
   nobody settled the amount, set limit to null: then every use waits for an approval. If no service can ask for the approval, set
@@ -438,7 +443,9 @@ def known_arguments(tool: dict[str, Any], samples: list[dict[str, Any]], most: i
         if isinstance(value, dict):
             here = around | {k: v for k, v in value.items() if not isinstance(v, (dict, list))}
             yield here
-            for inner in value.values():
+            for key, inner in value.items():
+                if key.endswith("_ids") and isinstance(inner, list):  # {"order_ids": ["O-1"]} names order ids
+                    yield from ({**around, key[:-1]: v} for v in inner if not isinstance(v, (dict, list)))
                 yield from places(inner, here)
         elif isinstance(value, list):
             for inner in value:
@@ -503,7 +510,8 @@ class Discovery:
         """The people are asked side by side, each of them one question at a time."""
         async def one(person: str) -> None:
             for question, why in [(q, w) for p, q, w in questions if p == person]:
-                rows = [row for row in self.store.conversation(self.order["order_id"]) if row["person"] == person]
+                rows = [row for row in self.store.conversation(self.order["order_id"]) if row["person"] == person
+                        and row["why"] not in (WHY_RECORDS, WHY_PRICE)]  # the harness's own questions close nobody's interview
                 seen, stale = set(), 0
                 for row in rows:
                     answer = " ".join(str(row["answer"]).casefold().split())
@@ -597,6 +605,7 @@ class Discovery:
             "DOCUMENTS:\n" + ("\n".join(f"[{n}] {short(t, 9000)}" for n, t in self.findings.documents.items()) or "none"),
             f"SERVICES (practice copy):\n{describe_tools(self.findings.tools)}",
             f"SEEN ON THE PRACTICE COPY:\n{samples_text(self.findings.samples, per_tool=samples) or 'nothing yet'}",
+            f"WHERE AMOUNTS STAND IN THE REAL RECORDS:\n{amounts_text(self.findings.samples, self.findings.tools)}",
             f"ANSWERS SO FAR:\n{conversation_text(self.store.conversation(self.order['order_id'])) or 'none'}"])
 
     async def interview(self, task: str = "") -> None:
@@ -648,12 +657,53 @@ class Discovery:
         self.findings.finished = True
         self._save(self.findings)
 
+    async def find_records(self, limit: int = 12) -> list[str]:
+        """Open real records before the interview, so that everybody who writes rules, code or checks knows their layout. The ids come from the
+        client's own words and records; if those name none, the people are asked. Needs no model and changes nothing."""
+        found, order_id = self.findings, self.order["order_id"]
+        readers = one_key_readers(found.tools)
+        if not readers:
+            return []
+
+        def unopened() -> list[str]:
+            opened = {s["tool"] for s in real_answers(found.samples) if any(_entries(s["result"]))}
+            return [n for n in readers if n not in opened]
+
+        def words() -> list[Any]:
+            view = found.view if isinstance(found.view, dict) else {}
+            scenario = view.get("scenario") if isinstance(view.get("scenario"), dict) else {}
+            return [self.order["request_text"], scenario.get("instruction_md"), view.get("evidence"), view.get("inbox"), *found.documents.values(),
+                    *(r["answer"] for r in self.store.conversation(order_id) if not unanswered(r))]
+
+        async def open_them() -> None:
+            # First what a record names under the same field, then every id that somebody mentioned. A wrong guess is only "unknown".
+            await self.complete_samples(limit)
+            calls = 0
+            for tool in unopened():
+                for value in ids_in(words()):
+                    if calls >= 2 * limit or tool not in unopened():
+                        break
+                    calls += 1
+                    await self._look(tool, {readers[tool]: value})
+            await self.complete_samples(limit)
+
+        await open_them()
+        team = [p["id"] for p in people(found.view)]
+        if team and unopened():
+            await self._ask_all([(p, record_question([readers[n] for n in unopened()]), WHY_RECORDS) for p in team])
+            await open_them()
+        if team and paying(found.tools) and "WAS NOT SEEN" in amounts_text(found.samples, found.tools):
+            await self._ask_all([(p, PRICE_QUESTION, WHY_PRICE) for p in team])
+            await open_them()
+        self._save(found)
+        return unopened()
+
     async def complete_samples(self, limit: int = 12) -> list[str]:
         """Call each reading service of the practice copy that nobody has called with success yet, so that its real answer is known.
         Needs no model. The arguments are values that earlier real answers already contained; nothing is invented, and a service
         that changes something is never called. Returns the services whose answer is still unknown."""
         tools, calls = self.findings.tools, 0
-        for _ in range(2):  # one answer can hold the value that another service needs
+        for _ in range(3):  # one answer can hold the value that another service needs
             before = len(never_seen(tools, self.findings.samples))
             for name in never_seen(tools, self.findings.samples):
                 if takes_key(tools[name]) or tools[name].get("read_only") is False:
@@ -705,6 +755,7 @@ class Discovery:
             tried += 1
             if _readable(value):
                 team = people(self.findings.view)
+                value = add_readings(value, self.findings.tools)
                 value = drop_unfounded(name_proof(value, self.findings.tools, texts), self.findings.tools)
                 value = settle_routes(settle_limits(value, self.findings.tools, texts, gave, team), self.findings.tools, team, texts, gave)
                 if tried >= LAST_TRY:  # what the model could not settle is held, not guessed
